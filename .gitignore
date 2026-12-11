@@ -6,3 +6,6 @@ build/
 .DS_Store
 captures/
 .kotlin/
+
+# Built APKs copied out for sharing
+*.apk
