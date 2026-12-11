@@ -1,10 +1,15 @@
 name: Build and release
 
 # Runs on every push to main (and on demand from the Actions tab).
-# It builds and tests the app, then publishes a GitHub release for the current
-# versionName in app/build.gradle.kts. If a release for that version already
-# exists, it is not recreated: the APK is attached only if the release lacks it.
-# Bump versionName to ship a new version.
+# It tests and builds the app, then publishes a GitHub release for the current
+# versionName in app/build.gradle.kts.
+#
+# Signing: when the four ANDROID_* repository secrets are set (see the README),
+# the release gets a signed, minified APK and an AAB for Google Play. Without
+# them, it falls back to the debug APK.
+#
+# An existing release for the version is never recreated; any of this run's
+# files it is missing are attached to it. Bump versionName to ship a new version.
 
 on:
   push:
@@ -40,29 +45,37 @@ jobs:
           echo "name=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - name: Check for an existing release
-        id: existing
+      - name: Prepare release signing key
+        id: signing
         env:
-          GH_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          tag="${{ steps.version.outputs.tag }}"
-          apk="AKAgames-${{ steps.version.outputs.name }}-debug.apk"
-          if assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null); then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            if printf '%s\n' "$assets" | grep -qxF "$apk"; then
-              echo "Release $tag already has $apk; nothing to publish."
-              echo "has_apk=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "Release $tag exists without $apk; the APK will be attached to it."
-              echo "has_apk=false" >> "$GITHUB_OUTPUT"
-            fi
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] \
+             && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            keystore="$RUNNER_TEMP/release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing is configured."
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "has_apk=false" >> "$GITHUB_OUTPUT"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing secrets are not set; publishing the debug APK instead of a signed release build."
           fi
 
-      - name: Test and build debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Test and build
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          tasks="testDebugUnitTest lintDebug assembleDebug"
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            tasks="$tasks assembleRelease bundleRelease"
+          fi
+          ./gradlew --no-daemon $tasks
 
       - name: Upload test reports
         if: failure()
@@ -71,34 +84,52 @@ jobs:
           name: test-reports
           path: app/build/reports/
 
-      - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "AKAgames-${{ steps.version.outputs.name }}-debug.apk"
+      - name: Collect release files
+        run: |
+          version="${{ steps.version.outputs.name }}"
+          mkdir -p dist
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+            "$apksigner" verify app/build/outputs/apk/release/app-release.apk
+            cp app/build/outputs/apk/release/app-release.apk "dist/AKAgames-$version.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/AKAgames-$version.aab"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/AKAgames-$version-debug.apk"
+          fi
+          ls -la dist
 
-      - name: Upload APK as a build artifact
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AKAgames-${{ steps.version.outputs.name }}-debug
-          path: AKAgames-${{ steps.version.outputs.name }}-debug.apk
+          name: AKAgames-${{ steps.version.outputs.name }}
+          path: dist/
 
-      - name: Publish release
-        if: steps.existing.outputs.exists == 'false'
+      - name: Publish or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ steps.version.outputs.tag }}"
-          notes="release-notes/$tag.md"
-          if [ -f "$notes" ]; then notes_args=(--notes-file "$notes"); else notes_args=(--generate-notes); fi
-          gh release create "$tag" "AKAgames-${{ steps.version.outputs.name }}-debug.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "AKAgames ${{ steps.version.outputs.name }}" \
-            "${notes_args[@]}"
-
-      - name: Attach APK to existing release
-        if: steps.existing.outputs.exists == 'true' && steps.existing.outputs.has_apk == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "${{ steps.version.outputs.tag }}" \
-            "AKAgames-${{ steps.version.outputs.name }}-debug.apk" \
-            --repo "$GITHUB_REPOSITORY"
+          if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null); then
+            missing=()
+            for file in dist/*; do
+              if ! printf '%s\n' "$existing" | grep -qxF "$(basename "$file")"; then missing+=("$file"); fi
+            done
+            if [ ${#missing[@]} -eq 0 ]; then
+              echo "Release $tag already has all files; nothing to publish."
+            else
+              echo "Attaching to existing release $tag: ${missing[*]}"
+              gh release upload "$tag" "${missing[@]}" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            notes="release-notes/$tag.md"
+            if [ -f "$notes" ]; then notes_args=(--notes-file "$notes"); else notes_args=(--generate-notes); fi
+            gh release create "$tag" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "AKAgames ${{ steps.version.outputs.name }}" \
+              "${notes_args[@]}"
+          fi
