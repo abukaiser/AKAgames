@@ -14,3 +14,7 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+
+# Built apps are published as GitHub releases, never committed.
+*.apk
+*.aab
