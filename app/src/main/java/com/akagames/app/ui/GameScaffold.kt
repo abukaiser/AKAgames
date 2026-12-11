@@ -1,0 +1,312 @@
+package com.akagames.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.theme.Navy950
+import com.akagames.app.theme.NumberStyle
+
+enum class ResultKind { Win, Draw, Loss }
+
+data class RoundResult(val kind: ResultKind, val title: String, val detail: String? = null)
+
+private enum class PendingAction { Leave, Restart }
+
+/**
+ * Shared layout for every game: header (Back, title, How to play, Restart), stats, an optional
+ * one-line hint, a centred square board, and a bottom area that shows either the game's controls
+ * or the result panel.
+ *
+ * Back and Restart ask for confirmation while [roundActive] is true; once a round has ended they act
+ * immediately. [onInterrupt] is called whenever a dialog covers the board, so timed games can pause.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GameScaffold(
+    title: String,
+    accent: Color,
+    howToPlay: List<String>,
+    roundActive: Boolean,
+    result: RoundResult?,
+    onRestart: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    onInterrupt: () -> Unit = {},
+    stats: @Composable FlowRowScope.() -> Unit = {},
+    controls: @Composable ColumnScope.() -> Unit = {},
+    board: @Composable (side: Dp) -> Unit,
+) {
+    var pending by rememberSaveable { mutableStateOf<PendingAction?>(null) }
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+
+    fun request(action: PendingAction) {
+        if (roundActive) {
+            onInterrupt()
+            pending = action
+        } else when (action) {
+            PendingAction.Leave -> onExit()
+            PendingAction.Restart -> onRestart()
+        }
+    }
+
+    BackHandler { request(PendingAction.Leave) }
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        GameHeader(
+            title = title,
+            accent = accent,
+            onBack = { request(PendingAction.Leave) },
+            onHelp = { onInterrupt(); showHelp = true },
+            onRestart = { request(PendingAction.Restart) },
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = stats,
+        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else {
+            Spacer(Modifier.size(8.dp))
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val side = minOf(maxWidth, maxHeight, 520.dp)
+            board(side)
+        }
+        val reduced = LocalReducedMotion.current
+        AnimatedContent(
+            targetState = result,
+            transitionSpec = {
+                if (reduced) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 3 } + scaleIn(tween(260), 0.92f)) togetherWith
+                        fadeOut(tween(120))
+                }
+            },
+            label = "result",
+            modifier = Modifier.fillMaxWidth(),
+        ) { shown ->
+            Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (shown != null) {
+                    ResultPanel(shown, accent, onPlayAgain = onRestart, onBackToGames = onExit)
+                } else {
+                    controls()
+                }
+            }
+        }
+    }
+
+    pending?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(if (action == PendingAction.Leave) "Leave this round?" else "Restart this round?") },
+            text = { Text("Your current progress will be lost.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    if (action == PendingAction.Leave) onExit() else onRestart()
+                }) { Text(if (action == PendingAction.Leave) "Leave" else "Restart") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep playing") } },
+        )
+    }
+
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("How to play") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    howToPlay.forEach { rule ->
+                        Row {
+                            Text("•  ", color = accent, style = MaterialTheme.typography.bodyMedium)
+                            Text(rule, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("Got it") } },
+        )
+    }
+}
+
+@Composable
+private fun GameHeader(title: String, accent: Color, onBack: () -> Unit, onHelp: () -> Unit, onRestart: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to games")
+        }
+        Box(Modifier.size(10.dp).background(accent, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        IconButton(onClick = onHelp) {
+            Icon(AkaIcons.Help, contentDescription = "How to play")
+        }
+        IconButton(onClick = onRestart) {
+            Icon(Icons.Filled.Refresh, contentDescription = "Restart")
+        }
+    }
+}
+
+/** A compact label/value pill used for scores, moves and turns above the board. */
+@Composable
+fun StatChip(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge.merge(NumberStyle), color = accent)
+        }
+    }
+}
+
+@Composable
+private fun ResultPanel(result: RoundResult, accent: Color, onPlayAgain: () -> Unit, onBackToGames: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = result.title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (result.kind == ResultKind.Loss) MaterialTheme.colorScheme.error else accent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            result.detail?.let {
+                Text(it, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.size(4.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Button(
+                    onClick = onPlayAgain,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Play again") }
+                OutlinedButton(onClick = onBackToGames, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Back to games")
+                }
+            }
+        }
+    }
+}
+
+/** Readable content colour on top of a game accent fill. */
+@Composable
+fun onAccentColor(): Color = if (LocalDarkTheme.current) Navy950 else Color.White

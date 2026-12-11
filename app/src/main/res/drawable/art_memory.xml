@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#25194A" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- Back card (face down) -->
+    <group android:rotation="-12" android:pivotX="60" android:pivotY="60">
+        <path android:fillColor="#7C3AED" android:pathData="M28,26 h34 a6,6 0 0 1 6,6 v52 a6,6 0 0 1 -6,6 h-34 a6,6 0 0 1 -6,-6 v-52 a6,6 0 0 1 6,-6 Z" />
+        <path android:strokeColor="#C4B5FD" android:strokeWidth="2.5" android:pathData="M30,34 h30 v48 h-30 Z M30,34 L60,82 M60,34 L30,82" />
+    </group>
+    <!-- Front card (face up, star) -->
+    <group android:rotation="10" android:pivotX="60" android:pivotY="60">
+        <path android:fillColor="#F5F3FF" android:pathData="M56,28 h34 a6,6 0 0 1 6,6 v52 a6,6 0 0 1 -6,6 h-34 a6,6 0 0 1 -6,-6 v-52 a6,6 0 0 1 6,-6 Z" />
+        <path android:fillColor="#A78BFA" android:pathData="M73,44 L77.4,53.2 L87.4,54.4 L80,61.2 L82,71 L73,66 L64,71 L66,61.2 L58.6,54.4 L68.6,53.2 Z" />
+    </group>
+</vector>
