@@ -230,7 +230,7 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 111 JVM tests:
+`./gradlew testDebugUnitTest` runs 128 JVM tests:
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Snake (reversal and same-tick double-turn protection, wall/self collision, moving into the tail's cell, food spawning only on empty cells, filling the board, speed cap), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart, and Snake pause/resume, rapid restarts and leaving the screen leave no game loop running.

@@ -35,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
@@ -313,7 +314,7 @@ class AppFlowTest {
         compose.onNodeWithText("Suggested:", substring = true).assertIsDisplayed()
         // Pick a number in the grid, then confirm it.
         compose.onNodeWithTag("spades_bid_3").performClick()
-        compose.onNodeWithText("Bid 3").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("spades_bid_confirm").assertTextContains("Bid 3", substring = true).performClick()
         compose.advance(3_000, stepMs = 100)
         assertTrue(compose.onNodeWithTag("spades_table").description().contains("You: bid 3"))
         // Play whatever is playable until the hand is scored.
