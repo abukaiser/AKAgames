@@ -1,0 +1,89 @@
+package com.akagames.app.games.skypatrol
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.akagames.app.FakeRecordStore
+import com.akagames.app.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import kotlin.random.Random
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SkyViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private inline fun withVm(records: FakeRecordStore, block: (SkyViewModel, ViewModelStore) -> Unit) {
+        val store = ViewModelStore()
+        val vm = ViewModelProvider.create(store, viewModelFactory { initializer { SkyViewModel(records, Random(1)) } })[SkyViewModel::class]
+        try {
+            block(vm, store)
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test fun `start, pause, resume and restart control the loop`() = runTest(main.dispatcher) {
+        withVm(FakeRecordStore()) { vm, _ ->
+            advanceTimeBy(1_000)
+            assertFalse(vm.isLoopRunning)
+            assertEquals(0f, vm.state.value.game.time)
+            vm.start()
+            advanceTimeBy(1_000)
+            assertTrue(vm.isLoopRunning)
+            val t = vm.state.value.game.time
+            assertTrue(t > 0.5f)
+            vm.pause()
+            assertFalse(vm.isLoopRunning)
+            advanceTimeBy(1_000)
+            assertEquals(t, vm.state.value.game.time)
+            vm.moveBy(10f, 0f) // ignored while paused
+            assertEquals(SkyRules.WIDTH / 2, vm.state.value.game.player.x)
+            vm.start()
+            vm.moveBy(10f, 0f)
+            assertEquals(SkyRules.WIDTH / 2 + 10f, vm.state.value.game.player.x)
+            vm.restart()
+            assertFalse(vm.isLoopRunning)
+            assertEquals(SkyStatus.Ready, vm.state.value.game.status)
+        }
+    }
+
+    @Test fun `leaving the screen cancels the loop`() = runTest(main.dispatcher) {
+        withVm(FakeRecordStore()) { vm, store ->
+            vm.start()
+            advanceTimeBy(500)
+            store.clear()
+            runCurrent()
+            val t = vm.state.value.game.time
+            advanceTimeBy(2_000)
+            assertEquals(t, vm.state.value.game.time)
+            assertFalse(vm.isLoopRunning)
+        }
+    }
+
+    @Test fun `game over stops the loop and saves the score`() = runTest(main.dispatcher) {
+        val records = FakeRecordStore()
+        withVm(records) { vm, _ ->
+            vm.start()
+            // Sitting still, the plane is shot down well within ten minutes of play.
+            advanceTimeBy(10 * 60 * 1_000L)
+            runCurrent()
+            val game = vm.state.value.game
+            assertTrue(game.isOver)
+            assertFalse(vm.isLoopRunning)
+            if (game.score > 0) {
+                assertEquals(listOf("skypatrol" to game.score), records.submissions)
+                assertTrue(vm.state.value.newBest)
+            }
+            assertEquals("skypatrol", records.lastPlayed)
+        }
+    }
+}

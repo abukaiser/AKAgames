@@ -74,6 +74,7 @@ class LayoutTest {
         Triple("snake", "snake_board", "Turn down"),
         Triple("numberslide", "slide_board", null),
         Triple("sudoku", "sudoku_board", "Number 9"),
+        Triple("skypatrol", "sky_board", "Start"),
     )
 
     private fun checkAllGames(prefix: String, grid: Boolean) {

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.numberslide.NumberSlideGame
+import com.akagames.app.games.skypatrol.SkyPatrolGame
 import com.akagames.app.games.snake.SnakeGame
 import com.akagames.app.games.tictactoe.TicTacToeGame
 import com.akagames.app.games.sudoku.SudokuGame
@@ -95,6 +96,15 @@ object GameRegistry {
             accent = Accents.Pink,
             record = RecordSpec(ScoreDirection.LowerIsBetter, format = { "Best: ${formatTime(it)}" }, summary = SudokuGame::bestSummary),
             content = { onExit -> SudokuGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = SkyPatrolGame.ID,
+            title = "Sky Patrol",
+            description = "Fly, dodge and shoot down waves of enemy planes.",
+            artwork = R.drawable.art_skypatrol,
+            accent = Accents.Sky,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { "Best score: $it" },
+            content = { onExit -> SkyPatrolGame.Screen(onExit) },
         ),
     )
 

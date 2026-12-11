@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#0E2A57" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- Clouds -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.14" android:pathData="M14,30 a9,5 0 1,0 18,0 a9,5 0 1,0 -18,0 M78,84 a11,6 0 1,0 22,0 a11,6 0 1,0 -22,0" />
+    <!-- Enemy darts -->
+    <path android:fillColor="#F97316" android:pathData="M34,30 L42,16 L34,20 L26,16 Z M86,40 L94,26 L86,30 L78,26 Z" />
+    <!-- Shots -->
+    <path android:fillColor="#FDE047" android:pathData="M58,40 h4 v10 h-4 Z M58,58 h4 v10 h-4 Z" />
+    <!-- Player jet -->
+    <path android:fillColor="#60A5FA" android:pathData="M60,72 L64,84 L82,98 L82,102 L64,97 L63,104 L70,110 L70,113 L60,110 L50,113 L50,110 L57,104 L56,97 L38,102 L38,98 L56,84 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M60,80 a2.5,5 0 1,0 0.1,0 Z" />
+</vector>
