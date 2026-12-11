@@ -1,0 +1,280 @@
+package com.akagames.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akagames.app.AkaGamesApplication
+import com.akagames.app.GameRegistry
+import com.akagames.app.MainActivity
+import com.akagames.app.data.LibraryLayout
+import com.akagames.app.data.ScoreDirection
+import com.akagames.app.data.ThemeMode
+import com.akagames.app.games.numberslide.SlideSolver
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-port-xhdpi")
+class AppFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    private val container get() = ApplicationProvider.getApplicationContext<AkaGamesApplication>().container
+
+    @Before fun launch() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitForTag("game_library")
+    }
+
+    @After fun close() = scenario.close()
+
+    private fun backToLibraryViaHeader() {
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun everyGameLaunchesFromGridAndListAndReturns() {
+        compose.onNodeWithText("Games").assertIsDisplayed()
+        for (grid in listOf(true, false)) {
+            if (!grid) {
+                compose.onNodeWithTag("layout_toggle").performClick()
+                compose.waitForTag("game_row_${GameRegistry.all.first().id}")
+            }
+            for (game in GameRegistry.all) {
+                compose.onNodeWithText(game.description).assertExists()
+                compose.openGameFromLibrary(game.id, grid)
+                compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
+                compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
+                compose.onNodeWithText(game.title).assertIsDisplayed()
+                backToLibraryViaHeader()
+            }
+        }
+        // The most recent game offers a one-tap "Play again" entry.
+        compose.onNodeWithTag("play_again_entry").assertIsDisplayed().performClick()
+        compose.onNodeWithText(GameRegistry.all.last().title).assertIsDisplayed()
+    }
+
+    @Test fun layoutPreferenceSurvivesRecreation() {
+        compose.onNodeWithTag("layout_toggle").performClick()
+        compose.waitForTag("game_row_snake")
+        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().libraryLayout == LibraryLayout.List } }
+        scenario.recreate()
+        compose.waitForTag("game_row_snake")
+        assertTrue(compose.onAllNodesWithTag("game_card_snake").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun ticTacToeTwoPlayerWinPlayAgainAndRestartConfirm() {
+        compose.openGameFromLibrary("tictactoe", grid = true)
+        compose.onNodeWithText("Two Players").performClick()
+        listOf(0, 3, 1, 4, 2).forEach { compose.onNodeWithTag("ttt_cell_$it").performClick() }
+        compose.onNodeWithText("X wins!").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("ttt_cell_1").description().contains("winning line"))
+        compose.onNodeWithTag("ttt_cell_5").performClick() // board is locked
+        assertTrue(compose.onNodeWithTag("ttt_cell_5").description().endsWith("empty"))
+
+        compose.onNodeWithText("Play again").performClick()
+        assertTrue(compose.onNodeWithTag("ttt_cell_0").description().endsWith("empty"))
+
+        // An active round asks before restarting.
+        compose.onNodeWithTag("ttt_cell_8").performClick()
+        compose.onNodeWithContentDescription("Restart").performClick()
+        compose.onNodeWithText("Restart this round?").assertIsDisplayed()
+        compose.onNodeWithText("Keep playing").performClick()
+        assertTrue(compose.onNodeWithTag("ttt_cell_8").description().endsWith("X"))
+        compose.onNodeWithContentDescription("Restart").performClick()
+        compose.onNodeWithText("Restart").performClick()
+        assertTrue(compose.onNodeWithTag("ttt_cell_8").description().endsWith("empty"))
+
+        // Draw: X O X / X O O / O X X
+        listOf(0, 1, 2, 4, 3, 5, 7, 6, 8).forEach { compose.onNodeWithTag("ttt_cell_$it").performClick() }
+        compose.onNodeWithText("It's a draw").assertIsDisplayed()
+        compose.onNodeWithText("Back to games").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun ticTacToeComputerRepliesAndLeavingMidRoundAsksFirst() {
+        compose.openGameFromLibrary("tictactoe", grid = true)
+        compose.onNodeWithTag("ttt_cell_4").performClick()
+        compose.waitForText("Computer is thinking…")
+        compose.onNodeWithTag("ttt_cell_0").performClick() // ignored while the computer moves
+        compose.advance(600)
+        val marks = (0..8).map { compose.onNodeWithTag("ttt_cell_$it").description() }
+        assertEquals(1, marks.count { it.endsWith(", X") })
+        assertEquals(1, marks.count { it.endsWith(", O") })
+
+        compose.onNodeWithTag("ttt_cell_${(0..8).first { marks[it].endsWith("empty") }}").performClick()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Leave this round?").assertIsDisplayed()
+        compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("game_library")
+        compose.advance(1_000) // a pending computer move must not crash or resurface
+        compose.onNodeWithTag("game_library").assertIsDisplayed()
+    }
+
+    @Test fun memoryMatchCanBeFinishedAndRecordsBest() {
+        compose.openGameFromLibrary("memory", grid = true)
+        fun desc(i: Int) = compose.onNodeWithTag("memory_card_$i").description()
+        fun symbolOf(d: String) = d.substringAfter(", ").removeSuffix(", matched")
+        fun flip(i: Int): String {
+            compose.onNodeWithTag("memory_card_$i").performClick()
+            return symbolOf(desc(i))
+        }
+        val known = mutableMapOf<Int, String>()
+        var attempts = 0
+        while ((0 until 16).any { !desc(it).endsWith("matched") }) {
+            check(attempts++ < 40) { "memory round did not finish" }
+            val a = (0 until 16).first { !desc(it).endsWith("matched") }
+            val s = flip(a).also { known[a] = it }
+            val partner = known.entries.firstOrNull { it.key != a && it.value == s && !desc(it.key).endsWith("matched") }?.key
+            if (partner != null) {
+                flip(partner)
+                continue
+            }
+            val c = (0 until 16).first { it != a && it !in known && !desc(it).endsWith("matched") }
+            known[c] = flip(c)
+            if (known[c] != s) compose.advance(1_000) // wait for the mismatch to turn back over
+        }
+        compose.waitForText("You finished in", substring = true)
+        compose.onNodeWithText("Back to games").performClick()
+        compose.waitForTag("game_library")
+        compose.waitForText("Best:", substring = true)
+    }
+
+    @Test fun numberSlideSolvesRecordsBestAndSurvivesBackgrounding() {
+        compose.openGameFromLibrary("numberslide", grid = false.not())
+        fun board(): List<Int> {
+            val tiles = MutableList(9) { 0 }
+            for (n in 1..8) {
+                val d = compose.onNodeWithTag("slide_tile_$n").description()
+                val row = Regex("row (\\d)").find(d)!!.groupValues[1].toInt() - 1
+                val col = Regex("column (\\d)").find(d)!!.groupValues[1].toInt() - 1
+                tiles[row * 3 + col] = n
+            }
+            return tiles
+        }
+        val path = SlideSolver.solve(board())!!
+        assertTrue(path.isNotEmpty())
+        // Make one move, background the app, and check the round is preserved.
+        compose.onNodeWithTag("slide_tile_${board()[path.first()]}").performClick()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        for (index in path.drop(1)) {
+            compose.onNodeWithTag("slide_tile_${board()[index]}").performClick()
+        }
+        compose.waitForText("You finished in ${path.size} move", substring = true)
+        compose.onNodeWithText("Back to games").performClick()
+        compose.waitForTag("game_library")
+        val expected = if (path.size == 1) "Best: 1 move" else "Best: ${path.size} moves"
+        compose.waitForText(expected)
+        // Personal best is still shown after the activity is recreated.
+        scenario.recreate()
+        compose.waitForTag("game_library")
+        compose.waitForText(expected)
+    }
+
+    @Test fun snakeStartsPausesInBackgroundAndEnds() {
+        compose.openGameFromLibrary("snake", grid = true)
+        compose.onNodeWithText("Ready?").assertIsDisplayed()
+        compose.onNodeWithText("Start").performClick()
+        compose.advance(250)
+        compose.onNodeWithText("Pause").assertIsDisplayed()
+
+        // Backgrounding pauses, and the game stays paused on return.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithText("Resume").assertIsDisplayed()
+        val before = compose.onNodeWithTag("snake_board").description()
+        compose.advance(2_000)
+        assertEquals(before, compose.onNodeWithTag("snake_board").description())
+
+        // Rapid restarts leave a single idle round.
+        repeat(4) {
+            compose.onNodeWithContentDescription("Restart").performClick()
+            if (compose.hasText("Restart this round?")) compose.onNodeWithText("Restart").performClick()
+            compose.onNodeWithText("Start").performClick()
+            compose.advance(60)
+        }
+        compose.onNodeWithContentDescription("Restart").performClick()
+        compose.onNodeWithText("Restart").performClick()
+        compose.advance(2_000)
+        compose.onNodeWithText("Ready?").assertIsDisplayed()
+
+        // Let the snake run into the right wall.
+        compose.onNodeWithText("Start").performClick()
+        var waited = 0
+        while (!compose.hasText("Game over", substring = true) && !compose.hasText("Board cleared!") && waited < 10_000) {
+            compose.advance(200); waited += 200
+        }
+        assertTrue(compose.hasText("Game over", substring = true))
+        compose.onNodeWithText("Back to games").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun snakeTurnsWithDirectionPad() {
+        compose.openGameFromLibrary("snake", grid = true)
+        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithContentDescription("Turn up").performClick()
+        compose.advance(250)
+        assertTrue(compose.onNodeWithTag("snake_board").description().contains("heading up"))
+        compose.onNodeWithContentDescription("Turn down").performClick() // reversal ignored
+        compose.advance(250)
+        assertTrue(compose.onNodeWithTag("snake_board").description().contains("heading up"))
+    }
+
+    @Test fun howToPlayShowsGameRules() {
+        compose.openGameFromLibrary("numberslide", grid = true)
+        compose.onNodeWithContentDescription("How to play").performClick()
+        compose.onNodeWithText("Tap a tile next to the empty space to slide it into the gap.").assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+    }
+
+    @Test fun settingsThemeAndResetRecordsKeepsPreferences() {
+        runBlocking { container.records.submitResult("snake", 7, ScoreDirection.HigherIsBetter) }
+        compose.waitForText("Best score: 7")
+        compose.onNodeWithTag("layout_toggle").performClick()
+        compose.waitForTag("game_row_snake")
+
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForText("Theme")
+        compose.onNodeWithText("System default").assertIsDisplayed()
+        compose.onNodeWithText("Dark").performClick()
+        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().themeMode == ThemeMode.Dark } }
+        compose.onNodeWithText("Version", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithText("Reset game records").performClick()
+        compose.onNodeWithText("Reset game records?").assertIsDisplayed()
+        compose.onNodeWithText("Reset").performClick()
+        compose.waitForText("Game records cleared.")
+        val settings = runBlocking { container.settings.settings.first() }
+        assertEquals(ThemeMode.Dark, settings.themeMode)
+        assertEquals(LibraryLayout.List, settings.libraryLayout)
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_row_snake")
+        compose.waitUntil(5_000) { !compose.hasText("Best score", substring = true) }
+        assertFalse(compose.hasText("Best score", substring = true))
+        compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("Settings"))
+    }
+}
