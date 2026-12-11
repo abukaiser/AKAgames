@@ -23,6 +23,7 @@ import com.akagames.app.AkaGamesApplication
 import com.akagames.app.MainActivity
 import com.akagames.app.data.ThemeMode
 import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.test.hasText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -115,9 +116,15 @@ class LayoutTest {
         compose.onNodeWithTag("layout_toggle").performClick()
         compose.waitForTag("game_row_snake")
         shot("dark_home_list")
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.openFromMenu("Settings")
         compose.waitForText("Theme")
         shot("dark_settings")
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Check for updates"))
+        shot("dark_settings_2")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.openFromMenu("About")
+        compose.waitForText("About the developer")
+        shot("dark_about")
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
@@ -125,9 +132,14 @@ class LayoutTest {
         launch(ThemeMode.Light, 1f)
         shot("light_home_grid")
         checkAllGames("light", grid = true)
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.openFromMenu("Settings")
         compose.waitForText("Theme")
         shot("light_settings")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_library")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Game records")
+        shot("light_menu")
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
@@ -148,7 +160,7 @@ class LayoutTest {
         compose.onNodeWithTag("layout_toggle").performClick()
         compose.waitForTag("game_row_snake")
         shot("font2x_home_list")
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.openFromMenu("Settings")
         compose.waitForText("Theme")
         shot("font2x_settings")
     }

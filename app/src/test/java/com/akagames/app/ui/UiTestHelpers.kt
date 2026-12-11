@@ -1,5 +1,9 @@
 package com.akagames.app.ui
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -43,4 +47,19 @@ fun ComposeTestRule.openGameFromLibrary(gameId: String, grid: Boolean) {
     onNodeWithTag("game_library").performScrollToNode(hasTestTag(tag))
     onNodeWithTag(tag).performClick()
     waitForIdle()
+}
+
+/** Opens [label] ("Settings", "Appearance", "About", …) from the ⋮ menu on the home screen. */
+fun ComposeTestRule.openFromMenu(label: String) {
+    onNodeWithTag("game_library").performScrollToNode(hasContentDescription("More options"))
+    onNodeWithContentDescription("More options").performClick()
+    waitForText(label)
+    // The home screen has a "Games" heading as well; the menu entry is the clickable one.
+    onNode(androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction()).performClick()
+    waitForIdle()
+}
+
+/** Scrolls the Settings list to the row with [text]. */
+fun ComposeTestRule.scrollSettingsTo(text: String, substring: Boolean = false) {
+    onNodeWithTag("settings_list").performScrollToNode(androidx.compose.ui.test.hasText(text, substring = substring))
 }

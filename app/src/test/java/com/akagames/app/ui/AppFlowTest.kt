@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,7 +22,10 @@ import com.akagames.app.data.ThemeMode
 import com.akagames.app.games.numberslide.SlideSolver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import com.akagames.app.BuildConfig
+import androidx.compose.ui.test.performScrollTo
 import org.junit.After
+import androidx.compose.ui.test.onAllNodesWithTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -256,13 +258,17 @@ class AppFlowTest {
         compose.onNodeWithTag("layout_toggle").performClick()
         compose.waitForTag("game_row_snake")
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.openFromMenu("Settings")
         compose.waitForText("Theme")
-        compose.onNodeWithText("System default").assertIsDisplayed()
+        compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Dark").performClick()
         compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().themeMode == ThemeMode.Dark } }
-        compose.onNodeWithText("Version", substring = true).assertIsDisplayed()
 
+        // Personal bests are listed per game.
+        compose.scrollSettingsTo("Best score: 7")
+        compose.onNodeWithText("Best score: 7").assertIsDisplayed()
+
+        compose.scrollSettingsTo("Reset game records")
         compose.onNodeWithText("Reset game records").performClick()
         compose.onNodeWithText("Reset game records?").assertIsDisplayed()
         compose.onNodeWithText("Reset").performClick()
@@ -275,6 +281,45 @@ class AppFlowTest {
         compose.waitForTag("game_row_snake")
         compose.waitUntil(5_000) { !compose.hasText("Best score", substring = true) }
         assertFalse(compose.hasText("Best score", substring = true))
-        compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("Settings"))
+        compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("More options"))
+    }
+
+    @Test fun menuOpensSettingsSectionsAndAbout() {
+        compose.openFromMenu("Updates")
+        compose.waitForText("Check for updates")
+        compose.onNodeWithText("Check for updates").assertIsDisplayed()
+        compose.onNodeWithText("Version history").assertIsDisplayed().performClick()
+        compose.waitForText("Version ${BuildConfig.VERSION_NAME} (this version)")
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_library")
+
+        compose.openFromMenu("About")
+        compose.waitForText("About the developer")
+        compose.onNodeWithText("Developed by: Abu Kaiser").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Send an e-mail").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun gameOptionsAreSavedAndConfirmLeaveCanBeTurnedOff() {
+        compose.openFromMenu("Games")
+        compose.waitForText("Confirm before leaving a round")
+        compose.onNodeWithText("Vibration").performClick()
+        compose.onNodeWithText("Confirm before leaving a round").performClick()
+        compose.scrollSettingsTo("Reduce animations")
+        compose.onNodeWithText("Reduce animations").performClick()
+        compose.waitUntil(5_000) {
+            runBlocking { container.settings.settings.first().let { !it.haptics && !it.confirmLeave && it.reduceMotion } }
+        }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_library")
+
+        // With confirmation off, Back leaves a round in progress straight away.
+        compose.openGameFromLibrary("memory", grid = true)
+        compose.onNodeWithTag("memory_card_0").performClick()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.waitForTag("game_library")
+        assertFalse(compose.hasText("Leave this round?"))
     }
 }

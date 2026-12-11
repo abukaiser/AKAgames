@@ -8,6 +8,11 @@ name: Build and release
 # the release gets a signed, minified APK and an AAB for Google Play. Without
 # them, it falls back to the debug APK.
 #
+# Releases are published in the public repository abukaiser/AKAgames-releases,
+# which the in-app updater reads. That needs the RELEASES_TOKEN secret: a
+# fine-grained token with "Contents: read and write" on AKAgames-releases (see
+# the README). Without it, the release is published in this repository instead.
+#
 # An existing release for the version is never recreated; any of this run's
 # files it is missing are attached to it. Bump versionName to ship a new version.
 
@@ -18,6 +23,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  RELEASES_REPO: abukaiser/AKAgames-releases
 
 concurrency:
   group: release-${{ github.ref }}
@@ -84,6 +92,19 @@ jobs:
           name: test-reports
           path: app/build/reports/
 
+      - name: Choose where to publish
+        id: target
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -n "$RELEASES_TOKEN" ]; then
+            echo "repo=$RELEASES_REPO" >> "$GITHUB_OUTPUT"
+            echo "Publishing to $RELEASES_REPO."
+          else
+            echo "repo=$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT"
+            echo "::warning::RELEASES_TOKEN is not set; publishing in $GITHUB_REPOSITORY, where the in-app updater does not look."
+          fi
+
       - name: Collect release files
         run: |
           version="${{ steps.version.outputs.name }}"
@@ -98,6 +119,41 @@ jobs:
           fi
           ls -la dist
 
+      - name: Describe the release for in-app updates
+        # latest.json is read by Settings > Check for updates through
+        # releases/latest/download/latest.json, which has no API rate limit.
+        run: |
+          python3 - "${{ steps.version.outputs.name }}" "${{ steps.target.outputs.repo }}" <<'PY'
+          import json, os, sys
+          version, repo = sys.argv[1], sys.argv[2]
+          notes, current = [], None
+          with open("app/src/main/assets/whats_new.md", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if line.startswith("## "):
+                      current = line[3:].strip().lstrip("vV")
+                  elif line.startswith("- ") and current == version:
+                      notes.append(line[2:].strip())
+          assets = [
+              {
+                  "name": name,
+                  "size": os.path.getsize(os.path.join("dist", name)),
+                  "url": f"https://github.com/{repo}/releases/download/v{version}/{name}",
+                  "abi": "universal",
+              }
+              for name in sorted(os.listdir("dist")) if name.endswith(".apk")
+          ]
+          manifest = {
+              "version": version,
+              "notes": notes,
+              "assets": assets,
+              "page": f"https://github.com/{repo}/releases/tag/v{version}",
+          }
+          with open("dist/latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
+
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
@@ -110,26 +166,34 @@ jobs:
 
       - name: Publish or update release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
         run: |
           tag="${{ steps.version.outputs.tag }}"
-          if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null); then
+          repo="${{ steps.target.outputs.repo }}"
+          if existing=$(gh api "repos/$repo/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null); then
             missing=()
             for file in dist/*; do
               if ! printf '%s\n' "$existing" | grep -qxF "$(basename "$file")"; then missing+=("$file"); fi
             done
             if [ ${#missing[@]} -eq 0 ]; then
-              echo "Release $tag already has all files; nothing to publish."
+              echo "Release $tag in $repo already has all files; nothing to publish."
             else
-              echo "Attaching to existing release $tag: ${missing[*]}"
-              gh release upload "$tag" "${missing[@]}" --repo "$GITHUB_REPOSITORY"
+              echo "Attaching to existing release $tag in $repo: ${missing[*]}"
+              gh release upload "$tag" "${missing[@]}" --repo "$repo"
             fi
           else
             notes="release-notes/$tag.md"
             if [ -f "$notes" ]; then notes_args=(--notes-file "$notes"); else notes_args=(--generate-notes); fi
+            if [ "$repo" = "$GITHUB_REPOSITORY" ]; then
+              target="$GITHUB_SHA"
+            else
+              # The tag goes on the releases repository's default branch.
+              target=$(gh api "repos/$repo" --jq .default_branch)
+            fi
             gh release create "$tag" dist/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --repo "$repo" \
+              --target "$target" \
               --title "AKAgames ${{ steps.version.outputs.name }}" \
               "${notes_args[@]}"
           fi
+          echo "::notice::Release: https://github.com/$repo/releases/tag/$tag"
