@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#3B0A26" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- 3x3 boxes -->
+    <path android:fillColor="#F472B6" android:fillAlpha="0.22" android:pathData="M18,18 h84 v84 h-84 Z" />
+    <path android:fillColor="#F472B6" android:fillAlpha="0.35" android:pathData="M46,46 h28 v28 h-28 Z" />
+    <path android:strokeColor="#F472B6" android:strokeWidth="1.5" android:strokeAlpha="0.55"
+        android:pathData="M27.3,18 V102 M36.7,18 V102 M55.3,18 V102 M64.7,18 V102 M83.3,18 V102 M92.7,18 V102
+                          M18,27.3 H102 M18,36.7 H102 M18,55.3 H102 M18,64.7 H102 M18,83.3 H102 M18,92.7 H102" />
+    <path android:strokeColor="#F9A8D4" android:strokeWidth="3.5"
+        android:pathData="M18,18 h84 v84 h-84 Z M46,18 V102 M74,18 V102 M18,46 H102 M18,74 H102" />
+    <!-- A few filled cells -->
+    <path android:fillColor="#FBCFE8" android:pathData="
+        M20.5,20.5 h5 v5 h-5 Z M57.5,29.5 h5 v5 h-5 Z M85,48 h5 v5 h-5 Z
+        M29.5,85.5 h5 v5 h-5 Z M66.5,94.5 h5 v5 h-5 Z M94,66.5 h5 v5 h-5 Z" />
+    <!-- Highlighted "9" in the centre cell -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M64.5,56 a4.5,4.5 0 1,0 0,0.1 M64.5,56 V66 Q64.5,69 60,69" />
+</vector>

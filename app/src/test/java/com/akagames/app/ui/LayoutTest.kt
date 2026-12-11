@@ -73,6 +73,7 @@ class LayoutTest {
         Triple("memory", "memory_board", null),
         Triple("snake", "snake_board", "Turn down"),
         Triple("numberslide", "slide_board", null),
+        Triple("sudoku", "sudoku_board", "Number 9"),
     )
 
     private fun checkAllGames(prefix: String, grid: Boolean) {
@@ -92,7 +93,8 @@ class LayoutTest {
             assertTrue("$id board too small: ${board.height}", board.height >= 140.dp)
             assertTrue("$id board inside screen", board.left >= root.left && board.right <= root.right)
             if (control != null) {
-                val node = if (control.startsWith("Turn")) compose.onNodeWithContentDescription(control) else compose.onNodeWithText(control)
+                val byDescription = control.startsWith("Turn") || control.startsWith("Number")
+                val node = if (byDescription) compose.onNodeWithContentDescription(control) else compose.onNodeWithText(control)
                 val c = node.assertIsDisplayed().getUnclippedBoundsInRoot()
                 assertTrue("$id: control overlaps board (${c.top} < ${board.bottom})", c.top >= board.bottom)
                 assertTrue("$id: control below screen (${c.bottom} > ${root.bottom})", c.bottom <= root.bottom)

@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.BuildConfig
 import com.akagames.app.GameDefinition
 import com.akagames.app.GameRegistry
+import com.akagames.app.bestText
 import com.akagames.app.data.AppSettings
 import com.akagames.app.data.LibraryLayout
 import com.akagames.app.data.ThemeMode
@@ -216,7 +217,7 @@ fun SettingsScreen(
                     Box(Modifier.widthIn(max = 640.dp)) {
                         SettingsCategory(Icons.Filled.EmojiEvents, "Game records") {
                             GameRegistry.all.forEach { game ->
-                                RecordRow(game, bests[game.id])
+                                RecordRow(game, game.bestText(bests))
                                 RowDivider()
                             }
                             NavRow(
@@ -288,12 +289,12 @@ fun SettingsScreen(
 
 /** One game's personal best, with its artwork as the icon. */
 @Composable
-private fun RecordRow(game: GameDefinition, best: Int?) {
+private fun RecordRow(game: GameDefinition, best: String?) {
     val accent = game.accent.resolve(LocalDarkTheme.current)
     val value = when {
         game.record == null -> "No personal best is kept for this game"
         best == null -> "No record yet"
-        else -> game.record.format(best)
+        else -> best
     }
     Row(
         Modifier
@@ -347,7 +348,7 @@ private fun AboutCard(onClick: () -> Unit) {
                 color = Color.White.copy(alpha = 0.85f),
             )
             Text(
-                "Four classic games, offline and ad-free",
+                "Five classic games, offline and ad-free",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.85f),
             )

@@ -56,6 +56,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import com.akagames.app.AkaGamesApplication
 import com.akagames.app.GameDefinition
 import com.akagames.app.GameRegistry
+import com.akagames.app.bestText
 import com.akagames.app.data.LibraryLayout
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.ui.AkaIcons
@@ -101,7 +102,7 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
                 }
             }
             items(games, key = { it.id }) { game ->
-                val best = ui.bests[game.id]?.let { value -> game.record?.format?.invoke(value) }
+                val best = game.bestText(ui.bests)
                 if (ui.layout == LibraryLayout.Grid) {
                     GameCard(game, best) { onOpenGame(game.id) }
                 } else {
