@@ -84,7 +84,7 @@ To ship a new version:
 2. Optionally add `release-notes/v<version>.md`. Without it, GitHub generates notes from the merged pull requests.
 3. Merge to `main`.
 
-If a release for the current version already exists, the workflow still builds and tests but doesn't publish again. Every run also keeps the APK as a downloadable build artifact. Releases are debug-signed; a Play Store build needs your own signing key.
+If a release for the current version already exists (for example one you created by hand), the workflow doesn't recreate it. It attaches the APK if the release doesn't have it yet, and otherwise only builds and tests. Every run also keeps the APK as a downloadable build artifact. Releases are debug-signed; a Play Store build needs your own signing key.
 
 ## Project structure
 

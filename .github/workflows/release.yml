@@ -3,7 +3,8 @@ name: Build and release
 # Runs on every push to main (and on demand from the Actions tab).
 # It builds and tests the app, then publishes a GitHub release for the current
 # versionName in app/build.gradle.kts. If a release for that version already
-# exists, the release step is skipped, so bump versionName to ship a new one.
+# exists, it is not recreated: the APK is attached only if the release lacks it.
+# Bump versionName to ship a new version.
 
 on:
   push:
@@ -44,11 +45,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ steps.version.outputs.tag }}" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "Release ${{ steps.version.outputs.tag }} already exists; it will not be recreated."
+          tag="${{ steps.version.outputs.tag }}"
+          apk="AKAgames-${{ steps.version.outputs.name }}-debug.apk"
+          if assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null); then
             echo "exists=true" >> "$GITHUB_OUTPUT"
+            if printf '%s\n' "$assets" | grep -qxF "$apk"; then
+              echo "Release $tag already has $apk; nothing to publish."
+              echo "has_apk=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release $tag exists without $apk; the APK will be attached to it."
+              echo "has_apk=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "has_apk=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test and build debug APK
@@ -83,3 +93,12 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "AKAgames ${{ steps.version.outputs.name }}" \
             "${notes_args[@]}"
+
+      - name: Attach APK to existing release
+        if: steps.existing.outputs.exists == 'true' && steps.existing.outputs.has_apk == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ steps.version.outputs.tag }}" \
+            "AKAgames-${{ steps.version.outputs.name }}-debug.apk" \
+            --repo "$GITHUB_REPOSITORY"
