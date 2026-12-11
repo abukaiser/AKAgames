@@ -1,3 +1,8 @@
+## 1.0.5
+- New game: Sky Patrol, an air shooter. Drag to fly while your plane fires by itself.
+- Shoot down waves of scouts, weaving fighters and tough bombers. Each wave is bigger and faster.
+- Catch power-ups for stronger guns and repairs. Your best score is kept.
+
 ## 1.0.4
 - New game: Sudoku, with Easy, Medium and Hard puzzles that each have exactly one solution.
 - Sudoku has notes (pencil marks), erase, up to three hints, a clock and a three-mistake limit.

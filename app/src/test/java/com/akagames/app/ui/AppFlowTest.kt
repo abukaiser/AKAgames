@@ -27,6 +27,8 @@ import com.akagames.app.BuildConfig
 import androidx.compose.ui.test.performScrollTo
 import org.junit.After
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -276,6 +278,25 @@ class AppFlowTest {
         compose.onNodeWithText("Back to games").performClick()
         compose.waitForTag("game_library")
         compose.waitForText("Best: Easy", substring = true)
+    }
+
+    @Test fun skyPatrolFliesPausesAndResumes() {
+        compose.openGameFromLibrary("skypatrol", grid = true)
+        compose.onNodeWithTag("sky_board").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("sky_board").description().contains("Press Start"))
+        compose.onNodeWithText("Start").performClick()
+        compose.advance(3_000)
+        // Dragging moves the plane; it keeps firing and the round runs.
+        compose.onNodeWithTag("sky_board").performTouchInput { swipeLeft(startX = centerX, endX = centerX - width / 4f) }
+        compose.advance(500)
+        compose.onNodeWithText("Pause").performClick()
+        assertTrue(compose.onNodeWithTag("sky_board").description().contains("Paused"))
+        compose.onNodeWithText("Resume").assertIsDisplayed()
+        // Back asks before leaving a round in progress.
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Leave this round?").assertIsDisplayed()
+        compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("game_library")
     }
 
     @Test fun howToPlayShowsGameRules() {

@@ -16,6 +16,7 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
 | **Memory Match** | 4×4 board of 8 shuffled pairs. One move per pair attempt; mismatches show briefly while input is locked. | Fewest moves |
 | **Snake** | 16×16 grid with swipe and D-pad controls. Turns are queued, so two quick inputs within one tick can't reverse the snake. Speed increases with score up to a cap. Filling the board counts as a win. | Highest score |
 | **Number Slide** | 3×3 sliding puzzle. Boards are shuffled with random legal moves from the solved state, so every board can be solved. | Fewest moves |
+| **Sky Patrol** | Vertical air shooter on a 100×140 field, advanced in fixed 1/60 s steps. Drag to fly; the plane fires by itself. Waves of scouts (fast), fighters (weave and aim at you) and bombers (tough, three-way spreads) grow and speed up. Power-ups raise the gun level (1–4) or repair; a hit costs a life and a gun level and gives a short shield. Three lives. | Highest score |
 | **Sudoku** | 9×9 puzzle in Easy (40 clues), Medium (32) or Hard (26). Puzzles are generated on the phone: a random full grid, then digits are removed only while exactly one solution remains. Notes, erase, three hints, a clock that pauses with the app, and three mistakes end the round. | Fastest time per difficulty |
 
 ## App features
@@ -160,7 +161,8 @@ app/src/main/java/com/akagames/app/
     ├── memory/                # MemoryRules · MemorySymbols · ViewModel · Screen
     ├── snake/                 # SnakeRules · ViewModel (game loop) · Screen (Canvas)
     ├── numberslide/           # NumberSlideRules · ViewModel · Screen
-    └── sudoku/                # SudokuRules (generator, solver, moves) · ViewModel (clock) · Screen
+    ├── sudoku/                # SudokuRules (generator, solver, moves) · ViewModel (clock) · Screen
+    └── skypatrol/             # SkyRules (fixed-step simulation) · ViewModel (game loop) · Screen (Canvas)
 ```
 
 Each game keeps its rules in a pure Kotlin `*Rules` object with no Android dependencies. Its view model owns timers and the round state and writes results through the `GameRecordStore` interface. Its screen renders the state inside `GameScaffold`.
@@ -226,10 +228,11 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 97 JVM tests:
+`./gradlew testDebugUnitTest` runs 111 JVM tests:
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Snake (reversal and same-tick double-turn protection, wall/self collision, moving into the tail's cell, food spawning only on empty cells, filling the board, speed cap), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart, and Snake pause/resume, rapid restarts and leaving the screen leave no game loop running.
+- **Sky Patrol:** no movement before Start or while paused, the field bounds, automatic fire per gun level, wave growth and caps, scoring and wave progression with an auto-pilot, seeded reproducibility, hits, shields, power-ups and game over; the loop stops on pause, game over and leaving the screen.
 - **Sudoku:** generated puzzles have exactly one solution at the clue count, seeded generation is repeatable, the solver rejects contradictions, entries, notes, erasing, mistakes, hints, the clock (pause, resume, stop on solve or loss) and best times per difficulty; a full round is also played through the UI.
 - **Updates:** version comparison, choosing the signed APK over a debug build, parsing `whats_new.md` (and that it starts with the current version), sizes.
 - **Storage:** score direction per game, persistence across freshly opened DataStore instances (simulated relaunch), and resetting records while keeping settings.
