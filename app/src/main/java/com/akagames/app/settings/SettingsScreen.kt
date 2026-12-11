@@ -348,7 +348,7 @@ private fun AboutCard(onClick: () -> Unit) {
                 color = Color.White.copy(alpha = 0.85f),
             )
             Text(
-                "Six classic games, offline and ad-free",
+                "Seven classic games, offline and ad-free",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.85f),
             )

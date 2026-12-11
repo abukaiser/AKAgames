@@ -17,6 +17,7 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
 | **Snake** | 16×16 grid with swipe and D-pad controls. Turns are queued, so two quick inputs within one tick can't reverse the snake. Speed increases with score up to a cap. Filling the board counts as a win. | Highest score |
 | **Number Slide** | 3×3 sliding puzzle. Boards are shuffled with random legal moves from the solved state, so every board can be solved. | Fewest moves |
 | **Sky Patrol** | Vertical air shooter on a 100×140 field, advanced in fixed 1/60 s steps. Drag to fly; the plane fires by itself. Waves of scouts (fast), fighters (weave and aim at you) and bombers (tough, three-way spreads) grow and speed up. Power-ups raise the gun level (1–4) or repair; a hit costs a life and a gun level and gives a short shield. Three lives. | Highest score |
+| **Spades** | Four-seat partnership card game: you (South) and North against West and East, played by the computer. Everyone bids 1–13 tricks or Nil (the app suggests a bid). Follow suit if you can; spades are trumps and can't be led until broken. Team bid made: 10 per trick plus 1 per bag; missed: −10 per trick. Nil scores ±100. Ten bags cost 100. Play to 200, 300 or 500; a team at −200 loses. | Games won |
 | **Sudoku** | 9×9 puzzle in Easy (40 clues), Medium (32) or Hard (26). Puzzles are generated on the phone: a random full grid, then digits are removed only while exactly one solution remains. Notes, erase, three hints, a clock that pauses with the app, and three mistakes end the round. | Fastest time per difficulty |
 
 ## App features
@@ -162,7 +163,8 @@ app/src/main/java/com/akagames/app/
     ├── snake/                 # SnakeRules · ViewModel (game loop) · Screen (Canvas)
     ├── numberslide/           # NumberSlideRules · ViewModel · Screen
     ├── sudoku/                # SudokuRules (generator, solver, moves) · ViewModel (clock) · Screen
-    └── skypatrol/             # SkyRules (fixed-step simulation) · ViewModel (game loop) · Screen (Canvas)
+    ├── skypatrol/             # SkyRules (fixed-step simulation) · ViewModel (game loop) · Screen (Canvas)
+    └── spades/                # SpadesRules (deal, bids, tricks, scoring) · SpadesAi · ViewModel · Screen
 ```
 
 Each game keeps its rules in a pure Kotlin `*Rules` object with no Android dependencies. Its view model owns timers and the round state and writes results through the `GameRecordStore` interface. Its screen renders the state inside `GameScaffold`.
@@ -228,12 +230,13 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 111 JVM tests:
+`./gradlew testDebugUnitTest` runs 128 JVM tests:
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Snake (reversal and same-tick double-turn protection, wall/self collision, moving into the tail's cell, food spawning only on empty cells, filling the board, speed cap), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart, and Snake pause/resume, rapid restarts and leaving the screen leave no game loop running.
 - **Sky Patrol:** no movement before Start or while paused, the field bounds, automatic fire per gun level, wave growth and caps, scoring and wave progression with an auto-pilot, seeded reproducibility, hits, shields, power-ups and game over; the loop stops on pause, game over and leaving the screen.
 - **Sudoku:** generated puzzles have exactly one solution at the clue count, seeded generation is repeatable, the solver rejects contradictions, entries, notes, erasing, mistakes, hints, the clock (pause, resume, stop on solve or loss) and best times per difficulty; a full round is also played through the UI.
+- **Spades:** the deal, bidding order, following suit, leading spades only once broken, trick winners, scoring (made and missed bids, bags and the 10-bag penalty, nil), game over at the target or −200 (a tie plays on), the next deal; computer players finish whole games with legal moves and beat random play; the view model plays the other seats until your turn, counts wins, and a full hand is played through the UI.
 - **Updates:** version comparison, choosing the signed APK over a debug build, parsing `whats_new.md` (and that it starts with the current version), sizes.
 - **Storage:** score direction per game, persistence across freshly opened DataStore instances (simulated relaunch), and resetting records while keeping settings.
 - **Robolectric UI flows** (`AppFlowTest`): every game launches from both the grid and the list and returns to the library. Each game plays a full round through the UI: Tic-Tac-Toe win and draw, Memory Match completed, Number Slide solved with BFS, Snake game over. The tests also cover Back/Restart confirmation, the computer's reply, Snake pausing when the app is backgrounded, the D-pad and reversal protection, personal bests and layout surviving activity recreation, the ⋮ menu opening Settings sections and About, the settings theme, game options and reset flow, and leaving a round without confirmation when that option is off.

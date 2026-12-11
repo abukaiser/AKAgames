@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -86,6 +87,9 @@ private enum class PendingAction { Leave, Restart }
  *
  * Back and Restart ask for confirmation while [roundActive] is true; once a round has ended they act
  * immediately. [onInterrupt] is called whenever a dialog covers the board, so timed games can pause.
+ *
+ * With [fullBleed] the board fills everything under the header, edge to edge, and the game draws
+ * its own stats and hint; the controls area then only shows the result panel.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,6 +103,7 @@ fun GameScaffold(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    fullBleed: Boolean = false,
     onInterrupt: () -> Unit = {},
     stats: @Composable FlowRowScope.() -> Unit = {},
     controls: @Composable ColumnScope.() -> Unit = {},
@@ -138,13 +143,15 @@ fun GameScaffold(
             onHelp = { onInterrupt(); showHelp = true },
             onRestart = { request(PendingAction.Restart) },
         )
-        FlowRow(
+        if (!fullBleed) FlowRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = stats,
         )
-        if (hint != null) {
+        if (fullBleed) {
+            // The game shows its own hint on the board.
+        } else if (hint != null) {
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodyMedium,
@@ -162,7 +169,7 @@ fun GameScaffold(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(if (fullBleed) PaddingValues(0.dp) else PaddingValues(horizontal = 16.dp, vertical = 4.dp))
                 // A light tick on every touch of the board; observed only, never consumed.
                 .pointerInput(haptics) {
                     awaitEachGesture {
@@ -190,7 +197,8 @@ fun GameScaffold(
             modifier = Modifier.fillMaxWidth(),
         ) { shown ->
             Column(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                if (fullBleed && shown == null) Modifier.fillMaxWidth()
+                else Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (shown != null) {

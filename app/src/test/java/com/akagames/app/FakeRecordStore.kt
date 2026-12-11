@@ -18,4 +18,10 @@ class FakeRecordStore : GameRecordStore {
     override suspend fun markPlayed(gameId: String) {
         lastPlayed = gameId
     }
+
+    override suspend fun increment(gameId: String): Int {
+        val count = (bests[gameId] ?: 0) + 1
+        bests[gameId] = count
+        return count
+    }
 }

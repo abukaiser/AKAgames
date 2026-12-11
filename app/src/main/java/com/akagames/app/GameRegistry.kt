@@ -7,6 +7,7 @@ import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.numberslide.NumberSlideGame
 import com.akagames.app.games.skypatrol.SkyPatrolGame
 import com.akagames.app.games.snake.SnakeGame
+import com.akagames.app.games.spades.SpadesGame
 import com.akagames.app.games.tictactoe.TicTacToeGame
 import com.akagames.app.games.sudoku.SudokuGame
 import com.akagames.app.games.sudoku.formatTime
@@ -105,6 +106,15 @@ object GameRegistry {
             accent = Accents.Sky,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { "Best score: $it" },
             content = { onExit -> SkyPatrolGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = SpadesGame.ID,
+            title = "Spades",
+            description = "Bid and take tricks with your partner. Spades are trump.",
+            artwork = R.drawable.art_spades,
+            accent = Accents.Emerald,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
+            content = { onExit -> SpadesGame.Screen(onExit) },
         ),
     )
 
