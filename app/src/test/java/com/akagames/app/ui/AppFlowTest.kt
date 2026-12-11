@@ -20,6 +20,7 @@ import com.akagames.app.data.LibraryLayout
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.data.ThemeMode
 import com.akagames.app.games.numberslide.SlideSolver
+import com.akagames.app.games.sudoku.SudokuRules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import com.akagames.app.BuildConfig
@@ -243,6 +244,38 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Turn down").performClick() // reversal ignored
         compose.advance(250)
         assertTrue(compose.onNodeWithTag("snake_board").description().contains("heading up"))
+    }
+
+    @Test fun sudokuRoundIsPlayedToTheEnd() {
+        compose.openGameFromLibrary("sudoku", grid = true)
+        compose.onNodeWithTag("sudoku_board").assertIsDisplayed()
+        // Read the puzzle from the cells' descriptions and solve it.
+        val grid = IntArray(81) { i ->
+            val d = compose.onNodeWithTag("sudoku_cell_$i").description()
+            d.substringAfter(", ").substringAfter(", ").substringBefore(",").toIntOrNull() ?: 0
+        }
+        val solution = SudokuRules.solve(grid)!!
+        val empty = grid.indices.filter { grid[it] == 0 }
+
+        // A wrong number counts a mistake and is marked.
+        val first = empty.first()
+        compose.onNodeWithTag("sudoku_cell_$first").performClick()
+        compose.onNodeWithTag("sudoku_digit_${solution[first] % 9 + 1}").performClick()
+        compose.onNodeWithText("1/3").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("sudoku_cell_$first").description().endsWith("wrong"))
+        compose.onNodeWithText("Erase").performClick()
+
+        for (i in empty) {
+            compose.onNodeWithTag("sudoku_cell_$i").performClick()
+            compose.onNodeWithTag("sudoku_digit_${solution[i]}").performClick()
+        }
+        compose.waitForText("Easy puzzle in", substring = true)
+        compose.waitForText("New best!") // the first solved puzzle is always a record
+        compose.onNodeWithText("1 mistake", substring = true).assertExists()
+        compose.waitUntil(5_000) { runBlocking { container.records.bests.first().containsKey("sudoku_easy") } }
+        compose.onNodeWithText("Back to games").performClick()
+        compose.waitForTag("game_library")
+        compose.waitForText("Best: Easy", substring = true)
     }
 
     @Test fun howToPlayShowsGameRules() {

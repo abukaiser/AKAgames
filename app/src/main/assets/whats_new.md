@@ -1,3 +1,8 @@
+## 1.0.4
+- New game: Sudoku, with Easy, Medium and Hard puzzles that each have exactly one solution.
+- Sudoku has notes (pencil marks), erase, up to three hints, a clock and a three-mistake limit.
+- Your best Sudoku time is kept for each difficulty.
+
 ## 1.0.3
 - New ⋮ menu on the home screen with quick links to Settings, Appearance, Games, Game records, Updates and About.
 - Redesigned Settings, grouped into Appearance, Games, Game records, Updates and About.

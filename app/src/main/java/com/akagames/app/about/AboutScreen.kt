@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Grid3x3
+import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timeline
@@ -113,6 +114,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Style, "Memory Match", "Flip cards and find every pair in as few moves as you can."),
     Feature(Icons.Filled.Timeline, "Snake", "Collect food, grow longer and beat your best score."),
     Feature(Icons.Filled.Apps, "Number Slide", "Slide the tiles back into order in the fewest moves."),
+    Feature(Icons.Filled.Grid4x4, "Sudoku", "Easy, Medium and Hard puzzles with notes, hints and a clock. Every puzzle has one solution."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),
     Feature(Icons.Filled.DarkMode, "Your way", "Light, dark or system theme, grid or list library, vibration and calmer animations."),
     Feature(Icons.Filled.SystemUpdate, "Updates", "Check for updates inside the app. New versions install over the old one and keep your scores."),
@@ -159,7 +161,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Four classic games in one small, free app. Every game works offline, with no account, ads or tracking. " +
+                        "Five classic games in one small, free app. Every game works offline, with no account, ads or tracking. " +
                             "The internet is used only when you tap Check for updates.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,

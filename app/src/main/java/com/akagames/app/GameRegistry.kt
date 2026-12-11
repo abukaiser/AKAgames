@@ -7,12 +7,19 @@ import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.numberslide.NumberSlideGame
 import com.akagames.app.games.snake.SnakeGame
 import com.akagames.app.games.tictactoe.TicTacToeGame
+import com.akagames.app.games.sudoku.SudokuGame
+import com.akagames.app.games.sudoku.formatTime
 import com.akagames.app.theme.Accents
 import com.akagames.app.theme.GameAccent
 
 /** How a game's personal best is stored and shown on the home screen. */
 data class RecordSpec(
     val direction: ScoreDirection,
+    /**
+     * For games that keep several records (one per difficulty, stored under their own keys):
+     * the line shown for all of them, or null if none is set yet. Without it, the game's own key is shown.
+     */
+    val summary: ((bests: Map<String, Int>) -> String?)? = null,
     /** Formats a stored best for the library, e.g. "Best: 18 moves". */
     val format: (Int) -> String,
 )
@@ -32,6 +39,12 @@ data class GameDefinition(
     val record: RecordSpec? = null,
     val content: @Composable (onExit: () -> Unit) -> Unit,
 )
+
+/** The personal-best line for [game] from all stored [bests], or null if there is none yet. */
+fun GameDefinition.bestText(bests: Map<String, Int>): String? {
+    val spec = record ?: return null
+    return spec.summary?.invoke(bests) ?: bests[id]?.let(spec.format)
+}
 
 /**
  * The single list of games. The home grid, the home list, "Play again" and navigation all read from
@@ -73,6 +86,15 @@ object GameRegistry {
             accent = Accents.Amber,
             record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
             content = { onExit -> NumberSlideGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = SudokuGame.ID,
+            title = "Sudoku",
+            description = "Fill the grid so every row, column and box has 1 to 9.",
+            artwork = R.drawable.art_sudoku,
+            accent = Accents.Pink,
+            record = RecordSpec(ScoreDirection.LowerIsBetter, format = { "Best: ${formatTime(it)}" }, summary = SudokuGame::bestSummary),
+            content = { onExit -> SudokuGame.Screen(onExit) },
         ),
     )
 
