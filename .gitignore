@@ -9,3 +9,8 @@ captures/
 
 # Built APKs copied out for sharing
 *.apk
+
+# Release signing: never commit keys or their passwords
+keystore.properties
+*.jks
+*.keystore

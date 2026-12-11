@@ -77,14 +77,43 @@ The Kotlin package and `namespace` stay `com.akagames.app`, so no source files n
 
 ## Releases
 
-`.github/workflows/release.yml` runs on every push to `main`, and can also be started from the **Actions** tab with **Run workflow**. It runs the tests and lint, builds the debug APK, and publishes a GitHub release named after `versionName` in `app/build.gradle.kts` (for example `v1.0.0`), with the APK attached as `AKAgames-<version>-debug.apk`.
+`.github/workflows/release.yml` runs on every push to `main`, and can also be started from the **Actions** tab with **Run workflow**. It runs the tests and lint, builds the app, and publishes a GitHub release named after `versionName` in `app/build.gradle.kts` (for example `v1.0.0`).
+
+- **With signing secrets set:** the release gets a signed, minified `AKAgames-<version>.apk` for direct installs and `AKAgames-<version>.aab` for Google Play.
+- **Without them:** it attaches the debug APK, `AKAgames-<version>-debug.apk`.
+
+If a release for the version already exists, for example one you created by hand, the workflow doesn't recreate it. It only attaches any of its files the release is missing. Every run also keeps its files as a downloadable build artifact.
 
 To ship a new version:
-1. Bump `versionName` (and `versionCode`) in `app/build.gradle.kts`.
+1. Bump `versionName` and `versionCode` in `app/build.gradle.kts`. Google Play requires `versionCode` to increase with every upload.
 2. Optionally add `release-notes/v<version>.md`. Without it, GitHub generates notes from the merged pull requests.
 3. Merge to `main`.
 
-If a release for the current version already exists (for example one you created by hand), the workflow doesn't recreate it. It attaches the APK if the release doesn't have it yet, and otherwise only builds and tests. Every run also keeps the APK as a downloadable build artifact. Releases are debug-signed; a Play Store build needs your own signing key.
+### Release signing
+
+**1. Create an upload key** once, on your own computer:
+
+```bash
+keytool -genkeypair -v -keystore akagames-release.jks -alias akagames \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Back up the `.jks` file and both passwords somewhere safe and private. Never commit them; `.gitignore` already excludes `*.jks`, `*.keystore` and `keystore.properties`. If you lose the key, you can't publish updates signed with it.
+
+**2. Add four repository secrets** under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Output of `base64 -w0 akagames-release.jks` (on macOS: `base64 -i akagames-release.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+| `ANDROID_KEY_ALIAS` | The key alias, e.g. `akagames` |
+| `ANDROID_KEY_PASSWORD` | The key password (often the same as the keystore password) |
+
+No repository *variables* are needed. On the next push to `main`, or a manual **Run workflow**, the workflow decodes the key into the runner's temporary folder, signs the build, verifies the APK signature with `apksigner`, and deletes the key file.
+
+**To sign release builds locally,** copy `keystore.properties.example` to `keystore.properties`, fill it in, and run `./gradlew assembleRelease bundleRelease`. The outputs are `app/build/outputs/apk/release/app-release.apk` and `app/build/outputs/bundle/release/app-release.aab`. Without signing values, `assembleRelease` produces `app-release-unsigned.apk`. You can also set the `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` environment variables instead of using the file.
+
+For Google Play, enrol in **Play App Signing** and upload the `.aab`. Google then holds the app signing key, and your key serves as the upload key.
 
 ## Project structure
 
