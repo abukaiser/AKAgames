@@ -75,6 +75,17 @@ The default ID is `com.akagames.app`. Change `akagames.applicationId` in `gradle
 
 The Kotlin package and `namespace` stay `com.akagames.app`, so no source files need to change.
 
+## Releases
+
+`.github/workflows/release.yml` runs on every push to `main`, and can also be started from the **Actions** tab with **Run workflow**. It runs the tests and lint, builds the debug APK, and publishes a GitHub release named after `versionName` in `app/build.gradle.kts` (for example `v1.0.0`), with the APK attached as `AKAgames-<version>-debug.apk`.
+
+To ship a new version:
+1. Bump `versionName` (and `versionCode`) in `app/build.gradle.kts`.
+2. Optionally add `release-notes/v<version>.md`. Without it, GitHub generates notes from the merged pull requests.
+3. Merge to `main`.
+
+If a release for the current version already exists, the workflow still builds and tests but doesn't publish again. Every run also keeps the APK as a downloadable build artifact. Releases are debug-signed; a Play Store build needs your own signing key.
+
 ## Project structure
 
 Single `app` module, organised by feature:
