@@ -29,6 +29,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -75,6 +79,7 @@ class LayoutTest {
         Triple("numberslide", "slide_board", null),
         Triple("sudoku", "sudoku_board", "Number 9"),
         Triple("skypatrol", "sky_board", "Start"),
+        Triple("spades", "spades_table", null),
     )
 
     private fun checkAllGames(prefix: String, grid: Boolean) {
@@ -100,10 +105,37 @@ class LayoutTest {
                 assertTrue("$id: control overlaps board (${c.top} < ${board.bottom})", c.top >= board.bottom)
                 assertTrue("$id: control below screen (${c.bottom} > ${root.bottom})", c.bottom <= root.bottom)
             }
+            if (id == "spades") {
+                // The bid panel and all 13 cards fit on screen, and the panel stays clear of your hand.
+                compose.advance(3_000)
+                compose.waitForTag("spades_bid_confirm")
+                compose.onNodeWithText("To 300").assertIsDisplayed()
+                shot("${prefix}_spades_bidding")
+                val hand = compose.onAllNodes(hasTestTagPrefix("hand_")).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
+                assertEquals("13 cards in hand", 13, hand.size)
+                val handTop = hand.minOf { compose.onNodeWithTag(it).getUnclippedBoundsInRoot().top }
+                for (tag in (0..13).map { "spades_bid_$it" } + "spades_bid_confirm" + hand) {
+                    val b = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                    assertTrue("spades: $tag off screen ($b)", b.left >= root.left && b.right <= root.right && b.bottom <= root.bottom)
+                    if (tag.startsWith("spades_bid")) assertTrue("spades: $tag overlaps the hand", b.bottom <= handTop)
+                }
+                // Bid, then look at the table while the others play.
+                compose.onNodeWithTag("spades_bid_confirm").performClick()
+                compose.advance(2_500)
+                shot("${prefix}_spades_playing")
+            }
             shot("${prefix}_$id")
             compose.onNodeWithContentDescription("Back to games").performClick()
+            // A round in progress (Spades after bidding) asks first.
+            if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText("Leave").performClick()
+            }
             compose.waitForTag("game_library")
         }
+    }
+
+    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("test tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 
     private fun cardLefts(): Set<Float> = listOf("tictactoe", "memory", "snake", "numberslide").mapNotNull { id ->
@@ -116,6 +148,7 @@ class LayoutTest {
         assertEquals("two columns", 2, cardLefts().size)
         shot("dark_home_grid")
         checkAllGames("dark", grid = true)
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("layout_toggle").performClick()
         compose.waitForTag("game_row_snake")
         shot("dark_home_list")
@@ -159,6 +192,7 @@ class LayoutTest {
         assertEquals("one column at 2x text", 1, cardLefts().size)
         shot("font2x_home")
         checkAllGames("font2x", grid = true)
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("layout_toggle").performClick()
         compose.waitForTag("game_row_snake")

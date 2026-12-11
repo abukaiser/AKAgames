@@ -35,6 +35,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -293,6 +296,42 @@ class AppFlowTest {
         assertTrue(compose.onNodeWithTag("sky_board").description().contains("Paused"))
         compose.onNodeWithText("Resume").assertIsDisplayed()
         // Back asks before leaving a round in progress.
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Leave this round?").assertIsDisplayed()
+        compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun spadesBidAndPlayAWholeHand() {
+        compose.openGameFromLibrary("spades", grid = true)
+        compose.onNodeWithTag("spades_table").assertIsDisplayed()
+        // The computer players bid until it's your turn.
+        compose.advance(3_000, stepMs = 100)
+        compose.waitForTag("spades_bid_confirm")
+        compose.onNodeWithText("Select your bid").assertIsDisplayed()
+        compose.onNodeWithText("To 300").assertIsDisplayed()
+        compose.onNodeWithText("Suggested:", substring = true).assertIsDisplayed()
+        // Pick a number in the grid, then confirm it.
+        compose.onNodeWithTag("spades_bid_3").performClick()
+        compose.onNodeWithText("Bid 3").assertIsDisplayed().performClick()
+        compose.advance(3_000, stepMs = 100)
+        assertTrue(compose.onNodeWithTag("spades_table").description().contains("You: bid 3"))
+        // Play whatever is playable until the hand is scored.
+        var guard = 0
+        while (compose.onAllNodesWithText("Next hand").fetchSemanticsNodes().isEmpty()) {
+            check(guard++ < 200) { "hand never ended" }
+            val playable = compose.onAllNodes(hasContentDescription(", playable", substring = true)).fetchSemanticsNodes()
+            if (playable.isNotEmpty()) {
+                // Cards overlap in the fan, so use the card's own click action rather than a tap at its centre.
+                compose.onAllNodes(hasContentDescription(", playable", substring = true))[0].performSemanticsAction(SemanticsActions.OnClick)
+            }
+            compose.advance(1_000, stepMs = 100)
+        }
+        compose.onNodeWithText("Hand 1").assertIsDisplayed()
+        compose.onNodeWithText("Next hand").performClick()
+        compose.advance(3_000, stepMs = 100)
+        compose.onNodeWithText("Next hand").assertDoesNotExist()
+        // Leaving mid-game asks first.
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.onNodeWithText("Leave this round?").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()

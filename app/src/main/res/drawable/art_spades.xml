@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#155E3B" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- Two fanned cards -->
+    <group android:rotation="-14" android:pivotX="60" android:pivotY="100">
+        <path android:fillColor="#F8FAFC" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M34,22 h38 a5,5 0 0 1 5,5 v58 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-58 a5,5 0 0 1 5,-5 Z" />
+        <path android:fillColor="#DC2626" android:pathData="M53,66 C40,56 41,46 47,46 C50,46 52,48 53,51 C54,48 56,46 59,46 C65,46 66,56 53,66 Z" />
+    </group>
+    <group android:rotation="10" android:pivotX="60" android:pivotY="100">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M48,20 h38 a5,5 0 0 1 5,5 v58 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-58 a5,5 0 0 1 5,-5 Z" />
+        <!-- Spade -->
+        <path android:fillColor="#111827" android:pathData="M67,34 C61,44 53,48 53,56 C53,61 57,64 61,64 C63,64 65,63 66,61 C65,66 63,69 60,71 L74,71 C71,69 69,66 68,61 C69,63 71,64 73,64 C77,64 81,61 81,56 C81,48 73,44 67,34 Z" />
+    </group>
+</vector>

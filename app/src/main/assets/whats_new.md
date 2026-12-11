@@ -1,3 +1,8 @@
+## 1.0.6
+- New game: Spades, the classic card game. You and your partner (North) play against West and East.
+- Bid how many tricks you'll win, or bid Nil. Make your team's bid to score; too many extra tricks (bags) cost points.
+- Play to 200, 300 or 500 points. Your Spades wins are counted.
+
 ## 1.0.5
 - New game: Sky Patrol, an air shooter. Drag to fly while your plane fires by itself.
 - Shoot down waves of scouts, weaving fighters and tough bombers. Each wave is bigger and faster.

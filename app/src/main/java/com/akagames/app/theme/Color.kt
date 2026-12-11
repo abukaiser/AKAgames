@@ -32,5 +32,6 @@ object Accents {
     val Lime = GameAccent(onDark = Color(0xFF4ADE80), onLight = Color(0xFF15803D))
     val Amber = GameAccent(onDark = Color(0xFFFBBF24), onLight = Color(0xFFB45309))
     val Pink = GameAccent(onDark = Color(0xFFF472B6), onLight = Color(0xFFBE185D))
+    val Emerald = GameAccent(onDark = Color(0xFF34D399), onLight = Color(0xFF047857))
     val Sky = GameAccent(onDark = Color(0xFF60A5FA), onLight = Color(0xFF1D4ED8))
 }

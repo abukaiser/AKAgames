@@ -26,6 +26,9 @@ interface GameRecordStore {
     suspend fun submitResult(gameId: String, value: Int, direction: ScoreDirection): Boolean
 
     suspend fun markPlayed(gameId: String)
+
+    /** Adds one to a running count stored like a best (e.g. games won). Returns the new count. */
+    suspend fun increment(gameId: String): Int
 }
 
 class RecordsRepository(private val dataStore: DataStore<Preferences>) : GameRecordStore {
@@ -53,6 +56,16 @@ class RecordsRepository(private val dataStore: DataStore<Preferences>) : GameRec
 
     override suspend fun markPlayed(gameId: String) {
         dataStore.edit { it[RECENT] = gameId }
+    }
+
+    override suspend fun increment(gameId: String): Int {
+        var count = 0
+        dataStore.edit { prefs ->
+            val key = bestKey(gameId)
+            count = (prefs[key] ?: 0) + 1
+            prefs[key] = count
+        }
+        return count
     }
 
     /** Clears personal bests and the recent game. Settings live in a different store and are kept. */
