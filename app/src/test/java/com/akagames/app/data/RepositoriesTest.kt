@@ -64,6 +64,9 @@ class RepositoriesTest {
             val repo = SettingsRepository(ds)
             repo.setThemeMode(ThemeMode.Dark)
             repo.setLibraryLayout(LibraryLayout.List)
+            repo.setHaptics(false)
+            repo.setConfirmLeave(false)
+            repo.setReduceMotion(true)
         }
         // "Relaunch": brand-new DataStore instances over the same files.
         withStore(records) { ds ->
@@ -72,7 +75,10 @@ class RepositoriesTest {
             assertEquals("numberslide", repo.recentGameId.first())
         }
         withStore(settings) { ds ->
-            assertEquals(AppSettings(ThemeMode.Dark, LibraryLayout.List), SettingsRepository(ds).settings.first())
+            assertEquals(
+                AppSettings(ThemeMode.Dark, LibraryLayout.List, haptics = false, confirmLeave = false, reduceMotion = true),
+                SettingsRepository(ds).settings.first(),
+            )
         }
     }
 
@@ -100,7 +106,10 @@ class RepositoriesTest {
 
     @Test fun `defaults are system theme and grid layout`() {
         withStore(File(tmp.root, "settings.preferences_pb")) { ds ->
-            assertEquals(AppSettings(ThemeMode.System, LibraryLayout.Grid), SettingsRepository(ds).settings.first())
+            assertEquals(
+                AppSettings(ThemeMode.System, LibraryLayout.Grid, haptics = true, confirmLeave = true, reduceMotion = false),
+                SettingsRepository(ds).settings.first(),
+            )
         }
     }
 }

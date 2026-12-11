@@ -48,7 +48,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,9 +106,15 @@ fun GameScaffold(
 ) {
     var pending by rememberSaveable { mutableStateOf<PendingAction?>(null) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
+    val confirmLeave = LocalAppSettings.current.confirmLeave
+    val haptics = rememberGameHaptics()
+
+    // A stronger buzz when a round ends (if vibration is on in Settings).
+    val ended = result != null
+    LaunchedEffect(ended) { if (ended) haptics.result() }
 
     fun request(action: PendingAction) {
-        if (roundActive) {
+        if (roundActive && confirmLeave) {
             onInterrupt()
             pending = action
         } else when (action) {
@@ -151,7 +162,14 @@ fun GameScaffold(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                // A light tick on every touch of the board; observed only, never consumed.
+                .pointerInput(haptics) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        haptics.tick()
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             val side = minOf(maxWidth, maxHeight, 520.dp)

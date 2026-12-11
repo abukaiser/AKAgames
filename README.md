@@ -21,11 +21,21 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
 
 - **Home:** shows every registered game in a grid (two columns when there's room, one on narrow screens or with large text) or a list. The layout choice is saved. A "Play again" entry opens the most recent game, and each card shows its personal best.
 - **Game screen:** every game shares one layout: a header with Back, the title, How to play and Restart; stats; a short hint; the board in the centre; controls near the bottom. When a round ends, a panel shows the result with **Play again** and **Back to games**.
-- **Confirmation:** Back or Restart asks before discarding a round in progress. After a round ends they act immediately.
+- **Confirmation:** Back or Restart asks before discarding a round in progress (this can be turned off in Settings). After a round ends they act immediately.
 - **Lifecycle:** each game's state lives in a view model scoped to its screen. The round survives brief backgrounding. Snake pauses when the app leaves the foreground and stays paused until you press Resume. Timers and computer moves are cancelled on restart and when you leave the game.
-- **Settings:** System, Light or Dark theme (System is the default), the app version, and **Reset game records** with confirmation. Resetting clears bests and the recent game but keeps theme and layout. Records and settings are stored in two separate DataStore files.
-- **Accessibility:** touch targets are at least 48 dp. Icon buttons and board elements have content descriptions. X/O and memory symbols use distinct shapes, so colour isn't needed to tell them apart. Flips, moves and results animate briefly, and the animations are skipped when the system's "Remove animations" setting is on.
-- **Offline:** no INTERNET permission, no login, ads or analytics. All artwork is bundled as vector drawables.
+- **⋮ menu:** the home screen's ⋮ button opens Settings, or jumps straight to its Appearance, Games, Game records or Updates section, or to About.
+- **Settings:** grouped into categories, each with an accent badge and its rows on one card:
+  - *Appearance:* Light, Dark or System theme (System is the default) and **Reduce animations**.
+  - *Games:* grid or list library, **Vibration** (a light tap when you touch a board, a buzz when a round ends) and **Confirm before leaving a round**.
+  - *Game records:* every game's personal best, and **Reset game records** with confirmation. Resetting clears bests and the recent game but keeps all settings. Records and settings are stored in two separate DataStore files.
+  - *Updates:* **Check for updates** and **Version history**.
+  - *About:* the About page and the version.
+- **About:** the app's features, privacy, and the developer's photo, e-mail (copy or send) and name.
+- **In-app updates:** **Check for updates** reads `latest.json` from this repository's newest release (falling back to the GitHub API), downloads the signed APK with progress, checks it is AKAgames, and hands it to Android's installer. Android asks once to allow installing from AKAgames, and only accepts an APK signed with the same key. Scores and settings are kept. After an update, the app shows once what is new.
+- **Accessibility:** touch targets are at least 48 dp. Icon buttons and board elements have content descriptions. X/O and memory symbols use distinct shapes, so colour isn't needed to tell them apart. Flips, moves and results animate briefly, and the animations are skipped when the system's "Remove animations" setting or the app's **Reduce animations** setting is on.
+- **Offline:** every game works offline, with no login, ads or analytics. The `INTERNET` and `REQUEST_INSTALL_PACKAGES` permissions are used only when the player taps **Check for updates**.
+
+> **Before publishing on Google Play,** remove the in-app updater (`update/`, `ui/updates/`, the Updates rows in Settings, the two permissions and the `FileProvider` in the manifest). Play updates apps itself and doesn't allow apps that install their own updates.
 
 ## Toolchain
 
@@ -82,12 +92,15 @@ The Kotlin package and `namespace` stay `com.akagames.app`, so no source files n
 - **With signing secrets set:** the release gets a signed, minified `AKAgames-<version>.apk` for direct installs and `AKAgames-<version>.aab` for Google Play.
 - **Without them:** it attaches the debug APK, `AKAgames-<version>-debug.apk`.
 
+Each release also gets `latest.json` (version, notes from `app/src/main/assets/whats_new.md`, APK URL and size), which the in-app updater reads.
+
 If a release for the version already exists, for example one you created by hand, the workflow doesn't recreate it. It only attaches any of its files the release is missing. Every run also keeps its files as a downloadable build artifact.
 
 To ship a new version:
 1. Bump `versionName` and `versionCode` in `app/build.gradle.kts`. Google Play requires `versionCode` to increase with every upload.
-2. Optionally add `release-notes/v<version>.md`. Without it, GitHub generates notes from the merged pull requests.
-3. Merge to `main`.
+2. Add a `## <version>` section at the top of `app/src/main/assets/whats_new.md`. It's shown in Version history, in the update dialog and after updating; a test checks it matches `versionName`.
+3. Optionally add `release-notes/v<version>.md`. Without it, GitHub generates notes from the merged pull requests.
+4. Merge to `main`.
 
 ### Release signing
 
@@ -122,14 +135,17 @@ Single `app` module, organised by feature:
 ```
 app/src/main/java/com/akagames/app/
 ├── AkaGamesApplication.kt     # creates the AppContainer
-├── MainActivity.kt            # edge-to-edge, theme from settings
+├── MainActivity.kt            # edge-to-edge, theme and settings, the activity-scoped UpdateViewModel
 ├── GameRegistry.kt            # ← the list of games (id, title, description, artwork, accent, record, screen)
 ├── data/                      # DataStore repositories: settings, records (ScoreDirection), AppContainer
-├── navigation/AppNavHost.kt   # home, settings, and one "game/{gameId}" route resolved via the registry
+├── navigation/AppNavHost.kt   # home, settings?section=…, about, and one "game/{gameId}" route resolved via the registry
 ├── theme/                     # colours, per-game accents, typography, shapes, reduced-motion flag
-├── ui/                        # shared GameScaffold (header, dialogs, result panel), StatChip, icons, helpers
+├── ui/                        # shared GameScaffold, ⋮ AppMenu, settings/haptics locals, icons, helpers
+│   └── updates/               # UpdateViewModel, update / version history / "was updated" dialogs
 ├── home/                      # library grid/list, Play again, layout toggle
-├── settings/                  # theme, version, reset records
+├── settings/                  # Settings screen and its building blocks (categories, rows, chips)
+├── about/                     # About page: features, developer, privacy
+├── update/                    # UpdateLogic (pure Kotlin) and AppUpdater (download, installer)
 └── games/
     ├── tictactoe/             # TicTacToeRules (pure Kotlin) · ViewModel · Screen
     ├── memory/                # MemoryRules · MemorySymbols · ViewModel · Screen
@@ -200,10 +216,11 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 75 JVM tests:
+`./gradlew testDebugUnitTest` runs 83 JVM tests:
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Snake (reversal and same-tick double-turn protection, wall/self collision, moving into the tail's cell, food spawning only on empty cells, filling the board, speed cap), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart, and Snake pause/resume, rapid restarts and leaving the screen leave no game loop running.
+- **Updates:** version comparison, choosing the signed APK over a debug build, parsing `whats_new.md` (and that it starts with the current version), sizes.
 - **Storage:** score direction per game, persistence across freshly opened DataStore instances (simulated relaunch), and resetting records while keeping settings.
-- **Robolectric UI flows** (`AppFlowTest`): every game launches from both the grid and the list and returns to the library. Each game plays a full round through the UI: Tic-Tac-Toe win and draw, Memory Match completed, Number Slide solved with BFS, Snake game over. The tests also cover Back/Restart confirmation, the computer's reply, Snake pausing when the app is backgrounded, the D-pad and reversal protection, personal bests and layout surviving activity recreation, and the settings theme and reset flow.
+- **Robolectric UI flows** (`AppFlowTest`): every game launches from both the grid and the list and returns to the library. Each game plays a full round through the UI: Tic-Tac-Toe win and draw, Memory Match completed, Number Slide solved with BFS, Snake game over. The tests also cover Back/Restart confirmation, the computer's reply, Snake pausing when the app is backgrounded, the D-pad and reversal protection, personal bests and layout surviving activity recreation, the ⋮ menu opening Settings sections and About, the settings theme, game options and reset flow, and leaving a round without confirmation when that option is off.
 - **Layout** (`LayoutTest`): regular (411 dp), narrow (320 dp) and 2× font-scale configurations in dark and light themes. It checks the column count, 48 dp header touch targets, the minimum board size, that controls don't overlap the board and stay on screen, and that the result panel fits. It also writes screenshots to `app/build/screenshots/`.

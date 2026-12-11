@@ -1,0 +1,18 @@
+## 1.0.3
+- New ⋮ menu on the home screen with quick links to Settings, Appearance, Games, Game records, Updates and About.
+- Redesigned Settings, grouped into Appearance, Games, Game records, Updates and About.
+- New options: vibration on moves and results, confirm before leaving a round, and reduce animations.
+- Your personal bests for every game, listed in Settings.
+- New About page with the app's features and the developer's contact details.
+- Check for updates: download and install new versions from inside the app.
+
+## 1.0.2
+- Bigger launcher icon that matches other apps on the home screen.
+
+## 1.0.1
+- New app logo.
+
+## 1.0.0
+- First release: Tic-Tac-Toe, Memory Match, Snake and Number Slide.
+- Personal bests, a "Play again" shortcut and a grid or list game library.
+- System, light and dark themes.

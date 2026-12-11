@@ -1,146 +1,283 @@
 package com.akagames.app.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.BuildConfig
+import com.akagames.app.GameDefinition
+import com.akagames.app.GameRegistry
 import com.akagames.app.data.AppSettings
+import com.akagames.app.data.LibraryLayout
 import com.akagames.app.data.ThemeMode
+import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.ui.AppLogo
+import com.akagames.app.ui.MenuRoutes
+import com.akagames.app.ui.SettingsSection
 import com.akagames.app.ui.appContainer
+import com.akagames.app.ui.updates.UpdateDialog
+import com.akagames.app.ui.updates.UpdateState
+import com.akagames.app.ui.updates.UpdateViewModel
+import com.akagames.app.ui.updates.VersionHistoryDialog
+import com.akagames.app.ui.updates.updateRowText
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** Credit details, shown in Settings and on the About page. */
+object DeveloperInfo {
+    const val NAME = "Abu Kaiser"
+    const val EMAIL = "abukaiser@gmail.com"
+}
+
+/**
+ * Settings, grouped into categories with an accent badge and their rows on one card.
+ * Opened from the ⋮ menu, [section] (a [SettingsSection] key) is scrolled into view.
+ */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onRoute: (String) -> Unit = {},
+    /** In-app updates; activity-scoped, created in MainActivity. Null hides the update rows. */
+    updates: UpdateViewModel? = null,
+    section: String? = null,
+) {
     val container = appContainer()
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val store = container.settings
+    val settings by store.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val bests by container.records.bests.collectAsStateWithLifecycle(initialValue = emptyMap())
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var resetDone by rememberSaveable { mutableStateOf(false) }
 
+    val updateState by (updates?.state ?: remember { MutableStateFlow<UpdateState>(UpdateState.Idle) })
+        .collectAsStateWithLifecycle()
+    var updateDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    if (updates != null) {
+        when (updateDialog) {
+            "check" -> UpdateDialog(updates) { updateDialog = null }
+            "history" -> VersionHistoryDialog(updates) { updateDialog = null }
+        }
+    }
+
     BackHandler(onBack = onBack)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Settings", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        }
+    // Opened from the ⋮ menu at a category: jump to it once the list has been built.
+    val listState = rememberLazyListState()
+    LaunchedEffect(section) {
+        val index = SettingsSection.ORDER.indexOf(section.orEmpty())
+        if (index <= 0) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > index }
+        listState.scrollToItem(index)
+    }
 
-        Section("Theme") {
-            Column(Modifier.selectableGroup()) {
-                listOf(ThemeMode.System to "System default", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark").forEach { (mode, label) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(
-                                selected = settings.themeMode == mode,
-                                onClick = { scope.launch { container.settings.setThemeMode(mode) } },
-                                role = Role.RadioButton,
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .defaultMinSize(minHeight = 64.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                Text(
+                    "Settings",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                )
+            }
+            val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().testTag("settings_list"),
+                state = listState,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + bottom),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                item { Box(Modifier.widthIn(max = 640.dp)) { AboutCard { onRoute(MenuRoutes.ABOUT) } } }
+                item {
+                    Box(Modifier.widthIn(max = 640.dp)) {
+                        SettingsCategory(Icons.Filled.Palette, "Appearance") {
+                            ChoiceBlock(Icons.Filled.DarkMode, "Theme", "Light, dark or follow the phone") {
+                                listOf(
+                                    Triple(ThemeMode.Light, "Light", Icons.Filled.LightMode),
+                                    Triple(ThemeMode.Dark, "Dark", Icons.Filled.DarkMode),
+                                    Triple(ThemeMode.System, "System", Icons.Filled.PhoneAndroid),
+                                ).forEach { (mode, label, icon) ->
+                                    ChoiceChip(label, settings.themeMode == mode, { scope.launch { store.setThemeMode(mode) } }, icon)
+                                }
+                            }
+                            RowDivider()
+                            SwitchRow(
+                                Icons.Filled.Animation, "Reduce animations",
+                                "Show results and moves without motion effects",
+                                settings.reduceMotion, { on -> scope.launch { store.setReduceMotion(on) } },
                             )
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = settings.themeMode == mode, onClick = null)
-                        Spacer(Modifier.size(12.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+                item {
+                    Box(Modifier.widthIn(max = 640.dp)) {
+                        SettingsCategory(Icons.Filled.SportsEsports, "Games") {
+                            ChoiceBlock(Icons.Filled.ViewModule, "Game library layout", "How games are shown on the home screen") {
+                                ChoiceChip("Grid", settings.libraryLayout == LibraryLayout.Grid, {
+                                    scope.launch { store.setLibraryLayout(LibraryLayout.Grid) }
+                                }, Icons.Filled.GridView)
+                                ChoiceChip("List", settings.libraryLayout == LibraryLayout.List, {
+                                    scope.launch { store.setLibraryLayout(LibraryLayout.List) }
+                                }, Icons.AutoMirrored.Filled.ViewList)
+                            }
+                            RowDivider()
+                            SwitchRow(
+                                Icons.Filled.Vibration, "Vibration",
+                                "A light tap when you touch the board and a buzz when a round ends",
+                                settings.haptics, { on -> scope.launch { store.setHaptics(on) } },
+                            )
+                            RowDivider()
+                            SwitchRow(
+                                Icons.Filled.ExitToApp, "Confirm before leaving a round",
+                                "Ask before Back or Restart ends a game in progress",
+                                settings.confirmLeave, { on -> scope.launch { store.setConfirmLeave(on) } },
+                            )
+                        }
+                    }
+                }
+                item {
+                    Box(Modifier.widthIn(max = 640.dp)) {
+                        SettingsCategory(Icons.Filled.EmojiEvents, "Game records") {
+                            GameRegistry.all.forEach { game ->
+                                RecordRow(game, bests[game.id])
+                                RowDivider()
+                            }
+                            NavRow(
+                                Icons.Filled.DeleteForever,
+                                "Reset game records",
+                                if (resetDone) "Game records cleared." else "Clears personal bests and the recent game",
+                                tint = MaterialTheme.colorScheme.error,
+                                titleColor = MaterialTheme.colorScheme.error,
+                            ) { confirmReset = true }
+                        }
+                    }
+                }
+                item {
+                    Box(Modifier.widthIn(max = 640.dp)) {
+                        if (updates != null) {
+                            SettingsCategory(Icons.Filled.SystemUpdate, "Updates") {
+                                NavRow(Icons.Filled.Update, "Check for updates", updateRowText(updateState)) {
+                                    updates.check()
+                                    updateDialog = "check"
+                                }
+                                RowDivider()
+                                NavRow(Icons.Filled.History, "Version history", "What changed in each version") {
+                                    updateDialog = "history"
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Box(Modifier.widthIn(max = 640.dp)) {
+                        SettingsCategory(Icons.Filled.Info, "About") {
+                            NavRow(
+                                Icons.Filled.Info,
+                                "About AKAgames & the developer",
+                                "Games, privacy and how to contact the developer",
+                            ) { onRoute(MenuRoutes.ABOUT) }
+                            RowDivider()
+                            NavRow(Icons.Filled.Tag, "Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onClick = null)
+                        }
                     }
                 }
             }
         }
-
-        Section("Game records") {
-            Text(
-                "Clears personal bests and the recent game. Theme and layout preferences are kept.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Spacer(Modifier.size(12.dp))
-            OutlinedButton(
-                onClick = { confirmReset = true },
-                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp),
-            ) { Text("Reset game records", color = MaterialTheme.colorScheme.error) }
-            if (resetDone) {
-                Text(
-                    "Game records cleared.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
-        }
-
-        Section("About") {
-            Text("AKAgames", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 8.dp))
-            Text(
-                "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Text(
-                "All games work offline. No account, ads or tracking.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing),
+        )
     }
 
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset game records?") },
-            text = { Text("All personal bests will be permanently deleted. Your theme and layout settings won't change.") },
+            text = { Text("All personal bests will be permanently deleted. Your settings won't change.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmReset = false
                     scope.launch {
                         container.records.clearAll()
                         resetDone = true
+                        snackbar.showSnackbar("Game records cleared.")
                     }
                 }) { Text("Reset", color = MaterialTheme.colorScheme.error) }
             },
@@ -149,21 +286,72 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 }
 
+/** One game's personal best, with its artwork as the icon. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = MaterialTheme.shapes.large,
+private fun RecordRow(game: GameDefinition, best: Int?) {
+    val accent = game.accent.resolve(LocalDarkTheme.current)
+    val value = when {
+        game.record == null -> "No personal best is kept for this game"
+        best == null -> "No record yet"
+        else -> game.record.format(best)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(vertical = 16.dp, horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Image(
+            painterResource(game.artwork),
+            contentDescription = null,
+            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.16f)),
+        )
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(game.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() },
+                value,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (best != null) accent else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            content()
         }
+    }
+}
+
+/** The card at the top: logo, version and developer on the hero gradient. */
+@Composable
+private fun AboutCard(onClick: () -> Unit) {
+    val dark = LocalDarkTheme.current
+    val gradient = if (dark) {
+        listOf(Color(0xFF1C2550), Color(0xFF33276B))
+    } else {
+        listOf(Color(0xFF0E7490), Color(0xFF6D28D9))
+    }
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(gradient))
+            .clickable(onClickLabel = "About AKAgames & the developer", onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppLogo(56.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("AKAgames", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(
+                "Version ${BuildConfig.VERSION_NAME} • Developed by ${DeveloperInfo.NAME}",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+            Text(
+                "Four classic games, offline and ad-free",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.85f))
     }
 }

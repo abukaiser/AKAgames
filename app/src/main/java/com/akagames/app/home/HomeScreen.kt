@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -60,9 +59,11 @@ import com.akagames.app.GameRegistry
 import com.akagames.app.data.LibraryLayout
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.ui.AkaIcons
+import com.akagames.app.ui.AppLogo
+import com.akagames.app.ui.AppMenu
 
 @Composable
-fun HomeScreen(onOpenGame: (String) -> Unit, onOpenSettings: () -> Unit) {
+fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
     val vm: HomeViewModel = viewModel {
         val c = (this[APPLICATION_KEY] as AkaGamesApplication).container
         HomeViewModel(c.settings, c.records)
@@ -91,7 +92,7 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onOpenSettings: () -> Unit) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    TopBar(onOpenSettings)
+                    TopBar(onNavigate)
                     if (recent != null) {
                         PlayAgainEntry(recent) { onOpenGame(recent.id) }
                         Spacer(Modifier.size(8.dp))
@@ -112,11 +113,12 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(onOpenSettings: () -> Unit) {
+private fun TopBar(onNavigate: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        AppLogo(40.dp, Modifier.padding(end = 12.dp))
         Text(
             text = buildTitle(),
             style = MaterialTheme.typography.headlineLarge,
@@ -124,9 +126,7 @@ private fun TopBar(onOpenSettings: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Filled.Settings, contentDescription = "Settings")
-        }
+        AppMenu(onNavigate)
     }
 }
 

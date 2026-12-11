@@ -74,16 +74,22 @@ val LocalDarkTheme = staticCompositionLocalOf { true }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
 @Composable
-fun AkaGamesTheme(themeMode: ThemeMode = ThemeMode.System, content: @Composable () -> Unit) {
+fun AkaGamesTheme(
+    themeMode: ThemeMode = ThemeMode.System,
+    /** The in-app "Reduce animations" setting; the system's "Remove animations" applies as well. */
+    reduceMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val dark = when (themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
     val context = LocalContext.current
-    val reducedMotion = remember(context) {
+    val systemReducedMotion = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val reducedMotion = reduceMotion || systemReducedMotion
     CompositionLocalProvider(LocalDarkTheme provides dark, LocalReducedMotion provides reducedMotion) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,

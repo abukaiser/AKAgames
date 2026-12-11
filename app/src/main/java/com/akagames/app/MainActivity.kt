@@ -4,10 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,8 +18,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.navigation.AppNavHost
 import com.akagames.app.theme.AkaGamesTheme
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.ui.LocalAppSettings
+import com.akagames.app.ui.updates.UpdateViewModel
+import com.akagames.app.ui.updates.UpdatedNoticeDialog
 
 class MainActivity : ComponentActivity() {
+    private val updates: UpdateViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -25,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
             val loaded = settings ?: return@setContent
-            AkaGamesTheme(themeMode = loaded.themeMode) {
+            AkaGamesTheme(themeMode = loaded.themeMode, reduceMotion = loaded.reduceMotion) {
                 val dark = LocalDarkTheme.current
                 val scrim = MaterialTheme.colorScheme.background.toArgb()
                 DisposableEffect(dark) {
@@ -39,7 +46,12 @@ class MainActivity : ComponentActivity() {
                 }
                 // Surface supplies onBackground as the default content colour for all text and icons.
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppNavHost()
+                    CompositionLocalProvider(LocalAppSettings provides loaded) {
+                        AppNavHost(updates = updates)
+                    }
+                    // Once after an update: "AKAgames was updated" with what is new.
+                    val updatedTo by updates.updatedTo.collectAsStateWithLifecycle()
+                    updatedTo?.let { notes -> UpdatedNoticeDialog(notes, updates::dismissUpdatedNotice) }
                 }
             }
         }

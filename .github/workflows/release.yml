@@ -98,6 +98,41 @@ jobs:
           fi
           ls -la dist
 
+      - name: Describe the release for in-app updates
+        # latest.json is read by Settings > Check for updates through
+        # releases/latest/download/latest.json, which has no API rate limit.
+        run: |
+          python3 - "${{ steps.version.outputs.name }}" "$GITHUB_REPOSITORY" <<'PY'
+          import json, os, sys
+          version, repo = sys.argv[1], sys.argv[2]
+          notes, current = [], None
+          with open("app/src/main/assets/whats_new.md", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if line.startswith("## "):
+                      current = line[3:].strip().lstrip("vV")
+                  elif line.startswith("- ") and current == version:
+                      notes.append(line[2:].strip())
+          assets = [
+              {
+                  "name": name,
+                  "size": os.path.getsize(os.path.join("dist", name)),
+                  "url": f"https://github.com/{repo}/releases/download/v{version}/{name}",
+                  "abi": "universal",
+              }
+              for name in sorted(os.listdir("dist")) if name.endswith(".apk")
+          ]
+          manifest = {
+              "version": version,
+              "notes": notes,
+              "assets": assets,
+              "page": f"https://github.com/{repo}/releases/tag/v{version}",
+          }
+          with open("dist/latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
+
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
