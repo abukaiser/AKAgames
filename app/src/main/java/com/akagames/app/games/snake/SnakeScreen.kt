@@ -185,7 +185,12 @@ private fun Board(game: SnakeState, accent: Color, side: Dp, onTurn: (Direction)
             }
         }
         if (game.status == SnakeStatus.Ready || game.status == SnakeStatus.Paused) {
-            Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHighest.copy(alpha = 0.92f)) {
+            // Sits near the bottom edge so it never hides the snake, which starts in the centre.
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.surfaceContainerHighest.copy(alpha = 0.92f),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = side / 8),
+            ) {
                 Text(
                     if (game.status == SnakeStatus.Ready) "Ready?" else "Paused",
                     style = MaterialTheme.typography.headlineSmall,

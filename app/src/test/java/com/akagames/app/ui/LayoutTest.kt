@@ -1,0 +1,171 @@
+package com.akagames.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akagames.app.AkaGamesApplication
+import com.akagames.app.MainActivity
+import com.akagames.app.data.ThemeMode
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Checks that the home screen and every game fit without overlapping on narrow screens and with
+ * large text, in both themes. Also writes screenshots to app/build/screenshots for visual review.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class LayoutTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @After fun close() { scenario?.close() }
+
+    private fun launch(theme: ThemeMode, fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        runBlocking {
+            ApplicationProvider.getApplicationContext<AkaGamesApplication>().container.settings.setThemeMode(theme)
+        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitForTag("game_library")
+    }
+
+    private fun shot(name: String) {
+        val dir = File("build/screenshots").apply { mkdirs() }
+        compose.waitForIdle()
+        var bmp: Bitmap? = null
+        scenario!!.onActivity { activity ->
+            val view = activity.window.decorView
+            bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        File(dir, "$name.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val games = listOf(
+        Triple("tictactoe", "ttt_board", "Two Players"),
+        Triple("memory", "memory_board", null),
+        Triple("snake", "snake_board", "Turn down"),
+        Triple("numberslide", "slide_board", null),
+    )
+
+    private fun checkAllGames(prefix: String, grid: Boolean) {
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        for ((id, boardTag, control) in games) {
+            compose.openGameFromLibrary(id, grid)
+            compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
+            compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
+            for (label in listOf("Back to games", "How to play", "Restart")) {
+                val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
+                val touch = node.touchBoundsInRoot
+                val minPx = 48 * node.layoutInfo.density.density - 0.5f
+                assertTrue("$id: '$label' touch target ${touch.size} < 48dp", touch.width >= minPx && touch.height >= minPx)
+            }
+            val board = compose.onNodeWithTag(boardTag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$id board too small: ${board.height}", board.height >= 140.dp)
+            assertTrue("$id board inside screen", board.left >= root.left && board.right <= root.right)
+            if (control != null) {
+                val node = if (control.startsWith("Turn")) compose.onNodeWithContentDescription(control) else compose.onNodeWithText(control)
+                val c = node.assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue("$id: control overlaps board (${c.top} < ${board.bottom})", c.top >= board.bottom)
+                assertTrue("$id: control below screen (${c.bottom} > ${root.bottom})", c.bottom <= root.bottom)
+            }
+            shot("${prefix}_$id")
+            compose.onNodeWithContentDescription("Back to games").performClick()
+            compose.waitForTag("game_library")
+        }
+    }
+
+    private fun cardLefts(): Set<Float> = listOf("tictactoe", "memory", "snake", "numberslide").mapNotNull { id ->
+        compose.onAllNodesWithTag("game_card_$id").fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left
+    }.toSet()
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun regularPhoneDarkTwoColumnGrid() {
+        launch(ThemeMode.Dark, 1f)
+        assertEquals("two columns", 2, cardLefts().size)
+        shot("dark_home_grid")
+        checkAllGames("dark", grid = true)
+        compose.onNodeWithTag("layout_toggle").performClick()
+        compose.waitForTag("game_row_snake")
+        shot("dark_home_list")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForText("Theme")
+        shot("dark_settings")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun regularPhoneLight() {
+        launch(ThemeMode.Light, 1f)
+        shot("light_home_grid")
+        checkAllGames("light", grid = true)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForText("Theme")
+        shot("light_settings")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
+    fun narrowPhoneUsesOneColumn() {
+        launch(ThemeMode.Dark, 1f)
+        assertEquals("one column", 1, cardLefts().size)
+        shot("narrow_home")
+        checkAllGames("narrow", grid = true)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h720dp-port-xhdpi")
+    fun largestFontScale() {
+        launch(ThemeMode.Light, 2f)
+        assertEquals("one column at 2x text", 1, cardLefts().size)
+        shot("font2x_home")
+        checkAllGames("font2x", grid = true)
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
+        compose.onNodeWithTag("layout_toggle").performClick()
+        compose.waitForTag("game_row_snake")
+        shot("font2x_home_list")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForText("Theme")
+        shot("font2x_settings")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun resultPanelFits() {
+        launch(ThemeMode.Dark, 1.3f)
+        compose.openGameFromLibrary("tictactoe", grid = true)
+        compose.onNodeWithText("Two Players").performClick()
+        listOf(0, 3, 1, 4, 2).forEach { compose.onNodeWithTag("ttt_cell_$it").performClick() }
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val board = compose.onNodeWithTag("ttt_board").getUnclippedBoundsInRoot()
+        val again = compose.onNodeWithText("Play again").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val back = compose.onNodeWithText("Back to games").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(again.top >= board.bottom && back.bottom <= root.bottom)
+        shot("dark_ttt_result")
+        compose.onNodeWithContentDescription("How to play").performClick()
+        shot("dark_how_to_play")
+    }
+}

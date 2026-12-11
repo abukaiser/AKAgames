@@ -1,0 +1,169 @@
+# AKAgames
+
+A collection of lightweight offline games for Android, built with Kotlin, Jetpack Compose and Material 3.
+
+| Library (dark) | List view | Light theme | Tic-Tac-Toe | Snake |
+|---|---|---|---|---|
+| ![](docs/screenshots/dark_home_grid.png) | ![](docs/screenshots/dark_home_list.png) | ![](docs/screenshots/light_home_grid.png) | ![](docs/screenshots/dark_ttt_result.png) | ![](docs/screenshots/dark_snake.png) |
+
+The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#testing)).
+
+## Games
+
+| Game | Rules | Personal best |
+|---|---|---|
+| **Tic-Tac-Toe** | 3×3 board. "Vs Computer" (you are X) or "Two Players" on one phone. The computer takes an immediate win, then blocks an immediate loss, and otherwise picks a random legal cell. | — |
+| **Memory Match** | 4×4 board of 8 shuffled pairs. One move per pair attempt; mismatches show briefly while input is locked. | Fewest moves |
+| **Snake** | 16×16 grid with swipe and D-pad controls. Turns are queued, so two quick inputs within one tick can't reverse the snake. Speed increases with score up to a cap. Filling the board counts as a win. | Highest score |
+| **Number Slide** | 3×3 sliding puzzle. Boards are shuffled with random legal moves from the solved state, so every board can be solved. | Fewest moves |
+
+## App features
+
+- **Home:** shows every registered game in a grid (two columns when there's room, one on narrow screens or with large text) or a list. The layout choice is saved. A "Play again" entry opens the most recent game, and each card shows its personal best.
+- **Game screen:** every game shares one layout: a header with Back, the title, How to play and Restart; stats; a short hint; the board in the centre; controls near the bottom. When a round ends, a panel shows the result with **Play again** and **Back to games**.
+- **Confirmation:** Back or Restart asks before discarding a round in progress. After a round ends they act immediately.
+- **Lifecycle:** each game's state lives in a view model scoped to its screen. The round survives brief backgrounding. Snake pauses when the app leaves the foreground and stays paused until you press Resume. Timers and computer moves are cancelled on restart and when you leave the game.
+- **Settings:** System, Light or Dark theme (System is the default), the app version, and **Reset game records** with confirmation. Resetting clears bests and the recent game but keeps theme and layout. Records and settings are stored in two separate DataStore files.
+- **Accessibility:** touch targets are at least 48 dp. Icon buttons and board elements have content descriptions. X/O and memory symbols use distinct shapes, so colour isn't needed to tell them apart. Flips, moves and results animate briefly, and the animations are skipped when the system's "Remove animations" setting is on.
+- **Offline:** no INTERNET permission, no login, ads or analytics. All artwork is bundled as vector drawables.
+
+## Toolchain
+
+| Component | Version |
+|---|---|
+| JDK | 17 or newer (built here with OpenJDK 21; the Robolectric tests for SDK 35 need JDK 21) |
+| Gradle (wrapper) | 8.14.3 |
+| Android Gradle Plugin | 8.10.1 |
+| Kotlin / Compose compiler plugin | 2.1.21 |
+| Compose BOM | 2025.06.00 (Material 3) |
+| Navigation Compose | 2.9.0 |
+| Lifecycle | 2.9.1 |
+| DataStore Preferences | 1.1.7 |
+| Coroutines | 1.10.2 |
+| compileSdk / targetSdk / minSdk | 35 / 35 / 26 |
+| Android SDK packages | `platforms;android-35`, `build-tools;35.0.0`, `platform-tools` |
+| Robolectric (JVM UI tests) | 4.15.1 |
+
+All versions are pinned in `gradle/libs.versions.toml`.
+
+## Setup in Android Studio
+
+1. Install a recent Android Studio (Meerkat 2024.3.2 or newer supports AGP 8.10) with Android SDK Platform 35.
+2. **File → Open** and choose this folder. Android Studio generates `local.properties` with your SDK path.
+3. Set the Gradle JDK to 17+ (**Settings → Build, Execution, Deployment → Build Tools → Gradle**). Use JDK 21 if you want to run the Robolectric tests.
+4. Select the `app` run configuration and run it on a device or emulator. The app is portrait-only.
+
+## Command-line build
+
+```bash
+export ANDROID_HOME=/path/to/Android/sdk     # or create local.properties with sdk.dir=...
+./gradlew assembleDebug                      # build the debug APK
+./gradlew testDebugUnitTest                  # rule, view-model, storage and Robolectric UI tests
+./gradlew lintDebug                          # Android lint
+./gradlew installDebug                       # install on a connected device
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Changing the application ID
+
+The default ID is `com.akagames.app`. Change `akagames.applicationId` in `gradle.properties`, or override it for one build:
+
+```bash
+./gradlew assembleDebug -Pakagames.applicationId=com.example.mygames
+```
+
+The Kotlin package and `namespace` stay `com.akagames.app`, so no source files need to change.
+
+## Project structure
+
+Single `app` module, organised by feature:
+
+```
+app/src/main/java/com/akagames/app/
+├── AkaGamesApplication.kt     # creates the AppContainer
+├── MainActivity.kt            # edge-to-edge, theme from settings
+├── GameRegistry.kt            # ← the list of games (id, title, description, artwork, accent, record, screen)
+├── data/                      # DataStore repositories: settings, records (ScoreDirection), AppContainer
+├── navigation/AppNavHost.kt   # home, settings, and one "game/{gameId}" route resolved via the registry
+├── theme/                     # colours, per-game accents, typography, shapes, reduced-motion flag
+├── ui/                        # shared GameScaffold (header, dialogs, result panel), StatChip, icons, helpers
+├── home/                      # library grid/list, Play again, layout toggle
+├── settings/                  # theme, version, reset records
+└── games/
+    ├── tictactoe/             # TicTacToeRules (pure Kotlin) · ViewModel · Screen
+    ├── memory/                # MemoryRules · MemorySymbols · ViewModel · Screen
+    ├── snake/                 # SnakeRules · ViewModel (game loop) · Screen (Canvas)
+    └── numberslide/           # NumberSlideRules · ViewModel · Screen
+```
+
+Each game keeps its rules in a pure Kotlin `*Rules` object with no Android dependencies. Its view model owns timers and the round state and writes results through the `GameRecordStore` interface. Its screen renders the state inside `GameScaffold`.
+
+## Registering a fifth game
+
+Adding a game doesn't require changes to the home screen, navigation or the existing games. Here is an example "Lights Out" game:
+
+**1. Create the game package** `games/lightsout/` with rules, a view model and a screen:
+
+```kotlin
+// games/lightsout/LightsOutGame.kt
+package com.akagames.app.games.lightsout
+
+object LightsOutGame {
+    const val ID = "lightsout"          // stable: used for navigation and stored records
+
+    @Composable
+    fun Screen(onExit: () -> Unit) {
+        val vm = gameViewModel { LightsOutViewModel(it.records, it.random) }
+        val ui by vm.state.collectAsStateWithLifecycle()
+        val definition = GameRegistry.find(ID)!!
+        val accent = definition.accent.resolve(LocalDarkTheme.current)
+
+        GameScaffold(
+            title = definition.title,
+            accent = accent,
+            howToPlay = listOf("Tap a light to toggle it and its neighbours.", "Turn every light off."),
+            roundActive = ui.moves > 0 && !ui.solved,
+            result = if (ui.solved) RoundResult(ResultKind.Win, "Lights out!", "Solved in ${pluralMoves(ui.moves)}.") else null,
+            onRestart = vm::restart,
+            onExit = onExit,
+            hint = "Turn every light off.",
+            stats = { StatChip("Moves", ui.moves.toString(), accent) },
+        ) { side ->
+            LightsOutBoard(ui, accent, side, vm::onTap)   // your board composable, sized to `side`
+        }
+    }
+}
+```
+
+In the view model, call `records.markPlayed(LightsOutGame.ID)` in `init`. When a round is completed, call `records.submitResult(LightsOutGame.ID, moves, ScoreDirection.LowerIsBetter)`. Cancel any coroutine jobs in `restart()`; `viewModelScope` cancels the rest automatically when the player leaves.
+
+**2. Add artwork:** an original vector drawable, for example `res/drawable/art_lightsout.xml` (120×120 viewport).
+
+**3. Add one entry** to `GameRegistry.all`:
+
+```kotlin
+GameDefinition(
+    id = LightsOutGame.ID,
+    title = "Lights Out",
+    description = "Switch off every light.",
+    artwork = R.drawable.art_lightsout,
+    accent = Accents.Pink,                        // or a new GameAccent(onDark, onLight)
+    record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
+    content = { onExit -> LightsOutGame.Screen(onExit) },
+),
+```
+
+The game now appears in the grid, the list and "Play again", opens through the shared `game/{gameId}` route, and stores its best under `best_lightsout`. Use `record = null` for games without a meaningful personal best.
+
+**4. Add tests:** a `LightsOutRulesTest` for the rules. `AppFlowTest.everyGameLaunchesFromGridAndListAndReturns` iterates over the registry, so it covers launching the new game automatically.
+
+## Testing
+
+`./gradlew testDebugUnitTest` runs 75 JVM tests:
+
+- **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Snake (reversal and same-tick double-turn protection, wall/self collision, moving into the tail's cell, food spawning only on empty cells, filling the board, speed cap), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
+- **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart, and Snake pause/resume, rapid restarts and leaving the screen leave no game loop running.
+- **Storage:** score direction per game, persistence across freshly opened DataStore instances (simulated relaunch), and resetting records while keeping settings.
+- **Robolectric UI flows** (`AppFlowTest`): every game launches from both the grid and the list and returns to the library. Each game plays a full round through the UI: Tic-Tac-Toe win and draw, Memory Match completed, Number Slide solved with BFS, Snake game over. The tests also cover Back/Restart confirmation, the computer's reply, Snake pausing when the app is backgrounded, the D-pad and reversal protection, personal bests and layout surviving activity recreation, and the settings theme and reset flow.
+- **Layout** (`LayoutTest`): regular (411 dp), narrow (320 dp) and 2× font-scale configurations in dark and light themes. It checks the column count, 48 dp header touch targets, the minimum board size, that controls don't overlap the board and stay on screen, and that the result panel fits. It also writes screenshots to `app/build/screenshots/`.
