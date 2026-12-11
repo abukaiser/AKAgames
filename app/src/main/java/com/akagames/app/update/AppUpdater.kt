@@ -218,7 +218,7 @@ class AppUpdater(private val context: Context) {
     }
 
     companion object {
-        const val GITHUB_REPO = "abukaiser/AKAgames"
+        const val GITHUB_REPO = "abukaiser/AKAgames-releases"
         const val RELEASES_URL = "https://github.com/$GITHUB_REPO/releases"
         const val LATEST_MANIFEST_URL = "https://github.com/$GITHUB_REPO/releases/latest/download/latest.json"
         const val LATEST_RELEASE_API = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"

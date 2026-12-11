@@ -31,7 +31,7 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
   - *Updates:* **Check for updates** and **Version history**.
   - *About:* the About page and the version.
 - **About:** the app's features, privacy, and the developer's photo, e-mail (copy or send) and name.
-- **In-app updates:** **Check for updates** reads `latest.json` from this repository's newest release (falling back to the GitHub API), downloads the signed APK with progress, checks it is AKAgames, and hands it to Android's installer. Android asks once to allow installing from AKAgames, and only accepts an APK signed with the same key. Scores and settings are kept. After an update, the app shows once what is new.
+- **In-app updates:** **Check for updates** reads `latest.json` from the newest release in `abukaiser/AKAgames-releases` (falling back to the GitHub API), downloads the signed APK with progress, checks it is AKAgames, and hands it to Android's installer. Android asks once to allow installing from AKAgames, and only accepts an APK signed with the same key. Scores and settings are kept. After an update, the app shows once what is new.
 - **Accessibility:** touch targets are at least 48 dp. Icon buttons and board elements have content descriptions. X/O and memory symbols use distinct shapes, so colour isn't needed to tell them apart. Flips, moves and results animate briefly, and the animations are skipped when the system's "Remove animations" setting or the app's **Reduce animations** setting is on.
 - **Offline:** every game works offline, with no login, ads or analytics. The `INTERNET` and `REQUEST_INSTALL_PACKAGES` permissions are used only when the player taps **Check for updates**.
 
@@ -87,7 +87,15 @@ The Kotlin package and `namespace` stay `com.akagames.app`, so no source files n
 
 ## Releases
 
-`.github/workflows/release.yml` runs on every push to `main`, and can also be started from the **Actions** tab with **Run workflow**. It runs the tests and lint, builds the app, and publishes a GitHub release named after `versionName` in `app/build.gradle.kts` (for example `v1.0.0`).
+`.github/workflows/release.yml` runs on every push to `main`, and can also be started from the **Actions** tab with **Run workflow**. It runs the tests and lint, builds the app, and publishes a GitHub release named after `versionName` in `app/build.gradle.kts` (for example `v1.0.3`).
+
+Releases are published in the public repository **[abukaiser/AKAgames-releases](https://github.com/abukaiser/AKAgames-releases/releases)**, which is also where the in-app updater looks. The workflow's built-in token can only write to this repository, so publishing there needs one more secret:
+
+| Secret | Value |
+|---|---|
+| `RELEASES_TOKEN` | A fine-grained personal access token (GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**) with **Repository access: Only select repositories → AKAgames-releases** and **Repository permissions → Contents: Read and write**. |
+
+Without `RELEASES_TOKEN`, the workflow publishes the release in this repository instead and shows a warning, and the in-app updater won't see it. Tokens expire: when it does, generate a new one and replace the secret.
 
 - **With signing secrets set:** the release gets a signed, minified `AKAgames-<version>.apk` for direct installs and `AKAgames-<version>.aab` for Google Play.
 - **Without them:** it attaches the debug APK, `AKAgames-<version>-debug.apk`.
