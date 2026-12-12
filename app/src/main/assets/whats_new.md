@@ -1,3 +1,6 @@
+## 1.0.17
+- Sky Patrol's map backgrounds scroll about 50% faster, for a stronger feeling of speed. The clouds drift past faster too.
+
 ## 1.0.16
 - New map backgrounds for Sky Patrol: you now fly over detailed scenery that scrolls below you.
 - Level 1 Green Valley, 2 Golden Desert, 3 Harbor City, 4 Emerald Islands, 5 River Canyon, 6 Frozen North. Levels 7 and 8 keep Volcano Ridge and Edge of Space.

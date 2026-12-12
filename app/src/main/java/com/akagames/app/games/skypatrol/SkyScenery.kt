@@ -63,7 +63,7 @@ fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float,
     if (photo != null) {
         drawMap(photo, time, height, k)
         // A few clouds drift past faster than the ground, for a sense of height.
-        clouds(Color.White.copy(alpha = 0.28f), 3, 22f)
+        clouds(Color.White.copy(alpha = 0.28f), 3, 32f)
         return
     }
     when (scene) {
@@ -110,7 +110,7 @@ fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float,
 }
 
 /** How fast the map pictures scroll down, in field units a second. */
-const val MAP_SCROLL_SPEED = 9f
+const val MAP_SCROLL_SPEED = 14f
 
 /**
  * Scrolls the map picture [photo] down the field, scaled to the field's width and repeated end to
