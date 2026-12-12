@@ -1,3 +1,8 @@
+## 1.1.2
+- Safer updates: Check for updates now only connects to the AKAgames releases on GitHub over a secure connection, and refuses any other address.
+- A downloaded update is checked to be signed by AKAgames before it is offered for installation, and very large downloads are refused.
+- The app never uses unencrypted internet connections.
+
 ## 1.1.1
 - A cleaner, more grown-up look: the app now uses its own modern font (Inter) on every phone, instead of the phone's system font.
 - Spades has new cards: classic corner numbers with crisp suit shapes, a large suit in the middle and framed court cards. The table, score panels, bid buttons and speech bubbles are calmer and easier to read.

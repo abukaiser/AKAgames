@@ -3,7 +3,10 @@ package com.akagames.app.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.akagames.app.BuildConfig
@@ -17,6 +20,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /**
  * In-app updates from this project's public GitHub releases, where the release workflow
@@ -65,7 +69,7 @@ class AppUpdater(private val context: Context) {
             version = UpdateLogic.cleanVersion(json.getString("version")),
             notes = notes,
             apk = UpdateLogic.pickApk(assets),
-            pageUrl = json.optString("page").ifEmpty { RELEASES_URL },
+            pageUrl = json.optString("page").takeIf { UpdateLogic.isTrustedUrl(it) } ?: RELEASES_URL,
         )
     }
 
@@ -81,18 +85,41 @@ class AppUpdater(private val context: Context) {
             version = UpdateLogic.cleanVersion(json.getString("tag_name")),
             notes = emptyList(),
             apk = UpdateLogic.pickApk(assets),
-            pageUrl = json.optString("html_url").ifEmpty { RELEASES_URL },
+            pageUrl = json.optString("html_url").takeIf { UpdateLogic.isTrustedUrl(it) } ?: RELEASES_URL,
         )
     }
 
-    private fun get(url: String, accept: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", accept)
-            setRequestProperty("User-Agent", "AKAgames/${BuildConfig.VERSION_NAME}")
+    /**
+     * Opens [url], following up to five redirects by hand so that every address on the way is
+     * checked: only https links to GitHub are followed (see [UpdateLogic.isTrustedUrl]).
+     */
+    private fun open(url: String, readTimeoutMs: Int, accept: String? = null): HttpURLConnection {
+        var current = url
+        repeat(6) {
+            if (!UpdateLogic.isTrustedUrl(current)) throw UpdateException(UpdateException.Reason.UNTRUSTED)
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = readTimeoutMs
+                instanceFollowRedirects = false
+                useCaches = false
+                if (accept != null) setRequestProperty("Accept", accept)
+                setRequestProperty("User-Agent", "AKAgames/${BuildConfig.VERSION_NAME}")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) throw UpdateException(UpdateException.Reason.SERVER, code)
+                current = URL(URL(current), location).toString()
+            } else {
+                return conn
+            }
         }
+        throw UpdateException(UpdateException.Reason.SERVER)
+    }
+
+    private fun get(url: String, accept: String): String {
+        val conn = open(url, 15_000, accept)
         try {
             when (val code = conn.responseCode) {
                 HttpURLConnection.HTTP_OK -> Unit
@@ -118,15 +145,12 @@ class AppUpdater(private val context: Context) {
         val target = File(updatesDir, "AKAgames-update-${release.version}.apk")
         val partial = File(updatesDir, target.name + ".part")
         partial.delete()
-        val conn = (URL(asset.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AKAgames/${BuildConfig.VERSION_NAME}")
-        }
+        if (asset.sizeBytes > UpdateLogic.MAX_APK_BYTES) throw UpdateException(UpdateException.Reason.INCOMPLETE)
+        val conn = open(asset.url, 30_000)
         try {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) throw UpdateException(UpdateException.Reason.SERVER, conn.responseCode)
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: asset.sizeBytes
+            if (total > UpdateLogic.MAX_APK_BYTES) throw UpdateException(UpdateException.Reason.INCOMPLETE)
             var written = 0L
             var lastReported = -1
             conn.inputStream.use { input ->
@@ -138,6 +162,7 @@ class AppUpdater(private val context: Context) {
                         if (n < 0) break
                         output.write(buffer, 0, n)
                         written += n
+                        if (written > UpdateLogic.MAX_APK_BYTES) throw UpdateException(UpdateException.Reason.INCOMPLETE)
                         if (total > 0) {
                             val percent = (written * 100 / total).toInt()
                             if (percent != lastReported) {
@@ -154,6 +179,11 @@ class AppUpdater(private val context: Context) {
             val info = context.packageManager.getPackageArchiveInfo(partial.path, 0)
                 ?: throw UpdateException(UpdateException.Reason.NOT_THIS_APP)
             if (info.packageName != context.packageName) throw UpdateException(UpdateException.Reason.NOT_THIS_APP)
+            // And that it is signed with the same key as this app. Android's installer checks this too;
+            // checking first means a tampered file is never even offered for installation.
+            if (UpdateLogic.signedBySomeoneElse(installedSigners(), archiveSigners(partial))) {
+                throw UpdateException(UpdateException.Reason.WRONG_SIGNATURE)
+            }
             target.delete()
             if (!partial.renameTo(target)) throw IOException("Could not save the download")
             onProgress(1f)
@@ -165,6 +195,42 @@ class AppUpdater(private val context: Context) {
             conn.disconnect()
         }
     }
+
+    /** SHA-256 digests of the certificates this app is signed with, including older ones of a rotated key. */
+    private fun installedSigners(): Set<String> = try {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= 28) {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+            digests(if (info == null) null else if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory)
+        } else {
+            @Suppress("DEPRECATION")
+            digests(pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures)
+        }
+    } catch (e: PackageManager.NameNotFoundException) {
+        emptySet()
+    }
+
+    /** SHA-256 digests of the certificates a downloaded APK is signed with (empty if unreadable). */
+    private fun archiveSigners(apk: File): Set<String> {
+        val pm = context.packageManager
+        return if (Build.VERSION.SDK_INT >= 28) {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo
+            digests(if (info == null) null else if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory)
+                .ifEmpty {
+                    @Suppress("DEPRECATION")
+                    digests(pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)?.signatures)
+                }
+        } else {
+            @Suppress("DEPRECATION")
+            digests(pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)?.signatures)
+        }
+    }
+
+    private fun digests(signatures: Array<Signature>?): Set<String> =
+        signatures.orEmpty().map { sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
 
     /** False until the player allows AKAgames under Android's "Install unknown apps". */
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
@@ -184,7 +250,8 @@ class AppUpdater(private val context: Context) {
     }
 
     /** Opens the releases page in the browser (when a release has no APK). */
-    fun openReleasePage(url: String = RELEASES_URL): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun openReleasePage(url: String = RELEASES_URL): Boolean =
+        start(Intent(Intent.ACTION_VIEW, Uri.parse(if (UpdateLogic.isTrustedUrl(url)) url else RELEASES_URL)))
 
     /**
      * Called once at start. If this version is newer than the one that ran last time, deletes the
@@ -229,5 +296,5 @@ class AppUpdater(private val context: Context) {
 
 /** A failed check or download; the UI turns [reason] into a message. */
 class UpdateException(val reason: Reason, val code: Int = 0) : IOException(reason.name) {
-    enum class Reason { NOT_FOUND, RATE_LIMITED, SERVER, NO_APK, INCOMPLETE, NOT_THIS_APP }
+    enum class Reason { NOT_FOUND, RATE_LIMITED, SERVER, NO_APK, INCOMPLETE, NOT_THIS_APP, WRONG_SIGNATURE, UNTRUSTED }
 }

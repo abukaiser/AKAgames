@@ -1,5 +1,6 @@
 package com.akagames.app.update
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,5 +59,33 @@ class UpdateLogicTest {
         assertEquals("1.5 MB", UpdateLogic.formatSize(1_572_864))
         assertEquals("820 KB", UpdateLogic.formatSize(820L * 1024))
         assertEquals("1 KB", UpdateLogic.formatSize(10))
+    }
+
+    @Test fun onlyHttpsGitHubAddressesAreTrusted() {
+        assertTrue(UpdateLogic.isTrustedUrl(AppUpdater.LATEST_MANIFEST_URL))
+        assertTrue(UpdateLogic.isTrustedUrl(AppUpdater.LATEST_RELEASE_API))
+        assertTrue(UpdateLogic.isTrustedUrl("https://github.com/abukaiser/AKAgames-releases/releases/download/v1.1.1/AKAgames-1.1.1.apk"))
+        assertTrue(UpdateLogic.isTrustedUrl("https://objects.githubusercontent.com/github-production-release-asset/123?x=1"))
+        assertTrue(UpdateLogic.isTrustedUrl("https://GitHub.com:443/x"))
+        assertFalse(UpdateLogic.isTrustedUrl("http://github.com/abukaiser/AKAgames-releases/releases"))
+        assertFalse(UpdateLogic.isTrustedUrl("https://github.com.evil.example/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("https://evil.example/github.com/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("https://github.com@evil.example/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("https://user@github.com/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("https://github.com:8443/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("file:///sdcard/x.apk"))
+        assertFalse(UpdateLogic.isTrustedUrl("javascript:alert(1)"))
+        assertFalse(UpdateLogic.isTrustedUrl(""))
+        assertFalse(UpdateLogic.isTrustedUrl("not a url"))
+    }
+
+    @Test fun anUpdateSignedBySomeoneElseIsRefused() {
+        val mine = setOf("3e228a6d", "old-rotated-key")
+        assertFalse(UpdateLogic.signedBySomeoneElse(mine, setOf("3e228a6d")))
+        assertFalse(UpdateLogic.signedBySomeoneElse(mine, setOf("old-rotated-key")))
+        assertTrue(UpdateLogic.signedBySomeoneElse(mine, setOf("attacker")))
+        // Unreadable signatures are left to Android's installer, which enforces the same key itself.
+        assertFalse(UpdateLogic.signedBySomeoneElse(mine, emptySet()))
+        assertFalse(UpdateLogic.signedBySomeoneElse(emptySet(), setOf("attacker")))
     }
 }

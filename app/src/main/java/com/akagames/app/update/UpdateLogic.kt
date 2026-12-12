@@ -73,6 +73,40 @@ object UpdateLogic {
         return result
     }
 
+    /**
+     * Hosts the updater may talk to: GitHub, where the releases are published, and the GitHub
+     * download servers its links redirect to. Anything else, or plain http, is refused, so a
+     * tampered latest.json can't send the app (or the browser) somewhere else.
+     */
+    val TRUSTED_HOSTS = setOf(
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com",
+    )
+
+    /** True for an https address on one of [TRUSTED_HOSTS], without a user name or unusual port. */
+    fun isTrustedUrl(url: String): Boolean {
+        val uri = try { java.net.URI(url) } catch (e: java.net.URISyntaxException) { return false }
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.host?.lowercase(Locale.US) in TRUSTED_HOSTS
+    }
+
+    /** Downloads larger than this are refused: the app is a few megabytes. */
+    const val MAX_APK_BYTES = 100L * 1024 * 1024
+
+    /**
+     * True when the downloaded APK is definitely signed by someone else: both sets of certificates
+     * (SHA-256 digests, the installed app's including older certificates of a rotated key) could be
+     * read and none of the download's is among the app's. If either can't be read on this phone, the
+     * decision is left to Android's installer, which always refuses an update signed with another key.
+     */
+    fun signedBySomeoneElse(installed: Set<String>, downloaded: Set<String>): Boolean =
+        installed.isNotEmpty() && downloaded.isNotEmpty() && downloaded.none { it in installed }
+
     /** "1.4 MB" or "820 KB". */
     fun formatSize(bytes: Long): String =
         if (bytes >= 1_048_576) String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)

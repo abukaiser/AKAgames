@@ -139,6 +139,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
             UpdateException.Reason.NO_APK -> UpdateState.Failed("This version has no download for this phone.", release)
             UpdateException.Reason.INCOMPLETE -> UpdateState.Failed("The download was incomplete. Please try again.", release)
             UpdateException.Reason.NOT_THIS_APP -> UpdateState.Failed("The downloaded file is not AKAgames.", release)
+            UpdateException.Reason.WRONG_SIGNATURE -> UpdateState.Failed("The downloaded file isn't signed by AKAgames, so it was not installed.", release)
+            UpdateException.Reason.UNTRUSTED -> UpdateState.Failed("The update link doesn't point to the AKAgames releases on GitHub, so it was not used.", release)
         }
         else -> UpdateState.Failed("Something went wrong. Please try again.", release)
     }
