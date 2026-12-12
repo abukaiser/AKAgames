@@ -353,6 +353,8 @@ class AppFlowTest {
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
         compose.waitForTag("sky_hud")
         compose.onNodeWithTag("game_settings").assertDoesNotExist()
+        // Options are saved in the background; wait for the last one to land.
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("skypatrol").first() }["sound"] == "off" }
         val saved = runBlocking { container.gamePrefs.prefs("skypatrol").first() }
         assertEquals("Hard", saved["difficulty"])
         assertEquals("Hornet", saved["plane"])
@@ -387,6 +389,8 @@ class AppFlowTest {
         compose.waitForTag("spades_bid_confirm")
         assertTrue(compose.onNodeWithTag("spades_table").description().contains("500"))
         compose.onNodeWithText("Suggested:", substring = true).assertDoesNotExist()
+        // Options are saved in the background; wait for the last one to land.
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["bidhint"] == "off" }
         val saved = runBlocking { container.gamePrefs.prefs("spades").first() }
         assertEquals("500", saved["target"])
         assertEquals("Quick", saved["speed"])
