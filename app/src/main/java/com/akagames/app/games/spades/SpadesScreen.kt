@@ -320,6 +320,9 @@ private val Gold = Color(0xFFE3B341)
 private val Ink = Color(0xFF111827)
 private val UsColors = listOf(Color(0xFF3B6FD8), Color(0xFF223F8A))
 private val ThemColors = listOf(Color(0xFFC2414F), Color(0xFF7C1D2B))
+/** Light backgrounds for the players' portraits, tinted with each team's colour. */
+private val UsPortrait = listOf(Color(0xFFEAF1FD), Color(0xFFC9DAF8))
+private val ThemPortrait = listOf(Color(0xFFFCEDEF), Color(0xFFF4CDD3))
 
 private const val TABLE_FONT_SCALE = 1.3f
 
@@ -579,12 +582,13 @@ private fun SeatFigure(players: List<Player>, game: SpadesState, seat: Int, size
                             scaleX = pop.value
                             scaleY = pop.value
                         }
-                        .border(if (active || wonTrick) 2.5.dp else 1.5.dp, if (active || wonTrick) Gold else Color.White.copy(alpha = 0.35f), CircleShape)
+                        .border(if (active || wonTrick) 3.dp else 2.dp, if (active || wonTrick) Gold else (if (SpadesRules.team(seat) == 0) UsColors else ThemColors)[0], CircleShape)
                         .padding(3.dp)
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PlayerPortrait(players[seat].face, if (SpadesRules.team(seat) == 0) UsColors else ThemColors, Modifier.fillMaxSize())
+                    val us = SpadesRules.team(seat) == 0
+                    PlayerPortrait(players[seat].face, if (us) UsPortrait else ThemPortrait, (if (us) UsColors else ThemColors)[0], Modifier.fillMaxSize())
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = leads,

@@ -16,21 +16,20 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 
 /**
- * A head-and-shoulders portrait in a flat illustration style, drawn on a round background in the
- * team's colours. With no [face] it is a plain silhouette (your own seat).
+ * A head-and-shoulders portrait in a flat illustration style, on a light background tinted with the
+ * team's colour so the face stands out. With no [face] it is a plain silhouette in [accent] (your seat).
  */
 @Composable
-fun PlayerPortrait(face: Face?, background: List<Color>, modifier: Modifier) {
+fun PlayerPortrait(face: Face?, background: List<Color>, accent: Color, modifier: Modifier) {
     Canvas(modifier) {
         drawRect(Brush.verticalGradient(background))
-        if (face == null) drawSilhouette() else drawFace(face)
+        if (face == null) drawSilhouette(accent) else drawFace(face)
     }
 }
 
-internal fun DrawScope.drawSilhouette() {
+internal fun DrawScope.drawSilhouette(tint: Color) {
     val w = size.width
     val h = size.height
-    val tint = Color.White.copy(alpha = 0.88f)
     drawOval(tint, Offset(w * 0.17f, h * 0.7f), Size(w * 0.66f, h * 0.6f))
     drawCircle(tint, w * 0.2f, Offset(w * 0.5f, h * 0.42f))
 }
