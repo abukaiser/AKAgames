@@ -1,3 +1,9 @@
+## 1.1.0
+- New game: Highway Dash. Race down a busy four-lane highway, weave through cars, vans, trucks and buses, and score bonus points for close passes. Choose one-way or two-way traffic, three cars, and touch or tilt steering.
+- New game: Block Escape. Slide the wooden blocks aside to free the red block, across 60 levels in five packs from Beginner to Expert, with stars, undo and hints.
+- The home screen now has categories (Arcade, Puzzle, Cards & Board) and a search box to find games quickly.
+- Snake and Sudoku have been removed.
+
 ## 1.0.17
 - Sky Patrol's map backgrounds scroll about 50% faster, for a stronger feeling of speed. The clouds drift past faster too.
 

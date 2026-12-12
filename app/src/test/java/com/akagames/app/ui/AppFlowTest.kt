@@ -20,7 +20,6 @@ import com.akagames.app.data.LibraryLayout
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.data.ThemeMode
 import com.akagames.app.games.numberslide.SlideSolver
-import com.akagames.app.games.sudoku.SudokuRules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import com.akagames.app.BuildConfig
@@ -40,6 +39,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTextInput
+import com.akagames.app.games.blocks.BlocksLevels
+import com.akagames.app.games.blocks.BlocksRules
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -70,6 +73,7 @@ class AppFlowTest {
                 compose.waitForTag("game_row_${GameRegistry.all.first().id}")
             }
             for (game in GameRegistry.all) {
+                compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag(if (grid) "game_card_${game.id}" else "game_row_${game.id}"))
                 compose.onNodeWithText(game.description).assertExists()
                 compose.openGameFromLibrary(game.id, grid)
                 compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
@@ -82,17 +86,18 @@ class AppFlowTest {
         val last = GameRegistry.all.last().id
         compose.waitUntil(5_000) { runBlocking { container.records.recentGameId.first() } == last }
         compose.waitForIdle()
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("play_again_entry"))
         compose.onNodeWithTag("play_again_entry").assertIsDisplayed().performClick()
         compose.onNodeWithText(GameRegistry.all.last().title).assertIsDisplayed()
     }
 
     @Test fun layoutPreferenceSurvivesRecreation() {
         compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_snake")
+        compose.waitForTag("game_row_racer")
         compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().libraryLayout == LibraryLayout.List } }
         scenario.recreate()
-        compose.waitForTag("game_row_snake")
-        assertTrue(compose.onAllNodesWithTag("game_card_snake").fetchSemanticsNodes().isEmpty())
+        compose.waitForTag("game_row_racer")
+        assertTrue(compose.onAllNodesWithTag("game_card_racer").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun ticTacToeTwoPlayerWinPlayAgainAndRestartConfirm() {
@@ -205,86 +210,85 @@ class AppFlowTest {
         compose.waitForText(expected)
     }
 
-    @Test fun snakeStartsPausesInBackgroundAndEnds() {
-        compose.openGameFromLibrary("snake", grid = true)
-        compose.onNodeWithText("Ready?").assertIsDisplayed()
+    @Test fun highwayDashDrivesPausesBrakesAndCrashes() {
+        compose.openGameFromLibrary("racer", grid = true)
+        compose.onNodeWithTag("racer_road").assertIsDisplayed()
         compose.onNodeWithText("Start").performClick()
-        compose.advance(250)
+        compose.advance(1_000)
         compose.onNodeWithText("Pause").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("racer_road").description().contains("kilometres an hour"))
 
         // Backgrounding pauses, and the game stays paused on return.
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
         compose.onNodeWithText("Resume").assertIsDisplayed()
-        val before = compose.onNodeWithTag("snake_board").description()
+        val before = compose.onNodeWithTag("racer_road").description()
         compose.advance(2_000)
-        assertEquals(before, compose.onNodeWithTag("snake_board").description())
+        assertEquals(before, compose.onNodeWithTag("racer_road").description())
 
-        // Rapid restarts leave a single idle round.
-        repeat(4) {
-            compose.onNodeWithContentDescription("Restart").performClick()
-            if (compose.hasText("Restart this round?")) compose.onNodeWithText("Restart").performClick()
-            compose.onNodeWithText("Start").performClick()
-            compose.advance(60)
-        }
-        compose.onNodeWithContentDescription("Restart").performClick()
-        compose.onNodeWithText("Restart").performClick()
-        compose.advance(2_000)
-        compose.onNodeWithText("Ready?").assertIsDisplayed()
+        // Steering by dragging changes lane.
+        compose.onNodeWithText("Resume").performClick()
+        compose.onNodeWithTag("racer_road").performTouchInput { swipeLeft(startX = centerX, endX = centerX - width / 3f) }
+        compose.advance(100)
+        assertTrue(compose.onNodeWithTag("racer_road").description().contains("lane 2 of 4") || compose.onNodeWithTag("racer_road").description().contains("lane 1 of 4"))
 
-        // Let the snake run into the right wall.
-        compose.onNodeWithText("Start").performClick()
+        // Holding the brake doesn't stop the round; it carries on until a crash ends it.
+        compose.onNodeWithTag("racer_brake").performTouchInput { down(center); }
+        compose.advance(500)
+        compose.onNodeWithTag("racer_brake").performTouchInput { up() }
         var waited = 0
-        while (!compose.hasText("Game over", substring = true) && !compose.hasText("Board cleared!") && waited < 10_000) {
-            compose.advance(200); waited += 200
+        while (!compose.hasText("Crashed", substring = true) && waited < 120_000) {
+            compose.advance(500); waited += 500
         }
-        assertTrue(compose.hasText("Game over", substring = true))
+        assertTrue(compose.hasText("Crashed", substring = true))
         compose.onNodeWithText("Back to games").performClick()
         compose.waitForTag("game_library")
     }
 
-    @Test fun snakeTurnsWithDirectionPad() {
-        compose.openGameFromLibrary("snake", grid = true)
-        compose.onNodeWithText("Start").performClick()
-        compose.onNodeWithContentDescription("Turn up").performClick()
-        compose.advance(250)
-        assertTrue(compose.onNodeWithTag("snake_board").description().contains("heading up"))
-        compose.onNodeWithContentDescription("Turn down").performClick() // reversal ignored
-        compose.advance(250)
-        assertTrue(compose.onNodeWithTag("snake_board").description().contains("heading up"))
+    @Test fun blockEscapeLevelCanBeSolvedByDragging() {
+        compose.openGameFromLibrary("blocks", grid = true)
+        compose.onNodeWithTag("blocks_levels").assertIsDisplayed()
+        compose.onNodeWithTag("blocks_level_Beginner_1").performClick()
+        compose.waitForTag("blocks_board")
+        val level = BlocksLevels.all.first()
+        var blocks = BlocksRules.parse(level.layout)
+        val boardWidth = compose.onNodeWithTag("blocks_board").fetchSemanticsNode().size.width
+        val cell = boardWidth * 0.88f / BlocksRules.N
+        for ((id, to) in BlocksRules.solve(blocks)!!) {
+            val b = blocks.first { it.id == id }
+            val d = (to - b.position) * cell
+            compose.onNodeWithTag("block_$id").performTouchInput {
+                down(center)
+                repeat(10) { moveBy(if (b.horizontal) Offset(d / 10, 0f) else Offset(0f, d / 10)) }
+                up()
+            }
+            compose.advance(300)
+            blocks = blocks.map { if (it.id == id) it.movedTo(to) else it }
+        }
+        assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Solved"))
+        compose.waitForTag("blocks_next")
+        compose.onNodeWithTag("blocks_next").performClick()
+        compose.advance(500)
+        assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Beginner level 2"))
+        // The solved count is recorded as the best.
+        compose.waitUntil(5_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
     }
 
-    @Test fun sudokuRoundIsPlayedToTheEnd() {
-        compose.openGameFromLibrary("sudoku", grid = true)
-        compose.onNodeWithTag("sudoku_board").assertIsDisplayed()
-        // Read the puzzle from the cells' descriptions and solve it.
-        val grid = IntArray(81) { i ->
-            val d = compose.onNodeWithTag("sudoku_cell_$i").description()
-            d.substringAfter(", ").substringAfter(", ").substringBefore(",").toIntOrNull() ?: 0
-        }
-        val solution = SudokuRules.solve(grid)!!
-        val empty = grid.indices.filter { grid[it] == 0 }
-
-        // A wrong number counts a mistake and is marked.
-        val first = empty.first()
-        compose.onNodeWithTag("sudoku_cell_$first").performClick()
-        compose.onNodeWithTag("sudoku_digit_${solution[first] % 9 + 1}").performClick()
-        compose.onNodeWithText("1/3").assertIsDisplayed()
-        assertTrue(compose.onNodeWithTag("sudoku_cell_$first").description().endsWith("wrong"))
-        compose.onNodeWithText("Erase").performClick()
-
-        for (i in empty) {
-            compose.onNodeWithTag("sudoku_cell_$i").performClick()
-            compose.onNodeWithTag("sudoku_digit_${solution[i]}").performClick()
-        }
-        compose.waitForText("Easy puzzle in", substring = true)
-        compose.waitForText("New best!") // the first solved puzzle is always a record
-        compose.onNodeWithText("1 mistake", substring = true).assertExists()
-        compose.waitUntil(5_000) { runBlocking { container.records.bests.first().containsKey("sudoku_easy") } }
-        compose.onNodeWithText("Back to games").performClick()
+    @Test fun homeFiltersByCategoryAndSearch() {
         compose.waitForTag("game_library")
-        compose.waitForText("Best: Easy", substring = true)
+        compose.onNodeWithTag("category_Arcade").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithTag("game_card_racer").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithTag("game_card_spades").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("category_All").performClick()
+        compose.onNodeWithTag("game_search").performTextInput("chess")
+        compose.waitForTag("no_games")
+        compose.onNodeWithText("Show all games").performClick()
+        compose.onNodeWithTag("game_search").performTextInput("block")
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithTag("game_card_blocks").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithTag("game_card_memory").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun skyPatrolFliesPausesAndResumes() {
@@ -412,10 +416,10 @@ class AppFlowTest {
     }
 
     @Test fun settingsThemeAndResetRecordsKeepsPreferences() {
-        runBlocking { container.records.submitResult("snake", 7, ScoreDirection.HigherIsBetter) }
+        runBlocking { container.records.submitResult("racer", 7, ScoreDirection.HigherIsBetter) }
         compose.waitForText("Best score: 7")
         compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_snake")
+        compose.waitForTag("game_row_racer")
 
         compose.openFromMenu("Settings")
         compose.waitForText("Theme")
@@ -437,7 +441,7 @@ class AppFlowTest {
         assertEquals(LibraryLayout.List, settings.libraryLayout)
 
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForTag("game_row_snake")
+        compose.waitForTag("game_row_racer")
         compose.waitUntil(5_000) { !compose.hasText("Best score", substring = true) }
         assertFalse(compose.hasText("Best score", substring = true))
         compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("More options"))

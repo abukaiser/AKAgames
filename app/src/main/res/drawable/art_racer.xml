@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Grass, road and lane lines -->
+    <path android:fillColor="#3F7F2F" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#B91C1C" android:pathData="M22,0 h76 v120 h-76 Z" />
+    <path android:fillColor="#3A3F47" android:pathData="M25,0 h70 v120 h-70 Z" />
+    <path android:fillColor="#F1F5F9" android:pathData="M27,0 h1.5 v120 h-1.5 Z M91.5,0 h1.5 v120 h-1.5 Z" />
+    <path android:fillColor="#F1F5F9" android:pathData="M59,4 h2 v16 h-2 Z M59,36 h2 v16 h-2 Z M59,68 h2 v16 h-2 Z M59,100 h2 v16 h-2 Z" />
+    <!-- Trees -->
+    <path android:fillColor="#22C55E" android:pathData="M10,22 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 M110,70 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 M10,98 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <!-- A white car ahead with its indicator on -->
+    <path android:fillColor="#000000" android:fillAlpha="0.3" android:pathData="M72,14 h16 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-22 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M70,12 h16 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-22 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#1E293B" android:pathData="M71,19 h14 l-2,5 h-10 Z M72,34 h12 l1,3 h-14 Z" />
+    <path android:fillColor="#FFA500" android:pathData="M68,15 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <!-- The red player car with white stripes, speeding -->
+    <path android:fillColor="#F1F5F9" android:fillAlpha="0.5" android:pathData="M36,104 h2 v14 h-2 Z M52,108 h2 v12 h-2 Z" />
+    <path android:fillColor="#000000" android:fillAlpha="0.3" android:pathData="M38,58 h18 a5,5 0 0 1 5,5 v28 a5,5 0 0 1 -5,5 h-18 a5,5 0 0 1 -5,-5 v-28 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#E11D48" android:pathData="M36,56 h18 a5,5 0 0 1 5,5 v28 a5,5 0 0 1 -5,5 h-18 a5,5 0 0 1 -5,-5 v-28 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M41,56 h2.5 v38 h-2.5 Z M46.5,56 h2.5 v38 h-2.5 Z" />
+    <path android:fillColor="#1E293B" android:pathData="M35,66 h20 l-2,-6 h-16 Z M36,86 h18 l-1,4 h-16 Z" />
+    <path android:fillColor="#FEF9C3" android:pathData="M35,56 h5 v2 h-5 Z M50,56 h5 v2 h-5 Z" />
+</vector>

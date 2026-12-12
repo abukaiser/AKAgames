@@ -1,0 +1,38 @@
+package com.akagames.app.games.racer
+
+import com.akagames.app.games.skypatrol.TiltSpeed
+import com.akagames.app.ui.SoundPrefs
+
+/** The player's car. Looks only; every car drives the same. */
+enum class RacerCar(val label: String) {
+    Coupe("Coupe"),
+    Muscle("Muscle"),
+    Rally("Rally"),
+}
+
+/** Steering by dragging a finger, or by tilting the phone (dragging still works). */
+enum class RacerControls(val label: String) { Touch("TOUCH"), Tilt("TILT") }
+
+/** Highway Dash's own options, kept in the game's settings popup. */
+data class RacerSettings(
+    val sound: SoundPrefs = SoundPrefs(),
+    val mode: RoadMode = RoadMode.OneWay,
+    val car: RacerCar = RacerCar.Coupe,
+    val controls: RacerControls = RacerControls.Touch,
+    val tiltSpeed: TiltSpeed = TiltSpeed.Medium,
+) {
+    companion object {
+        const val MODE = "mode"
+        const val CAR = "car"
+        const val CONTROLS = "controls"
+        const val TILT_SPEED = "tiltspeed"
+
+        fun from(map: Map<String, String>) = RacerSettings(
+            sound = SoundPrefs.from(map),
+            mode = RoadMode.entries.firstOrNull { it.name == map[MODE] } ?: RoadMode.OneWay,
+            car = RacerCar.entries.firstOrNull { it.name == map[CAR] } ?: RacerCar.Coupe,
+            controls = RacerControls.entries.firstOrNull { it.name == map[CONTROLS] } ?: RacerControls.Touch,
+            tiltSpeed = TiltSpeed.entries.firstOrNull { it.name == map[TILT_SPEED] } ?: TiltSpeed.Medium,
+        )
+    }
+}

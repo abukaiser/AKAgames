@@ -1,0 +1,476 @@
+package com.akagames.app.games.blocks
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akagames.app.GameRegistry
+import com.akagames.app.data.ScoreDirection
+import com.akagames.app.pluralMoves
+import com.akagames.app.sound.Sfx
+import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.ui.GameScaffold
+import com.akagames.app.ui.SoundPrefs
+import com.akagames.app.ui.StatChip
+import com.akagames.app.ui.appContainer
+import com.akagames.app.ui.gameViewModel
+import com.akagames.app.ui.onAccentColor
+import com.akagames.app.ui.rememberGamePrefs
+import com.akagames.app.ui.rememberGameSound
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+object BlockEscapeGame {
+    const val ID = "blocks"
+
+    val rules = listOf(
+        "Get the red block out through the gap in the right-hand side of the board.",
+        "Drag a block to slide it. Blocks lying across slide left and right; blocks standing up slide up and down. They can't jump over each other.",
+        "Every slide counts as one move, however far it goes. Undo takes a move back.",
+        "Each level can be solved; the goal shows the fewest moves it takes. Solve it in that many for 3 stars, a few more for 2.",
+        "Stuck? Hint shows the next move of the shortest way out.",
+        "Five packs from Beginner to Expert. Solve a level to open the next one in its pack.",
+    )
+
+    /** Stored progress for level [index]: best stars and fewest moves. */
+    fun starsKey(index: Int) = "stars_$index"
+    fun movesKey(index: Int) = "moves_$index"
+
+    fun stars(prefs: Map<String, String>, level: BlocksLevel) = prefs[starsKey(level.index)]?.toIntOrNull() ?: 0
+
+    /** The first level of a pack is always open; the others open when the one before is solved. */
+    fun unlocked(prefs: Map<String, String>, level: BlocksLevel): Boolean =
+        level.number == 1 || BlocksLevels.inPack(level.pack).getOrNull(level.number - 2)?.let { stars(prefs, it) > 0 } == true
+
+    @Composable
+    fun Screen(onExit: () -> Unit) {
+        val vm = gameViewModel { BlocksViewModel(it.records) }
+        val ui by vm.state.collectAsStateWithLifecycle()
+        val definition = GameRegistry.find(ID)!!
+        val accent = definition.accent.resolve(LocalDarkTheme.current)
+        val prefsState by rememberGamePrefs(ID)
+        val prefs = prefsState ?: emptyMap()
+        val container = appContainer()
+        val scope = rememberCoroutineScope()
+        val soundPrefs = SoundPrefs.from(prefs)
+        val sound = rememberGameSound(soundPrefs.on, soundPrefs.volume)
+        val game = ui.game
+        val solvedCount = BlocksLevels.all.count { stars(prefs, it) > 0 }
+        val starCount = BlocksLevels.all.sumOf { stars(prefs, it) }
+
+        // A solved level saves its stars and fewest moves, and the number of levels solved is the record.
+        LaunchedEffect(game?.isSolved, game?.level) {
+            val g = game ?: return@LaunchedEffect
+            if (!g.isSolved) return@LaunchedEffect
+            sound.play(Sfx.LevelUp)
+            val i = g.level.index
+            val earned = BlocksRules.stars(g.moves, g.level.minMoves)
+            val old = prefs[starsKey(i)]?.toIntOrNull() ?: 0
+            val oldMoves = prefs[movesKey(i)]?.toIntOrNull()
+            if (earned > old) container.gamePrefs.set(ID, starsKey(i), earned.toString())
+            if (oldMoves == null || g.moves < oldMoves) container.gamePrefs.set(ID, movesKey(i), g.moves.toString())
+            val solved = solvedCount + if (old == 0) 1 else 0
+            container.records.submitResult(ID, solved, ScoreDirection.HigherIsBetter)
+        }
+        // A knock for every slide.
+        val lastMoves = remember { intArrayOf(-1) }
+        SideEffect {
+            val m = game?.moves ?: -1
+            if (game != null && lastMoves[0] >= 0 && m != lastMoves[0]) sound.play(Sfx.Slide)
+            lastMoves[0] = m
+        }
+
+        GameScaffold(
+            title = definition.title,
+            accent = accent,
+            howToPlay = rules,
+            roundActive = game != null && game.moves > 0 && !game.isSolved,
+            result = null,
+            onRestart = { if (game != null) vm.reset() },
+            onExit = onExit,
+            hint = when {
+                game == null -> "Choose a level. Solve one to open the next."
+                game.isSolved -> null
+                else -> "Slide the blocks so the red one can leave through the gap on the right."
+            },
+            stats = {
+                if (game != null) {
+                    StatChip("Level", "${game.level.pack.label} ${game.level.number}", accent)
+                    StatChip("Moves", game.moves.toString(), accent)
+                    StatChip("Goal", game.level.minMoves.toString(), MaterialTheme.colorScheme.secondary)
+                } else {
+                    StatChip("Solved", "$solvedCount/${BlocksLevels.all.size}", accent)
+                    StatChip("Stars", "$starCount/${BlocksLevels.all.size * 3}", Color(0xFFF59E0B))
+                }
+            },
+            controls = {
+                when {
+                    game == null -> {}
+                    game.isSolved -> LevelComplete(game, accent, vm.nextLevel(), onNext = vm::play, onReplay = vm::reset, onLevels = vm::showLevels)
+                    else -> PlayButtons(game, accent, vm::undo, vm::hint, vm::showLevels)
+                }
+            },
+        ) { side ->
+            if (game == null) {
+                LevelPicker(ui.pack, prefs, accent, side, onPack = vm::choosePack, onPlay = vm::play)
+            } else {
+                Board(game, ui.hint, side, onMove = vm::move)
+            }
+        }
+    }
+}
+
+private val Frame = Color(0xFF6B3F1F)
+private val FrameLight = Color(0xFF8B5A2B)
+private val Felt = Color(0xFFE9CFA3)
+private val WoodLight = Color(0xFFD9A066)
+private val WoodDark = Color(0xFFA96A33)
+private val KeyLight = Color(0xFFEF4444)
+private val KeyDark = Color(0xFFB91C1C)
+
+@Composable
+private fun Board(game: BlocksState, hint: Pair<Char, Int>?, side: Dp, onMove: (Char, Int) -> Unit) {
+    val density = LocalDensity.current
+    val frame = side * 0.06f
+    val cell = (side - frame * 2) / BlocksRules.N
+    val cellPx = with(density) { cell.toPx() }
+    val description = "Block Escape board, ${game.level.pack.label} level ${game.level.number}, ${pluralMoves(game.moves)}. " +
+        game.blocks.joinToString(". ") { b -> describe(b) } + if (game.isSolved) ". Solved." else "."
+    Box(
+        Modifier
+            .size(side)
+            .testTag("blocks_board")
+            .semantics { contentDescription = description }
+            .drawBehind {
+                val f = frame.toPx()
+                drawRoundRect(Brush.verticalGradient(listOf(FrameLight, Frame)), cornerRadius = CornerRadius(f))
+                drawRoundRect(Felt, Offset(f, f), Size(size.width - 2 * f, size.height - 2 * f), CornerRadius(f / 3))
+                val c = (size.width - 2 * f) / BlocksRules.N
+                for (i in 1 until BlocksRules.N) {
+                    drawLine(Frame.copy(alpha = 0.18f), Offset(f + i * c, f), Offset(f + i * c, size.height - f), strokeWidth = 1.5f)
+                    drawLine(Frame.copy(alpha = 0.18f), Offset(f, f + i * c), Offset(size.width - f, f + i * c), strokeWidth = 1.5f)
+                }
+                // The exit: a gap in the right side of the frame, with an arrow.
+                val y = f + BlocksRules.EXIT_ROW * c
+                drawRect(Felt, Offset(size.width - f - 2f, y + 3f), Size(f + 2f, c - 6f))
+                val ax = size.width - f * 0.55f
+                val ay = y + c / 2
+                drawLine(Color(0xFF16A34A), Offset(ax - f * 0.3f, ay - c * 0.18f), Offset(ax + f * 0.2f, ay), strokeWidth = f * 0.22f)
+                drawLine(Color(0xFF16A34A), Offset(ax - f * 0.3f, ay + c * 0.18f), Offset(ax + f * 0.2f, ay), strokeWidth = f * 0.22f)
+                // Where a hint says to slide the block.
+                if (hint != null) {
+                    val b = game.blocks.firstOrNull { it.id == hint.first }
+                    if (b != null) {
+                        val t = b.movedTo(hint.second)
+                        val w = if (t.horizontal) c * t.length else c
+                        val h = if (t.horizontal) c else c * t.length
+                        drawRoundRect(
+                            Color(0xFF16A34A), Offset(f + t.col * c + 4f, f + t.row * c + 4f), Size(w - 8f, h - 8f), CornerRadius(c * 0.18f),
+                            style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                        )
+                    }
+                }
+            },
+    ) {
+        for (b in game.blocks) key(b.id) {
+            BlockPiece(b, game, cellPx, frame, cell, hinted = hint?.first == b.id, onMove = onMove)
+        }
+    }
+}
+
+private fun describe(b: Block): String {
+    val name = if (b.id == BlocksRules.KEY) "Red block" else "Block ${b.id}"
+    val shape = if (b.horizontal) "lying across" else "standing up"
+    return "$name, $shape, ${b.length} long, at row ${b.row + 1}, column ${b.col + 1}"
+}
+
+@Composable
+private fun BlockPiece(b: Block, game: BlocksState, cellPx: Float, frame: Dp, cell: Dp, hinted: Boolean, onMove: (Char, Int) -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
+    // Where the block is drawn along its axis, in pixels from the first square.
+    val anim = remember(b.id) { Animatable(b.position * cellPx) }
+    val dragging = remember { booleanArrayOf(false) }
+    val solvedExit = game.isSolved && b.id == BlocksRules.KEY
+    LaunchedEffect(b.position, cellPx, solvedExit) {
+        if (dragging[0]) return@LaunchedEffect
+        val target = if (solvedExit) (BlocksRules.N + 1) * cellPx else b.position * cellPx
+        if (reduced) anim.snapTo(target) else anim.animateTo(target, tween(if (solvedExit) 700 else 160))
+    }
+    val blocks by rememberUpdatedState(game.blocks)
+    val move by rememberUpdatedState(onMove)
+    val canMove = !game.isSolved
+    val isKey = b.id == BlocksRules.KEY
+    val w = if (b.horizontal) cell * b.length else cell
+    val h = if (b.horizontal) cell else cell * b.length
+    val density = LocalDensity.current
+    Box(
+        Modifier
+            .offset {
+                val f = with(density) { frame.roundToPx() }
+                val along = anim.value.roundToInt()
+                if (b.horizontal) IntOffset(f + along, f + (b.row * cellPx).roundToInt())
+                else IntOffset(f + (b.col * cellPx).roundToInt(), f + along)
+            }
+            .size(w, h)
+            .padding(3.dp)
+            .testTag("block_${b.id}")
+            .semantics { role = Role.Button }
+            .pointerInput(b.id, cellPx, canMove) {
+                if (!canMove) return@pointerInput
+                var range = 0..0
+                var start = 0f
+                var total = 0f
+                detectDragGestures(
+                    onDragStart = {
+                        dragging[0] = true
+                        val now = blocks.first { it.id == b.id }
+                        range = BlocksRules.range(blocks, b.id)
+                        start = now.position * cellPx
+                        total = 0f
+                    },
+                    onDragEnd = {
+                        val now = blocks.first { it.id == b.id }
+                        val target = ((start + total) / cellPx).roundToInt().coerceIn(range)
+                        dragging[0] = false
+                        if (target != now.position) move(b.id, target)
+                        scope.launch { anim.animateTo(target * cellPx, tween(120)) }
+                    },
+                    onDragCancel = {
+                        dragging[0] = false
+                        scope.launch { anim.animateTo(blocks.first { it.id == b.id }.position * cellPx, tween(120)) }
+                    },
+                ) { change, amount ->
+                    change.consume()
+                    total += if (b.horizontal) amount.x else amount.y
+                    val px = (start + total).coerceIn(range.first * cellPx, range.last * cellPx)
+                    scope.launch { anim.snapTo(px) }
+                }
+            }
+            .drawBehind {
+                val r = CornerRadius(size.minDimension * 0.18f)
+                drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(3f, 5f), size, r)
+                val (light, dark) = if (isKey) KeyLight to KeyDark else WoodLight to WoodDark
+                drawRoundRect(
+                    if (b.horizontal) Brush.verticalGradient(listOf(light, dark)) else Brush.horizontalGradient(listOf(light, dark)),
+                    cornerRadius = r,
+                )
+                // Wood grain along the block.
+                val lines = 4
+                for (i in 1..lines) {
+                    val t = i / (lines + 1f)
+                    if (b.horizontal) drawLine(dark.copy(alpha = 0.35f), Offset(size.width * 0.08f, size.height * t), Offset(size.width * 0.92f, size.height * t + (i % 2) * 3f), strokeWidth = 2f)
+                    else drawLine(dark.copy(alpha = 0.35f), Offset(size.width * t, size.height * 0.08f), Offset(size.width * t + (i % 2) * 3f, size.height * 0.92f), strokeWidth = 2f)
+                }
+                drawRoundRect(Color.White.copy(alpha = 0.3f), Offset(4f, 4f), Size(size.width - 8f, size.height - 8f), CornerRadius(r.x * 0.7f), style = Stroke(2.5f))
+                if (isKey) {
+                    // An arrow pointing to the exit.
+                    val cy = size.height / 2
+                    val x = size.width * 0.62f
+                    drawLine(Color.White, Offset(x - size.height * 0.2f, cy - size.height * 0.18f), Offset(x, cy), strokeWidth = size.height * 0.09f)
+                    drawLine(Color.White, Offset(x - size.height * 0.2f, cy + size.height * 0.18f), Offset(x, cy), strokeWidth = size.height * 0.09f)
+                }
+                if (hinted) drawRoundRect(Color(0xFF22C55E), cornerRadius = r, style = Stroke(6f))
+            },
+    )
+}
+
+@Composable
+private fun PlayButtons(game: BlocksState, accent: Color, onUndo: () -> Unit, onHint: () -> Unit, onLevels: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = onUndo, enabled = game.history.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Undo")
+        }
+        Button(
+            onClick = onHint,
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("blocks_hint"),
+        ) {
+            Icon(Icons.Filled.Lightbulb, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Hint")
+        }
+        OutlinedButton(onClick = onLevels, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Levels")
+        }
+    }
+}
+
+@Composable
+private fun Stars(count: Int, size: Dp) {
+    Row {
+        repeat(3) { i ->
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = null,
+                tint = if (i < count) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.size(size),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LevelComplete(game: BlocksState, accent: Color, next: BlocksLevel?, onNext: (BlocksLevel) -> Unit, onReplay: () -> Unit, onLevels: () -> Unit) {
+    val stars = BlocksRules.stars(game.moves, game.level.minMoves)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text("Level complete!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Stars(stars, 32.dp)
+        Text(
+            "Solved in ${pluralMoves(game.moves)}" + if (stars == 3) " — the fewest possible!" else ". It can be done in ${game.level.minMoves}.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.size(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onReplay, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Filled.Replay, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Replay")
+        }
+        OutlinedButton(onClick = onLevels, modifier = Modifier.heightIn(min = 48.dp)) { Text("Levels") }
+        if (next != null) {
+            Button(
+                onClick = { onNext(next) },
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("blocks_next"),
+            ) {
+                Text("Next")
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelPicker(pack: BlocksPack, prefs: Map<String, String>, accent: Color, side: Dp, onPack: (BlocksPack) -> Unit, onPlay: (BlocksLevel) -> Unit) {
+    Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp).testTag("blocks_levels")) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BlocksPack.entries.forEach { p ->
+                val levels = BlocksLevels.inPack(p)
+                val done = levels.count { BlockEscapeGame.stars(prefs, it) > 0 }
+                FilterChip(
+                    selected = p == pack,
+                    onClick = { onPack(p) },
+                    label = { Text("${p.label} $done/${levels.size}") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = onAccentColor()),
+                    modifier = Modifier.testTag("blocks_pack_${p.name}"),
+                )
+            }
+        }
+        Spacer(Modifier.size(8.dp))
+        val levels = BlocksLevels.inPack(pack)
+        val columns = 4
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            levels.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { level ->
+                        val open = BlockEscapeGame.unlocked(prefs, level)
+                        val stars = BlockEscapeGame.stars(prefs, level)
+                        Surface(
+                            onClick = { onPlay(level) },
+                            enabled = open,
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (stars > 0) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, if (open) accent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .testTag("blocks_level_${pack.name}_${level.number}")
+                                .semantics {
+                                    contentDescription = "${pack.label} level ${level.number}" +
+                                        if (!open) ", locked" else if (stars > 0) ", $stars stars" else ", not solved yet"
+                                },
+                        ) {
+                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                if (open) {
+                                    Text(level.number.toString(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Stars(stars, 14.dp)
+                                } else {
+                                    Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                                }
+                            }
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}

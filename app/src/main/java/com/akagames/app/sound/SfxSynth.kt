@@ -37,6 +37,11 @@ enum class Sfx(val gain: Float) {
     BossDown(0.95f),
     LevelUp(0.75f),
     Missile(0.32f),
+
+    // Highway Dash and Block Escape
+    Crash(0.9f),
+    CloseCall(0.45f),
+    Slide(0.5f),
 }
 
 /**
@@ -206,6 +211,25 @@ object SfxSynth {
                 b = Buffer(0.35f)
                 b.add(0f, noise(0.34f, 0.25f, 5f, random), 0.8f)
                 b.add(0f, tone(180f, 520f, 0.3f, Wave.Triangle, decay = 6f), 0.35f)
+            }
+            Sfx.Crash -> {
+                // Metal and glass: a heavy thump, a burst of noise and a falling scrape.
+                b = Buffer(0.9f)
+                b.add(0f, tone(90f, 35f, 0.5f, Wave.Square, decay = 7f), 0.8f)
+                b.add(0f, noise(0.8f, 0.05f, 4.5f, random))
+                b.add(0.05f, tone(1400f, 600f, 0.4f, Wave.Triangle, decay = 9f), 0.25f)
+            }
+            Sfx.CloseCall -> {
+                // A quick whoosh of a car going past.
+                b = Buffer(0.3f)
+                b.add(0f, noise(0.28f, 0.35f, 9f, random), 0.7f)
+                b.add(0f, tone(700f, 260f, 0.25f, Wave.Triangle, decay = 10f), 0.4f)
+            }
+            Sfx.Slide -> {
+                // A wooden block knocking into place.
+                b = Buffer(0.12f)
+                b.add(0f, tone(420f, 300f, 0.1f, decay = 40f))
+                b.add(0f, noise(0.03f, 0.6f, 80f, random), 0.4f)
             }
             Sfx.LevelUp -> {
                 // A short fanfare.

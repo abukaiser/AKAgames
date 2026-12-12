@@ -42,10 +42,10 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Grid3x3
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -114,13 +114,13 @@ private data class Feature(val icon: ImageVector, val title: String, val text: S
 private val FEATURES = listOf(
     Feature(Icons.Filled.Grid3x3, "Tic-Tac-Toe", "Play against a friend on the same phone, or against the phone."),
     Feature(Icons.Filled.Style, "Memory Match", "Flip cards and find every pair in as few moves as you can."),
-    Feature(Icons.Filled.Timeline, "Snake", "Collect food, grow longer and beat your best score."),
     Feature(Icons.Filled.Apps, "Number Slide", "Slide the tiles back into order in the fewest moves."),
+    Feature(Icons.Filled.Grid4x4, "Block Escape", "Slide the wooden blocks aside to free the red block, across 60 levels in five packs."),
     Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through eight levels of enemy waves and bosses, each with its own scenery, on Easy, Normal or Hard."),
-    Feature(Icons.Filled.Grid4x4, "Sudoku", "Easy, Medium and Hard puzzles with notes, hints and a clock. Every puzzle has one solution."),
+    Feature(Icons.Filled.DirectionsCar, "Highway Dash", "Race down a busy highway, one-way or two-way, and score bonus points for close passes."),
     Feature(Icons.Filled.Casino, "Spades", "The classic card game with sounds and animations: bid your tricks, team up with your partner and beat the other pair."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),
-    Feature(Icons.Filled.DarkMode, "Your way", "Light, dark or system theme, grid or list library, vibration and calmer animations."),
+    Feature(Icons.Filled.DarkMode, "Your way", "Find games by category or search, light, dark or system theme, grid or list library, vibration and calmer animations."),
     Feature(Icons.Filled.SystemUpdate, "Updates", "Check for updates inside the app. New versions install over the old one and keep your scores."),
 )
 
