@@ -57,7 +57,7 @@ class SkySceneryTest {
                 boss = boss,
                 banner = 0f,
                 enemyShots = SkyRules.bossVolley(boss.copy(hp = hp / 4), boss.pos, Vec(50f, 180f), 36f).map { Shot(Vec(it.pos.x + it.vel.x * 0.4f, it.pos.y + it.vel.y * 0.4f), it.vel) },
-                enemies = listOf(Enemy(1, EnemyKind.Fighter, Vec(20f, 70f), 3, 20f, fireIn = 9f)),
+                enemies = listOf(Enemy(1, EnemyKind.Scout, Vec(18f, 72f), 1, 18f, fireIn = 9f), Enemy(2, EnemyKind.Fighter, Vec(40f, 75f), 3, 40f, fireIn = 9f), Enemy(3, EnemyKind.Bomber, Vec(68f, 78f), 9, 68f, fireIn = 9f)),
             )
             game = state
             compose.mainClock.advanceTimeBy(1_500)

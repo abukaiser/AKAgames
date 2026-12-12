@@ -173,26 +173,40 @@ object SkyRules {
 
     /** The enemies of [wave], in spawn order: more of them, and tougher kinds, as waves go on. */
     fun waveEnemies(wave: Int): List<EnemyKind> {
-        val count = (6 + wave * 2).coerceAtMost(34)
+        val count = (4 + wave * 2).coerceAtMost(34)
+        val level = levelOf(wave)
         return List(count) { i ->
             when {
+                level >= 5 && i % 5 == 4 -> EnemyKind.Bomber
                 wave >= 3 && i % 7 == 6 -> EnemyKind.Bomber
+                level >= 4 && i % 2 == 1 -> EnemyKind.Fighter
                 wave >= 2 && i % 3 == 2 -> EnemyKind.Fighter
                 else -> EnemyKind.Scout
             }
         }
     }
 
+    /** The level that [wave] belongs to. */
+    fun levelOf(wave: Int) = (wave - 1) / WAVES_PER_LEVEL + 1
+
+    /** From this level scouts fire a shot each as they pass. */
+    const val SCOUTS_SHOOT_LEVEL = 5
+    /** From this level bombers steer towards you and fire five-way spreads. */
+    const val BOMBERS_DIVE_LEVEL = 7
+
+    /** Enemy bullets are a little slower on level 1 and faster each level, up to 1.3×. */
+    fun shotSpeedFactor(level: Int) = (0.9f + (level - 1) * 0.05f).coerceAtMost(1.3f)
+
     /** The boss's health at [level]: more every level, and more on Hard. */
-    fun bossHp(level: Int, difficulty: SkyDifficulty) = ((110 + (level - 1) * 70) * difficulty.bossHpFactor).toInt()
+    fun bossHp(level: Int, difficulty: SkyDifficulty) = ((90 + (level - 1) * 75) * difficulty.bossHpFactor).toInt()
 
     /** Points for shooting down the boss of [level]. */
     fun bossPoints(level: Int) = 500 * level
 
     /** Seconds between the boss's volleys: quicker in later phases and levels. */
     fun bossFireInterval(level: Int, phase: Int, difficulty: SkyDifficulty): Float {
-        val base = when (phase) { 1 -> 1.25f; 2 -> 1.1f; else -> 0.95f }
-        return (base - (level - 1) * 0.06f).coerceAtLeast(0.6f) * difficulty.fireFactor
+        val base = when (phase) { 1 -> 1.4f; 2 -> 1.25f; else -> 1.1f }
+        return (base - (level - 1) * 0.07f).coerceAtLeast(0.55f) * difficulty.fireFactor
     }
 
     /** One boss volley, aimed from [from] towards [target]. */
@@ -207,7 +221,7 @@ object SkyRules {
             2 -> if (boss.volleys % 2 == 0) (-2..2).map { at(it * 20f * deg, shotSpeed * 0.85f) } else listOf(-6f, 0f, 6f).map { at(aim + it * deg) }
             // A ring of bullets, plus an aimed pair; the ring turns a little each time.
             else -> {
-                val count = 10 + (boss.level - 1).coerceAtMost(4)
+                val count = (8 + boss.level).coerceAtMost(16)
                 val turn = boss.volleys * 11f * deg
                 List(count) { at(turn + it * 2f * PI.toFloat() / count, shotSpeed * 0.62f) } + listOf(-4f, 4f).map { at(aim + it * deg) }
             }
@@ -215,10 +229,10 @@ object SkyRules {
     }
 
     /** Seconds between spawns in [wave]. */
-    fun spawnInterval(wave: Int) = (1.1f - wave * 0.07f).coerceAtLeast(0.45f)
+    fun spawnInterval(wave: Int) = (1.25f - wave * 0.028f).coerceAtLeast(0.45f)
 
-    /** Enemy speeds rise by 6% per wave, up to 1.6×. */
-    fun speedFactor(wave: Int) = (1f + (wave - 1) * 0.06f).coerceAtMost(1.6f)
+    /** Enemies start a little slow and speed up a bit every wave, up to 1.75× by level 8. */
+    fun speedFactor(wave: Int) = (0.88f + (wave - 1) * 0.032f).coerceAtMost(1.75f)
 
     fun start(state: SkyState) = if (state.status == SkyStatus.Ready || state.status == SkyStatus.Paused) state.copy(status = SkyStatus.Running) else state
     fun pause(state: SkyState) = if (state.status == SkyStatus.Running) state.copy(status = SkyStatus.Paused) else state
@@ -254,15 +268,17 @@ object SkyRules {
     private fun dist(a: Vec, b: Vec) = hypot(a.x - b.x, a.y - b.y)
     private fun onField(p: Vec, height: Float, margin: Float = 12f) = p.x in -margin..WIDTH + margin && p.y in -margin * 2..height + margin
 
-    private fun firstFireDelay(kind: EnemyKind, difficulty: SkyDifficulty, random: Random) = when (kind) {
-        EnemyKind.Scout -> Float.MAX_VALUE
+    private fun firstFireDelay(kind: EnemyKind, level: Int, difficulty: SkyDifficulty, random: Random) = when (kind) {
+        EnemyKind.Scout -> if (level >= SCOUTS_SHOOT_LEVEL) (0.5f + random.nextFloat() * 0.7f) * difficulty.fireFactor else Float.MAX_VALUE
         EnemyKind.Fighter -> (0.8f + random.nextFloat() * 0.8f) * difficulty.fireFactor
         EnemyKind.Bomber -> (1.0f + random.nextFloat() * 0.6f) * difficulty.fireFactor
     }
 
     private fun fireInterval(kind: EnemyKind, wave: Int, difficulty: SkyDifficulty, random: Random): Float {
-        val base = if (kind == EnemyKind.Bomber) 2.4f else 2.1f
-        return ((base - wave * 0.07f).coerceAtLeast(1.0f) + random.nextFloat() * 0.5f) * difficulty.fireFactor
+        // Scouts fire once.
+        if (kind == EnemyKind.Scout) return Float.MAX_VALUE
+        val base = if (kind == EnemyKind.Bomber) 2.9f else 2.6f
+        return ((base - wave * 0.055f).coerceAtLeast(0.9f) + random.nextFloat() * 0.5f) * difficulty.fireFactor
     }
 
     /** Advances a running round by [dt] seconds. Other states are returned unchanged. */
@@ -270,7 +286,7 @@ object SkyRules {
         if (state.status != SkyStatus.Running) return state
         var s = state.copy(time = state.time + dt, shielded = (state.shielded - dt).coerceAtLeast(0f), banner = (state.banner - dt).coerceAtLeast(0f))
         val speed = speedFactor(s.wave) * s.difficulty.speedFactor
-        val enemyShotSpeed = ENEMY_SHOT_SPEED * s.difficulty.shotFactor
+        val enemyShotSpeed = ENEMY_SHOT_SPEED * s.difficulty.shotFactor * shotSpeedFactor(s.level)
         val h = s.height
         var volleys = s.volleys
 
@@ -292,7 +308,7 @@ object SkyRules {
             val kind = toSpawn.first()
             toSpawn = toSpawn.drop(1)
             val x = 10f + random.nextFloat() * (WIDTH - 20f)
-            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), kind.hp, baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.difficulty, random))
+            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), kind.hp, baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.level, s.difficulty, random))
             spawnIn += spawnInterval(s.wave)
         }
 
@@ -301,8 +317,11 @@ object SkyRules {
         enemies = enemies.map { e ->
             val age = e.age + dt
             val y = e.pos.y + e.kind.speed * speed * dt
-            val x = when (e.kind) {
-                EnemyKind.Fighter -> e.baseX + sin(age * 1.8f) * 16f
+            val x = when {
+                e.kind == EnemyKind.Fighter -> e.baseX + sin(age * 1.8f) * 16f
+                // Later bombers steer towards you.
+                e.kind == EnemyKind.Bomber && s.level >= BOMBERS_DIVE_LEVEL && e.pos.y > 0f ->
+                    e.pos.x + (s.player.x - e.pos.x).coerceIn(-1f, 1f) * 9f * dt
                 else -> e.pos.x
             }
             var fire = e.fireIn - dt
@@ -311,7 +330,8 @@ object SkyRules {
                 val len = hypot(toPlayer.x, toPlayer.y).coerceAtLeast(1f)
                 val aim = Vec(toPlayer.x / len * enemyShotSpeed, toPlayer.y / len * enemyShotSpeed)
                 if (e.kind == EnemyKind.Bomber) {
-                    for (deg in listOf(-18f, 0f, 18f)) {
+                    val spread = if (s.level >= BOMBERS_DIVE_LEVEL) listOf(-30f, -15f, 0f, 15f, 30f) else listOf(-18f, 0f, 18f)
+                    for (deg in spread) {
                         val a = deg * PI.toFloat() / 180f
                         enemyShots += Shot(Vec(x, y + 6f), Vec(sin(a) * enemyShotSpeed * 0.9f, cos(a) * enemyShotSpeed * 0.9f))
                     }

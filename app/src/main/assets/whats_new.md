@@ -1,3 +1,8 @@
+## 1.0.9
+- New look for the enemy planes in Sky Patrol: grey metal gunships with glowing engines. Scouts have one engine, fighters two and bombers four.
+- Sky Patrol now goes from easy to hard: level 1 is gentler, and each level up to 8 brings faster planes, more fire and tougher bosses.
+- From level 5 scouts shoot back; from level 7 bombers chase you and fire wider spreads.
+
 ## 1.0.8
 - Sky Patrol now has levels: four waves, then a boss with a health bar that changes its attack as it is damaged.
 - Shoot the boss down for a big bonus, a power-up and a repair, and fly on to the next level.

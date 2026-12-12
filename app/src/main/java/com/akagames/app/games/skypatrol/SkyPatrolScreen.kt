@@ -111,7 +111,7 @@ object SkyPatrolGame {
         "Catch the falling W for stronger guns (up to four levels) and + to repair a life.",
         "Getting hit or ramming a plane costs a life and a gun level, then you're shielded for a moment. Three lives in all.",
         "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
-        "Waves get bigger and faster, and every boss is tougher than the last. Pause any time; leaving the app pauses too.",
+        "Level 1 is gentle; every level after it is harder up to level 8. From level 5 scouts shoot back, and from level 7 bombers chase you and fire wider spreads. Every boss is tougher than the last. Pause any time; leaving the app pauses too.",
         "Tap the gear for settings: difficulty (each keeps its own best), your plane, full screen, sound and vibration.",
     )
 
@@ -587,40 +587,6 @@ private fun DrawScope.drawPlane(plane: SkyPlane, p: Vec, k: Float, accent: Color
                 drawLine(Color(0xFF1F2937), Offset(-6.4f * k, 0.6f * k), Offset(-5f * k, 0.6f * k), 0.6f * k, alpha = alpha)
                 drawLine(Color(0xFF1F2937), Offset(5f * k, 0.6f * k), Offset(6.4f * k, 0.6f * k), 0.6f * k, alpha = alpha)
                 drawOval(Color(0xFF38BDF8), Offset(-0.7f * k, -4.4f * k), Size(1.4f * k, 2.6f * k), alpha = alpha)
-            }
-        }
-    }
-}
-
-/** Enemy planes point down: an orange scout dart, a red straight-wing fighter, a wide green bomber. */
-private fun DrawScope.drawEnemy(e: Enemy, k: Float) {
-    translate(e.pos.x * k, e.pos.y * k) {
-        when (e.kind) {
-            EnemyKind.Scout -> {
-                val dart = Path().apply {
-                    moveTo(0f, 4.5f * k); lineTo(4f * k, -3f * k); lineTo(0f, -1.5f * k); lineTo(-4f * k, -3f * k); close()
-                }
-                drawPath(dart, Color(0xFFF97316))
-                drawCircle(Color(0xFF7C2D12), radius = 0.8f * k, center = Offset(0f, 0.5f * k))
-            }
-            EnemyKind.Fighter -> {
-                drawRoundRect(Color(0xFFDC2626), Offset(-1.3f * k, -5f * k), Size(2.6f * k, 10f * k), CornerRadius(1.3f * k))
-                drawRoundRect(Color(0xFFB91C1C), Offset(-5.5f * k, -0.5f * k), Size(11f * k, 2.4f * k), CornerRadius(1f * k))
-                drawRoundRect(Color(0xFFB91C1C), Offset(-2.6f * k, -4.6f * k), Size(5.2f * k, 1.3f * k), CornerRadius(0.6f * k))
-                drawCircle(Color(0xFFFECACA), radius = 0.8f * k, center = Offset(0f, 2.6f * k))
-            }
-            EnemyKind.Bomber -> {
-                drawRoundRect(Color(0xFF4D7C0F), Offset(-9f * k, -1.5f * k), Size(18f * k, 3.6f * k), CornerRadius(1.6f * k))
-                drawRoundRect(Color(0xFF3F6212), Offset(-2.2f * k, -8f * k), Size(4.4f * k, 15f * k), CornerRadius(2.2f * k))
-                drawRoundRect(Color(0xFF3F6212), Offset(-4f * k, -7.5f * k), Size(8f * k, 1.6f * k), CornerRadius(0.8f * k))
-                for (x in listOf(-5.2f, 5.2f)) drawCircle(Color(0xFF365314), radius = 1.5f * k, center = Offset(x * k, 1.8f * k))
-                drawCircle(Color(0xFFD9F99D), radius = 1f * k, center = Offset(0f, 5f * k))
-                // Health bar while damaged.
-                if (e.hp < e.kind.hp) {
-                    val w = 12f * k
-                    drawRect(Color.Black.copy(alpha = 0.35f), Offset(-w / 2, -11f * k), Size(w, 1.2f * k))
-                    drawRect(Color(0xFF4ADE80), Offset(-w / 2, -11f * k), Size(w * e.hp / e.kind.hp, 1.2f * k))
-                }
             }
         }
     }
