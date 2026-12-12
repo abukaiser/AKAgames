@@ -57,7 +57,7 @@ class SkyRulesTest {
         assertTrue(EnemyKind.Fighter in SkyRules.waveEnemies(2))
         assertTrue(EnemyKind.Bomber in SkyRules.waveEnemies(3))
         assertTrue(SkyRules.waveEnemies(5).size > SkyRules.waveEnemies(1).size)
-        assertTrue(SkyRules.spawnInterval(20) >= 0.45f && SkyRules.speedFactor(50) <= 1.6f)
+        assertTrue(SkyRules.spawnInterval(20) >= 0.45f && SkyRules.speedFactor(50) <= 1.75f)
     }
 
     @Test fun `shooting enemies scores and clearing a wave starts the next`() {
@@ -282,5 +282,52 @@ class SkyRulesTest {
         val before = lastWaveCleared()
         val after = SkyRules.step(before, Random(1))
         assertTrue(com.akagames.app.sound.Sfx.BossAlarm in skySounds(before, after))
+    }
+
+    @Test fun `the game goes from easy on level 1 to hard by level 8`() {
+        val firstWaves = (1..8).map { (it - 1) * SkyRules.WAVES_PER_LEVEL + 1 }
+        // Every level's waves are bigger, faster and come quicker than the last, and so on through level 8.
+        firstWaves.zipWithNext().forEach { (a, b) ->
+            assertTrue(SkyRules.speedFactor(b) > SkyRules.speedFactor(a))
+            assertTrue(SkyRules.spawnInterval(b) < SkyRules.spawnInterval(a))
+            assertTrue(SkyRules.waveEnemies(b).size >= SkyRules.waveEnemies(a).size)
+            assertTrue(SkyRules.levelOf(b) == SkyRules.levelOf(a) + 1)
+        }
+        assertTrue(SkyRules.speedFactor(1) < 1f)
+        assertEquals(6, SkyRules.waveEnemies(1).size)
+        // Tougher kinds take a bigger share later on.
+        fun share(wave: Int, kind: EnemyKind) = SkyRules.waveEnemies(wave).count { it == kind }.toFloat() / SkyRules.waveEnemies(wave).size
+        assertTrue(share(17, EnemyKind.Fighter) > share(5, EnemyKind.Fighter))
+        assertTrue(share(17, EnemyKind.Bomber) > share(5, EnemyKind.Bomber))
+        // Bullets speed up, and bosses fire faster and have more health every level.
+        (1..7).forEach { l ->
+            assertTrue(SkyRules.shotSpeedFactor(l + 1) > SkyRules.shotSpeedFactor(l))
+            assertTrue(SkyRules.bossFireInterval(l + 1, 1, SkyDifficulty.Normal) < SkyRules.bossFireInterval(l, 1, SkyDifficulty.Normal))
+            assertTrue(SkyRules.bossHp(l + 1, SkyDifficulty.Normal) > SkyRules.bossHp(l, SkyDifficulty.Normal))
+        }
+    }
+
+    @Test fun `scouts only shoot from level 5 and bombers steer at you from level 7`() {
+        fun scoutShots(level: Int): Int {
+            val wave = (level - 1) * SkyRules.WAVES_PER_LEVEL + 1
+            var s = SkyRules.start(SkyRules.newGame()).copy(level = level, wave = wave, toSpawn = listOf(EnemyKind.Scout), spawnIn = 0f, banner = 0f, shielded = 99f, player = Vec(50f, 130f))
+            var shots = 0
+            repeat(120) {
+                val before = s.enemyShots.size
+                s = SkyRules.step(s.copy(shots = emptyList(), fireIn = 1f), Random(2))
+                if (s.enemyShots.size > before) shots++
+            }
+            return shots
+        }
+        assertEquals(0, scoutShots(4))
+        assertEquals(1, scoutShots(5))
+        fun bomberDrift(level: Int): Float {
+            val bomber = Enemy(1, EnemyKind.Bomber, Vec(20f, 20f), 9, 20f, fireIn = 99f)
+            var s = SkyRules.start(SkyRules.newGame()).copy(level = level, wave = (level - 1) * 4 + 1, toSpawn = listOf(EnemyKind.Scout), spawnIn = 99f, enemies = listOf(bomber), shielded = 99f, player = Vec(80f, 120f), banner = 0f)
+            repeat(60) { s = SkyRules.step(s.copy(shots = emptyList(), fireIn = 1f), Random(2)) }
+            return s.enemies.first().pos.x - 20f
+        }
+        assertEquals(0f, bomberDrift(6), 0.001f)
+        assertTrue(bomberDrift(7) > 5f)
     }
 }
