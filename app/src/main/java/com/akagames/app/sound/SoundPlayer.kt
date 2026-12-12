@@ -53,6 +53,25 @@ class SoundPlayer(private val context: Context, scope: CoroutineScope) {
         if (v > 0f) pool?.play(id, v, v, 1, 0, 1f)
     }
 
+    /** Starts [sfx] looping at [volume] and playback [rate] (0.5..2). Returns the stream to adjust, or 0 if not loaded yet. */
+    fun loop(sfx: Sfx, volume: Float, rate: Float): Int {
+        val id = ids[sfx] ?: return 0
+        if (id !in loaded) return 0
+        val v = (volume * sfx.gain).coerceIn(0f, 1f)
+        return pool?.play(id, v, v, 2, -1, rate.coerceIn(0.5f, 2f)) ?: 0
+    }
+
+    fun adjust(stream: Int, sfx: Sfx, volume: Float, rate: Float) {
+        if (stream == 0) return
+        val v = (volume * sfx.gain).coerceIn(0f, 1f)
+        pool?.setVolume(stream, v, v)
+        pool?.setRate(stream, rate.coerceIn(0.5f, 2f))
+    }
+
+    fun stop(stream: Int) {
+        if (stream != 0) pool?.stop(stream)
+    }
+
     private companion object {
         /** Bump when the sounds change, so old cached files are not reused. */
         const val VERSION = 1

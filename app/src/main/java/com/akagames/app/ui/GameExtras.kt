@@ -21,6 +21,17 @@ class GameSound internal constructor(private val player: SoundPlayer?, private v
         if (enabled) player?.play(sfx, volume)
     }
 
+    /** Starts a looping sound at [level] (0..1 of the volume) and playback [rate]; 0 if sound is off or not ready. */
+    fun loop(sfx: Sfx, level: Float, rate: Float): Int = if (enabled) player?.loop(sfx, volume * level, rate) ?: 0 else 0
+
+    fun adjustLoop(stream: Int, sfx: Sfx, level: Float, rate: Float) {
+        player?.adjust(stream, sfx, volume * level, rate)
+    }
+
+    fun stopLoop(stream: Int) {
+        player?.stop(stream)
+    }
+
     /** Plays [sfx] even while sound is off, e.g. to preview the volume. */
     fun preview(sfx: Sfx, volume: Float = this.volume) {
         player?.play(sfx, volume)

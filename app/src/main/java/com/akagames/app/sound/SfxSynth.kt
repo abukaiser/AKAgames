@@ -42,6 +42,9 @@ enum class Sfx(val gain: Float) {
     Crash(0.9f),
     CloseCall(0.45f),
     Slide(0.5f),
+
+    // Highway Dash's engine: a seamless one-second loop, played faster for higher revs.
+    Engine(0.5f),
 }
 
 /**
@@ -107,8 +110,35 @@ object SfxSynth {
     }
 
     /** The samples of [sfx], normalised to a peak of 0.9. Seeded, so every build sounds the same. */
+    /** The engine's firing rate in the loop, in Hz; whole numbers so the loop joins up seamlessly. */
+    const val ENGINE_HZ = 90
+
+    /**
+     * A car engine at steady revs: a buzzy stack of harmonics, a lower half-speed lope, a quick
+     * flutter and a little grit, all repeating exactly once a second so it loops without a click.
+     */
+    private fun engine(random: Random): FloatArray {
+        val out = FloatArray(RATE)
+        val phases = FloatArray(12) { random.nextFloat() * 6.283f }
+        val grit = List(24) { (180 + random.nextInt(1400)) to random.nextFloat() * 6.283f }
+        for (i in 0 until RATE) {
+            val t = i.toFloat() / RATE
+            var x = 0f
+            for (k in 1..10) x += sin(2 * PI * k * ENGINE_HZ * t + phases[k]).toFloat() / k.toFloat().pow(0.85f)
+            x += 0.55f * sin(2 * PI * ENGINE_HZ / 2 * t + phases[11]).toFloat()
+            var g = 0f
+            for ((f, ph) in grit) g += sin(2 * PI * f * t + ph).toFloat()
+            x += g * 0.035f
+            x *= 1f + 0.22f * sin(2 * PI * 15 * t).toFloat()
+            out[i] = kotlin.math.tanh(x * 0.9f)
+        }
+        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return FloatArray(RATE) { out[it] / peak * 0.9f }
+    }
+
     fun render(sfx: Sfx): FloatArray {
         val random = Random(sfx.ordinal + 7)
+        if (sfx == Sfx.Engine) return engine(random)
         val b: Buffer
         when (sfx) {
             Sfx.Shoot -> {
@@ -225,6 +255,7 @@ object SfxSynth {
                 b.add(0f, noise(0.28f, 0.35f, 9f, random), 0.7f)
                 b.add(0f, tone(700f, 260f, 0.25f, Wave.Triangle, decay = 10f), 0.4f)
             }
+            Sfx.Engine -> b = Buffer(0.1f) // Rendered by engine() above.
             Sfx.Slide -> {
                 // A wooden block knocking into place.
                 b = Buffer(0.12f)

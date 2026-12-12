@@ -17,6 +17,13 @@ class SfxSynthTest {
         }
     }
 
+    @Test fun `the engine is a one-second loop with no click where it joins`() {
+        val e = SfxSynth.render(Sfx.Engine)
+        assertEquals(SfxSynth.RATE, e.size)
+        val biggestStep = (1 until e.size).maxOf { abs(e[it] - e[it - 1]) }
+        assertTrue("seam ${abs(e[0] - e.last())} vs $biggestStep", abs(e[0] - e.last()) <= biggestStep)
+    }
+
     @Test fun `effects are the same every time`() {
         assertTrue(SfxSynth.render(Sfx.Explode).contentEquals(SfxSynth.render(Sfx.Explode)))
     }
