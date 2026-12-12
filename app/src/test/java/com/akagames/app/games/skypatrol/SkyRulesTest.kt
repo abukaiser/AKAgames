@@ -45,7 +45,7 @@ class SkyRulesTest {
     }
 
     @Test fun `the plane fires by itself, more shots at higher gun levels`() {
-        val s = play(running(), 0.05f, Random(1))
+        val s = play(running().copy(wingmenAway = 99f), 0.05f, Random(1))
         assertEquals(1, s.shots.size)
         assertTrue(s.shots.all { it.vel.y < 0 })
         assertEquals(listOf(1, 2, 3, 4), (1..4).map { SkyRules.volley(Vec(50f, 100f), it).size })
@@ -361,7 +361,7 @@ class SkyRulesTest {
 
     @Test fun `enemy missiles chase the plane, cost a life, and can be shot down`() {
         val m = Missile(Vec(20f, 30f), Vec(0f, 18f))
-        var s = quiet().copy(enemyMissiles = listOf(m), player = Vec(70f, 110f), fireIn = 99f)
+        var s = quiet().copy(enemyMissiles = listOf(m), player = Vec(70f, 110f), fireIn = 99f, wingmenAway = 99f)
         var lives = s.lives
         repeat(400) { if (s.lives == lives) s = SkyRules.step(s, Random(1)) }
         assertEquals(lives - 1, s.lives)
@@ -430,23 +430,41 @@ class SkyRulesTest {
         assertEquals(s.enemies.single().maxHp, s.enemies.single().hp)
     }
 
-    @Test fun `wingmen fly beside the plane, fire, time out and leave when you're hit`() {
-        var s = quiet().copy(powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Wingmen)), player = Vec(50f, 122f), fireIn = 99f)
+    @Test fun `wingmen fly from the start, leave after a hit, and come back`() {
+        var s = quiet().copy(player = Vec(50f, 122f), fireIn = 99f)
+        assertTrue(s.wingmenFlying)
+        // They fire from beside the plane.
         s = SkyRules.step(s, Random(1))
-        assertTrue(s.wingmen > SkyRules.WINGMEN_SECONDS - 1f)
-        // Their shots come from beside the plane.
-        s = SkyRules.step(s.copy(shots = emptyList()), Random(1))
-        val xs = s.shots.map { it.pos.x }.toSet()
-        assertEquals(setOf(50f - SkyRules.WINGMAN_DX, 50f + SkyRules.WINGMAN_DX), xs)
+        assertEquals(setOf(50f - SkyRules.WINGMAN_DX, 50f + SkyRules.WINGMAN_DX), s.shots.map { it.pos.x }.toSet())
         // Near the edge they stay on the field.
-        assertTrue(SkyRules.wingmenAt(Vec(6f, 100f)).all { it.x >= 4f })
-        // They leave after their time.
-        var timed = s
-        repeat(((SkyRules.WINGMEN_SECONDS + 1f) / SkyRules.STEP).toInt()) { timed = SkyRules.step(timed.copy(shots = emptyList(), shielded = 9f, fireIn = 99f), Random(1)) }
-        assertEquals(0f, timed.wingmen)
-        // A hit sends them home and costs a missile level.
+        assertTrue(SkyRules.wingmenAt(Vec(6f, 100f)).all { it.x >= 5f })
+        // A hit sends them away and costs a missile level; while away they don't fire.
         val hit = SkyRules.step(s.copy(missileLevel = 2, enemyShots = listOf(Shot(s.player, Vec(0f, 0f)))), Random(1))
-        assertEquals(0f, hit.wingmen)
+        assertTrue(!hit.wingmenFlying)
         assertEquals(1, hit.missileLevel)
+        val quietAway = SkyRules.step(hit.copy(shots = emptyList(), wingIn = 0f), Random(1))
+        assertTrue(quietAway.shots.isEmpty())
+        // After their time away they're back.
+        var back = hit
+        repeat(((SkyRules.WINGMEN_RETURN + 0.5f) / SkyRules.STEP).toInt()) { back = SkyRules.step(back.copy(shots = emptyList(), shielded = 9f), Random(1)) }
+        assertTrue(back.wingmenFlying)
     }
+
+    @Test fun `the blue token doubles the wingmen's guns for a while and calls them back`() {
+        var s = quiet().copy(powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Wingmen)), player = Vec(50f, 122f), fireIn = 99f, wingIn = 99f)
+        s = SkyRules.step(s, Random(1))
+        assertTrue(s.wingBoost > SkyRules.WINGMEN_SECONDS - 1f)
+        assertEquals(4, SkyRules.wingmenVolley(s.player, boosted = true).size)
+        assertEquals(2, SkyRules.wingmenVolley(s.player, boosted = false).size)
+        val fired = SkyRules.step(s.copy(wingIn = 0f, shots = emptyList()), Random(1))
+        assertEquals(4, fired.shots.size)
+        // Picked up while they're away, it brings them straight back.
+        val away = quiet().copy(wingmenAway = SkyRules.WINGMEN_RETURN, powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Wingmen)), player = Vec(50f, 122f))
+        assertTrue(SkyRules.step(away, Random(1)).wingmenAway <= SkyRules.WINGMEN_FLY_IN)
+        // It runs out.
+        var timed = s
+        repeat(((SkyRules.WINGMEN_SECONDS + 0.5f) / SkyRules.STEP).toInt()) { timed = SkyRules.step(timed.copy(shots = emptyList(), shielded = 9f), Random(1)) }
+        assertEquals(0f, timed.wingBoost)
+    }
+
 }

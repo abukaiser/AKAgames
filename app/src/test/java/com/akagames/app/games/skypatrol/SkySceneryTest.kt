@@ -65,7 +65,7 @@ class SkySceneryTest {
             game = state.copy(
                 player = p,
                 weapon = 3,
-                wingmen = 20f,
+                wingBoost = if (level % 2 == 0) 10f else 0f,
                 shots = (0..3).flatMap { i -> SkyRules.volley(Vec(p.x, p.y - i * 22f), 3) },
                 missiles = listOf(
                     Missile(Vec(30f, 120f), Vec(-20f, -80f), trail = List(12) { Vec(36f - it * 0.0f + (12 - it) * 0.5f, 132f - (12 - it) * -1.5f + -it * 0f) }.reversed()),

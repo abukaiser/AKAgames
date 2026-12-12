@@ -1,3 +1,8 @@
+## 1.0.12
+- Wingmen now fly with you all the time: two small planes beside yours, matching your plane (propeller fighters with Falcon and Hornet, jets with Arrow). If you're hit they leave for 8 seconds, then fly back in.
+- The blue token now doubles your wingmen's guns for 20 seconds (up to 40) and calls them back straight away.
+- Tilt steering is much faster: all three tilt speeds are about 2.5 times quicker, and a smaller tilt starts the plane moving.
+
 ## 1.0.11
 - Wingmen: catch the blue token and two small jets fly and fire beside you for 25 seconds.
 - Tilt controls: in Sky Patrol's settings, choose Controls › TILT to fly by tilting your phone. Dragging still works.
