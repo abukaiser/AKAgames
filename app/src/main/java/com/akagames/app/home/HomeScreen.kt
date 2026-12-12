@@ -27,6 +27,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.ImeAction
+import com.akagames.app.GameCategory
+import com.akagames.app.filterGames
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -70,8 +88,11 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
         HomeViewModel(c.settings, c.records)
     }
     val ui by vm.state.collectAsStateWithLifecycle()
-    val games = GameRegistry.all
     val recent = GameRegistry.find(ui.recentGameId)
+    var query by rememberSaveable { mutableStateOf("") }
+    var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val category = GameCategory.entries.firstOrNull { it.name == categoryName }
+    val games = filterGames(GameRegistry.all, category, query)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Two columns when each card gets at least ~170dp at the current font scale, otherwise one.
@@ -98,7 +119,15 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
                         PlayAgainEntry(recent) { onOpenGame(recent.id) }
                         Spacer(Modifier.size(8.dp))
                     }
-                    SectionHeader(ui.layout, onToggle = vm::setLayout)
+                    SearchField(query, onQuery = { query = it })
+                    Spacer(Modifier.size(8.dp))
+                    CategoryChips(category, onSelect = { categoryName = it?.name })
+                    SectionHeader(category?.label ?: "Games", games.size, ui.layout, onToggle = vm::setLayout)
+                }
+            }
+            if (games.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    NoGames(query, category, onClear = { query = ""; categoryName = null })
                 }
             }
             items(games, key = { it.id }) { game ->
@@ -178,12 +207,18 @@ private fun PlayAgainEntry(game: GameDefinition, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SectionHeader(layout: LibraryLayout, onToggle: (LibraryLayout) -> Unit) {
+private fun SectionHeader(title: String, count: Int, layout: LibraryLayout, onToggle: (LibraryLayout) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Games",
+            title,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            "  $count",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).semantics { contentDescription = if (count == 1) "1 game" else "$count games" },
         )
         val next = if (layout == LibraryLayout.Grid) LibraryLayout.List else LibraryLayout.Grid
         IconButton(
@@ -197,6 +232,65 @@ private fun SectionHeader(layout: LibraryLayout, onToggle: (LibraryLayout) -> Un
                 contentDescription = if (layout == LibraryLayout.Grid) "Show as list" else "Show as grid",
             )
         }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        modifier = Modifier.fillMaxWidth().testTag("game_search"),
+        placeholder = { Text("Search games") },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
+        } else null,
+        singleLine = true,
+        shape = MaterialTheme.shapes.large,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+    )
+}
+
+/** "All" and one chip per category; picking one shows only its games. */
+@Composable
+private fun CategoryChips(selected: GameCategory?, onSelect: (GameCategory?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("category_chips"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val options = listOf<GameCategory?>(null) + GameCategory.entries
+        options.forEach { c ->
+            val count = GameRegistry.all.count { c == null || it.category == c }
+            FilterChip(
+                selected = selected == c,
+                onClick = { onSelect(c) },
+                label = { Text("${c?.label ?: "All"} ($count)") },
+                leadingIcon = if (selected == c) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                } else null,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("category_${c?.name ?: "All"}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoGames(query: String, category: GameCategory?, onClear: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 32.dp).testTag("no_games"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(8.dp))
+        Text(
+            if (query.isBlank()) "No games in ${category?.label ?: "this category"} yet" else "No games match \"${query.trim()}\"",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.size(8.dp))
+        TextButton(onClick = onClear) { Text("Show all games") }
     }
 }
 

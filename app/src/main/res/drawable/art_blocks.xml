@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Wooden frame and board with the exit gap on the right -->
+    <path android:fillColor="#6B3F1F" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#E9CFA3" android:pathData="M12,12 h96 v96 h-96 Z" />
+    <path android:fillColor="#E9CFA3" android:pathData="M106,45 h14 v14 h-14 Z" />
+    <path android:strokeColor="#16A34A" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M110,46 l6,6 l-6,6" />
+    <!-- Wooden blocks -->
+    <path android:fillColor="#A96A33" android:pathData="M15,15 h30 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-6 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#D9A066" android:pathData="M15,14 h30 a4,4 0 0 1 4,4 v5 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-5 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#A96A33" android:pathData="M72,15 h10 a4,4 0 0 1 4,4 v44 a4,4 0 0 1 -4,4 h-10 a4,4 0 0 1 -4,-4 v-44 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#D9A066" android:pathData="M71,14 h10 a4,4 0 0 1 4,4 v44 a4,4 0 0 1 -4,4 h-10 a4,4 0 0 1 -4,-4 v-44 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#A96A33" android:pathData="M52,70 h10 a4,4 0 0 1 4,4 v28 a4,4 0 0 1 -4,4 h-10 a4,4 0 0 1 -4,-4 v-28 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#D9A066" android:pathData="M51,69 h10 a4,4 0 0 1 4,4 v28 a4,4 0 0 1 -4,4 h-10 a4,4 0 0 1 -4,-4 v-28 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#A96A33" android:pathData="M74,88 h26 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-26 a4,4 0 0 1 -4,-4 v-6 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#D9A066" android:pathData="M73,87 h26 a4,4 0 0 1 4,4 v5 a4,4 0 0 1 -4,4 h-26 a4,4 0 0 1 -4,-4 v-5 a4,4 0 0 1 4,-4 Z" />
+    <!-- The red key block with its arrow -->
+    <path android:fillColor="#B91C1C" android:pathData="M16,45 h40 a5,5 0 0 1 5,5 v6 a5,5 0 0 1 -5,5 h-40 a5,5 0 0 1 -5,-5 v-6 a5,5 0 0 1 5,-5 Z" />
+    <path android:fillColor="#EF4444" android:pathData="M16,43 h40 a5,5 0 0 1 5,5 v6 a5,5 0 0 1 -5,5 h-40 a5,5 0 0 1 -5,-5 v-6 a5,5 0 0 1 5,-5 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M38,45 l6,6 l-6,6" />
+</vector>

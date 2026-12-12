@@ -3,14 +3,13 @@ package com.akagames.app
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
+import com.akagames.app.games.blocks.BlockEscapeGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.numberslide.NumberSlideGame
+import com.akagames.app.games.racer.HighwayDashGame
 import com.akagames.app.games.skypatrol.SkyPatrolGame
-import com.akagames.app.games.snake.SnakeGame
 import com.akagames.app.games.spades.SpadesGame
 import com.akagames.app.games.tictactoe.TicTacToeGame
-import com.akagames.app.games.sudoku.SudokuGame
-import com.akagames.app.games.sudoku.formatTime
 import com.akagames.app.theme.Accents
 import com.akagames.app.theme.GameAccent
 
@@ -26,6 +25,13 @@ data class RecordSpec(
     val format: (Int) -> String,
 )
 
+/** The home screen's categories. */
+enum class GameCategory(val label: String) {
+    Arcade("Arcade"),
+    Puzzle("Puzzle"),
+    CardsAndBoard("Cards & Board"),
+}
+
 /**
  * Everything the app needs to list and launch a game.
  *
@@ -38,6 +44,7 @@ data class GameDefinition(
     val description: String,
     @DrawableRes val artwork: Int,
     val accent: GameAccent,
+    val category: GameCategory,
     val record: RecordSpec? = null,
     val content: @Composable (onExit: () -> Unit) -> Unit,
 )
@@ -60,6 +67,7 @@ object GameRegistry {
             description = "Get three in a row.",
             artwork = R.drawable.art_tictactoe,
             accent = Accents.Cyan,
+            category = GameCategory.CardsAndBoard,
             content = { onExit -> TicTacToeGame.Screen(onExit) },
         ),
         GameDefinition(
@@ -68,17 +76,9 @@ object GameRegistry {
             description = "Flip cards and find the pairs.",
             artwork = R.drawable.art_memory,
             accent = Accents.Violet,
+            category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
             content = { onExit -> MemoryMatchGame.Screen(onExit) },
-        ),
-        GameDefinition(
-            id = SnakeGame.ID,
-            title = "Snake",
-            description = "Collect food and beat your best score.",
-            artwork = R.drawable.art_snake,
-            accent = Accents.Lime,
-            record = RecordSpec(ScoreDirection.HigherIsBetter) { "Best score: $it" },
-            content = { onExit -> SnakeGame.Screen(onExit) },
         ),
         GameDefinition(
             id = NumberSlideGame.ID,
@@ -86,17 +86,19 @@ object GameRegistry {
             description = "Slide the tiles into order.",
             artwork = R.drawable.art_numberslide,
             accent = Accents.Amber,
+            category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
             content = { onExit -> NumberSlideGame.Screen(onExit) },
         ),
         GameDefinition(
-            id = SudokuGame.ID,
-            title = "Sudoku",
-            description = "Fill the grid so every row, column and box has 1 to 9.",
-            artwork = R.drawable.art_sudoku,
-            accent = Accents.Pink,
-            record = RecordSpec(ScoreDirection.LowerIsBetter, format = { "Best: ${formatTime(it)}" }, summary = SudokuGame::bestSummary),
-            content = { onExit -> SudokuGame.Screen(onExit) },
+            id = BlockEscapeGame.ID,
+            title = "Block Escape",
+            description = "Slide the wooden blocks to free the red block.",
+            artwork = R.drawable.art_blocks,
+            accent = Accents.Lime,
+            category = GameCategory.Puzzle,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level solved" else "$it levels solved" },
+            content = { onExit -> BlockEscapeGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SkyPatrolGame.ID,
@@ -104,8 +106,19 @@ object GameRegistry {
             description = "Fly, dodge and shoot down waves of enemy planes.",
             artwork = R.drawable.art_skypatrol,
             accent = Accents.Sky,
+            category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = SkyPatrolGame::bestSummary) { "Best score: $it" },
             content = { onExit -> SkyPatrolGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = HighwayDashGame.ID,
+            title = "Highway Dash",
+            description = "Race down the highway and weave through traffic.",
+            artwork = R.drawable.art_racer,
+            accent = Accents.Pink,
+            category = GameCategory.Arcade,
+            record = RecordSpec(ScoreDirection.HigherIsBetter, summary = HighwayDashGame::bestSummary) { "Best score: $it" },
+            content = { onExit -> HighwayDashGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SpadesGame.ID,
@@ -113,6 +126,7 @@ object GameRegistry {
             description = "Bid and take tricks with your partner. Spades are trump.",
             artwork = R.drawable.art_spades,
             accent = Accents.Emerald,
+            category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
             content = { onExit -> SpadesGame.Screen(onExit) },
         ),
@@ -126,3 +140,15 @@ object GameRegistry {
 }
 
 fun pluralMoves(n: Int): String = if (n == 1) "1 move" else "$n moves"
+
+/**
+ * The games to show for a [category] (null for all) and a search [query]. Every word of the query
+ * must appear in the game's title, description or category, ignoring case.
+ */
+fun filterGames(games: List<GameDefinition>, category: GameCategory?, query: String): List<GameDefinition> {
+    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return games.filter { g ->
+        (category == null || g.category == category) &&
+            words.all { w -> listOf(g.title, g.description, g.category.label).any { it.lowercase().contains(w) } }
+    }
+}

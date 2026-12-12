@@ -1,0 +1,37 @@
+package com.akagames.app.home
+
+import com.akagames.app.GameCategory
+import com.akagames.app.GameRegistry
+import com.akagames.app.filterGames
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GameFilterTest {
+    private fun ids(category: GameCategory?, query: String) = filterGames(GameRegistry.all, category, query).map { it.id }
+
+    @Test fun `every game has a category and all of them show by default`() {
+        assertEquals(GameRegistry.all.map { it.id }, ids(null, ""))
+        assertEquals(GameRegistry.all.size, GameCategory.entries.sumOf { c -> ids(c, "").size })
+        assertTrue(GameCategory.entries.all { ids(it, "").isNotEmpty() })
+    }
+
+    @Test fun `categories show only their games`() {
+        assertEquals(listOf("skypatrol", "racer"), ids(GameCategory.Arcade, ""))
+        assertEquals(listOf("memory", "numberslide", "blocks"), ids(GameCategory.Puzzle, ""))
+        assertEquals(listOf("tictactoe", "spades"), ids(GameCategory.CardsAndBoard, ""))
+    }
+
+    @Test fun `search matches titles, descriptions and categories, ignoring case`() {
+        assertEquals(listOf("racer"), ids(null, "highway"))
+        assertEquals(listOf("racer"), ids(null, "  TRAFFIC "))
+        assertEquals(listOf("spades"), ids(null, "trump"))
+        assertEquals(listOf("skypatrol", "racer"), ids(null, "arcade"))
+        assertEquals(listOf("numberslide", "blocks"), ids(null, "slide"))
+        // Every word must match.
+        assertEquals(listOf("blocks"), ids(null, "slide block"))
+        assertEquals(emptyList<String>(), ids(null, "chess"))
+        // Search and category together.
+        assertEquals(emptyList<String>(), ids(GameCategory.Arcade, "trump"))
+    }
+}

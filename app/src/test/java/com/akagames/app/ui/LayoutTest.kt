@@ -77,9 +77,9 @@ class LayoutTest {
     private val games = listOf(
         Triple("tictactoe", "ttt_board", "Two Players"),
         Triple("memory", "memory_board", null),
-        Triple("snake", "snake_board", "Turn down"),
+        Triple("racer", "racer_road", "BRAKE"),
         Triple("numberslide", "slide_board", null),
-        Triple("sudoku", "sudoku_board", "Number 9"),
+        Triple("blocks", "blocks_levels", null),
         Triple("skypatrol", "sky_board", "Start"),
         Triple("spades", "spades_table", null),
     )
@@ -106,6 +106,13 @@ class LayoutTest {
                 val c = node.assertIsDisplayed().getUnclippedBoundsInRoot()
                 assertTrue("$id: control overlaps board (${c.top} < ${board.bottom})", c.top >= board.bottom)
                 assertTrue("$id: control below screen (${c.bottom} > ${root.bottom})", c.bottom <= root.bottom)
+            }
+            if (id == "blocks") {
+                compose.onNodeWithTag("blocks_level_Beginner_1").performClick()
+                compose.waitForTag("blocks_board")
+                val b = compose.onNodeWithTag("blocks_board").getUnclippedBoundsInRoot()
+                assertTrue("blocks board inside screen", b.left >= root.left && b.right <= root.right && b.bottom <= root.bottom)
+                shot("${prefix}_blocks_board")
             }
             if (id == "spades") {
                 // The bid panel and all 13 cards fit on screen, and the panel stays clear of your hand.
@@ -206,7 +213,7 @@ class LayoutTest {
         checkSkyFullScreen("font2x")
     }
 
-    private fun cardLefts(): Set<Float> = listOf("tictactoe", "memory", "snake", "numberslide").mapNotNull { id ->
+    private fun cardLefts(): Set<Float> = listOf("tictactoe", "memory", "racer", "numberslide").mapNotNull { id ->
         compose.onAllNodesWithTag("game_card_$id").fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left
     }.toSet()
 
@@ -218,7 +225,7 @@ class LayoutTest {
         checkAllGames("dark", grid = true)
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_snake")
+        compose.waitForTag("game_row_tictactoe")
         shot("dark_home_list")
         compose.openFromMenu("Settings")
         compose.waitForText("Theme")
@@ -263,7 +270,7 @@ class LayoutTest {
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("layout_toggle"))
         compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_snake")
+        compose.waitForTag("game_row_tictactoe")
         shot("font2x_home_list")
         compose.openFromMenu("Settings")
         compose.waitForText("Theme")

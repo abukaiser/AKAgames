@@ -1,0 +1,73 @@
+package com.akagames.app.games.blocks
+
+/**
+ * The puzzles, 12 to a pack. Generated on a computer: random layouts were searched breadth-first and
+ * the layouts farthest from a solution kept, so every level can be solved and [BlocksLevel.minMoves]
+ * is the fewest moves it takes (checked again by BlocksLevelsTest).
+ */
+object BlocksLevels {
+    val all: List<BlocksLevel> = listOf(
+        BlocksLevel(BlocksPack.Beginner, 1, "BBooJJIIoooHAAoEoHGooEooGoooCCGoDDFF", 4),
+        BlocksLevel(BlocksPack.Beginner, 2, "EBBoooEoGoDDAAGooIHCCooIHooFFooooooo", 4),
+        BlocksLevel(BlocksPack.Beginner, 3, "oDoEoooDoECBAAoECBGGFooooHFooIoHoooI", 4),
+        BlocksLevel(BlocksPack.Beginner, 4, "ooCCCoooooFFooAABoEEDDBooGGHHooooooo", 4),
+        BlocksLevel(BlocksPack.Beginner, 5, "oooCCoooEEBooAAoBGoDoHHGoDIooGooIFFo", 4),
+        BlocksLevel(BlocksPack.Beginner, 6, "ooooJJEEKKDDAAooFLCCCoFLBooIIIBGGHHo", 4),
+        BlocksLevel(BlocksPack.Beginner, 7, "ooooooDDoooFoAAHGFoEoHGFBEooooBECCCo", 4),
+        BlocksLevel(BlocksPack.Beginner, 8, "FIIoLLFGGCCoFAAoHKooBBHKDoJJJEDooooE", 5),
+        BlocksLevel(BlocksPack.Beginner, 9, "ooEICoBBEICoKFAACoKFoooGLLoHHGoJJDDo", 5),
+        BlocksLevel(BlocksPack.Beginner, 10, "DIIoEEDoooGGoAAKJooBoKJCoBFFFCoooHHC", 6),
+        BlocksLevel(BlocksPack.Beginner, 11, "oooCCHJooFoHJAAFGIooBBGILoKKoILEEoDD", 6),
+        BlocksLevel(BlocksPack.Beginner, 12, "oooFFoooooCooAAoCoEBGoCoEBGDDDoooooo", 7),
+        BlocksLevel(BlocksPack.Easy, 1, "BIIoooBoGGHCBFAAHCoFoooCoooEDDoooEoo", 8),
+        BlocksLevel(BlocksPack.Easy, 2, "FooEKKFGGECBooAACBDDJJHBooooHoooooII", 8),
+        BlocksLevel(BlocksPack.Easy, 3, "oDDooFoooEIFAAoEICBooEoCBoGGoCBooHHH", 8),
+        BlocksLevel(BlocksPack.Easy, 4, "oFIIoBoFHJJBAAHoDBoCCCDooooGDooooGEE", 8),
+        BlocksLevel(BlocksPack.Easy, 5, "oJJoooooGEEEAAGoBDCCCHBDKooHIIKoFFFo", 8),
+        BlocksLevel(BlocksPack.Easy, 6, "ooCGEEooCGKKoDAAJIHDooJIHooooFoooBBF", 8),
+        BlocksLevel(BlocksPack.Easy, 7, "ooGBBBooGoEEoAACooFDDCoIFJHHoIoJoooo", 8),
+        BlocksLevel(BlocksPack.Easy, 8, "oooBBGooHHoGAAoEoGCooEFFCooIIIoooDDD", 8),
+        BlocksLevel(BlocksPack.Easy, 9, "oooKBBDooKFFDAAoLHIoJJLHICCEEoIGGooo", 8),
+        BlocksLevel(BlocksPack.Easy, 10, "oFFLBCoooLBCooAABIoDDooIoJHHGGoJEEKK", 9),
+        BlocksLevel(BlocksPack.Easy, 11, "ooooooooCCGoAAooGHFFFoGHDEEoBBDooIIo", 9),
+        BlocksLevel(BlocksPack.Easy, 12, "BoGGooBCoHHDoCoAADoCoJJDooEIFFooEIoo", 11),
+        BlocksLevel(BlocksPack.Medium, 1, "BLKKGGBLCEEoAACooDooooJDoIHHJDoIooFF", 13),
+        BlocksLevel(BlocksPack.Medium, 2, "DKKKHCDJJoHCDooAAFoBoLLFoBoEGGIIoEoo", 13),
+        BlocksLevel(BlocksPack.Medium, 3, "GBBIIoGLLooHGAAoCHJJKoCHooKDDDEEFFoo", 13),
+        BlocksLevel(BlocksPack.Medium, 4, "GooCCCGoFFFoAAoEooIIoEJHoDoEJHoDBBBo", 13),
+        BlocksLevel(BlocksPack.Medium, 5, "JFFFHGJoBoHGAABoooEIoCCoEIMMDDLLooKK", 13),
+        BlocksLevel(BlocksPack.Medium, 6, "oGGFooKCCFooKAAFooLLIoooHEIDDoHEBBJJ", 13),
+        BlocksLevel(BlocksPack.Medium, 7, "oKIIoooKGoJLAAGHJLoFFHMCBEEoMCBoDDMo", 13),
+        BlocksLevel(BlocksPack.Medium, 8, "ooBoKKooBoEJoAAoEJICCHHJIooDGGoooDFF", 13),
+        BlocksLevel(BlocksPack.Medium, 9, "oooJooooGJEEDoGAAIDoBBoIHHCCKLFFFoKL", 13),
+        BlocksLevel(BlocksPack.Medium, 10, "JFooEEJFKKCCAAHoooLLHooMBGGIoMBDDIoo", 14),
+        BlocksLevel(BlocksPack.Medium, 11, "oooHoooooHGooAAEGooBBEGooDFFoooDoCCo", 14),
+        BlocksLevel(BlocksPack.Medium, 12, "oooooEJKKHBEJAAHBEIILoooGFLoDDGFMMCC", 16),
+        BlocksLevel(BlocksPack.Hard, 1, "BCCCJJBKHHooBKAADLoEEEDLoooGIIoFFGoo", 19),
+        BlocksLevel(BlocksPack.Hard, 2, "DDoFKKoCCFIooAAoILoGBBILoGMEEEHHMJJo", 19),
+        BlocksLevel(BlocksPack.Hard, 3, "FoIooLFoIBBLFCAAJooCoHJGoKKHEGooDDEo", 19),
+        BlocksLevel(BlocksPack.Hard, 4, "HHooIoJJJBICAAGBoCFFGoKoDoLLKoDEEooo", 19),
+        BlocksLevel(BlocksPack.Hard, 5, "IooKDDIBBKGJoEAAGJoEFLLCHHFooCoooooo", 19),
+        BlocksLevel(BlocksPack.Hard, 6, "MDDIIJMoEKoJAAEKoLHBBGGLHooFFoCCCooo", 19),
+        BlocksLevel(BlocksPack.Hard, 7, "MMoEEEBBBoIDAAKoIDooKoGGHCCooJHFFLLJ", 19),
+        BlocksLevel(BlocksPack.Hard, 8, "oFGGGMoFJJIMAABoIoLLBoooDEEHHHDCCKKo", 19),
+        BlocksLevel(BlocksPack.Hard, 9, "oHooLooHGGLoAADoLFKKDEEFBIICooBJJCoo", 19),
+        BlocksLevel(BlocksPack.Hard, 10, "ooHooKIoHGGKIoAACEBBBFCEoLoFDDoLoJJo", 19),
+        BlocksLevel(BlocksPack.Hard, 11, "ooIGGGLLIBEoAAoBEHJoooFHJoKKFHooDDCC", 19),
+        BlocksLevel(BlocksPack.Hard, 12, "ooooKKooJoFFAAJooGBoJIIGBCCoDoEEHHDo", 19),
+        BlocksLevel(BlocksPack.Expert, 1, "JoKKKoJFFHDDAAEHoBooEoGBIIIoGBoooCCC", 20),
+        BlocksLevel(BlocksPack.Expert, 2, "ooEEJJIIIooGoDHAAGCDHFFGCoHKLLBBBKoo", 20),
+        BlocksLevel(BlocksPack.Expert, 3, "FFDDooooCGGHAACooHLoCoKKLEEEJoBBIIJo", 21),
+        BlocksLevel(BlocksPack.Expert, 4, "IoKKGFIEEoGFoCJAAFDCJBooDLMBoooLMBHH", 21),
+        BlocksLevel(BlocksPack.Expert, 5, "KKoBGGooHBIIAAHBFooDMMFLEDoJJLECCCoo", 21),
+        BlocksLevel(BlocksPack.Expert, 6, "oFFoDBLLLoDBAAGoDKIIGMoKHooMEEHJJoCC", 22),
+        BlocksLevel(BlocksPack.Expert, 7, "EEEoKoJJLMKoAALMoIooHBBIDGHoFFDGoCCo", 23),
+        BlocksLevel(BlocksPack.Expert, 8, "IHHHBFICCCBFooAABFKoJLGGKoJLDDooEEEo", 23),
+        BlocksLevel(BlocksPack.Expert, 9, "MCIIIoMCGGFBKLAAFBKLHHFoooDoJJEEDooo", 23),
+        BlocksLevel(BlocksPack.Expert, 10, "oJJCBEFooCBEFoAABLMMMooLKHDoGGKHDoII", 23),
+        BlocksLevel(BlocksPack.Expert, 11, "ooBBJKooDoJKMoDAAEMIIIoEMLLFGGHHoFCC", 24),
+        BlocksLevel(BlocksPack.Expert, 12, "ooDoJJoIDoGooIAAGooooEEHoCCCFHoBBoFH", 25),
+    )
+
+    fun inPack(pack: BlocksPack): List<BlocksLevel> = all.filter { it.pack == pack }
+}

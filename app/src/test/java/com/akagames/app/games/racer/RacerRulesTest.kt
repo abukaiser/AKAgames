@@ -1,0 +1,207 @@
+package com.akagames.app.games.racer
+
+import com.akagames.app.sound.Sfx
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.random.Random
+
+class RacerRulesTest {
+    private fun running(mode: RoadMode = RoadMode.OneWay) = RacerRules.start(RacerRules.newGame(mode))
+
+    private fun run(s: RacerState, seconds: Float, random: Random = Random(1)): RacerState {
+        var state = s
+        repeat((seconds / RacerRules.STEP).toInt()) { state = RacerRules.step(state, random) }
+        return state
+    }
+
+    /** Clear road ahead: no traffic for a while. */
+    private fun quiet(s: RacerState = running()) = s.copy(spawnIn = 1e9f)
+
+    @Test fun `nothing moves before start or while paused`() {
+        val ready = RacerRules.newGame()
+        assertEquals(ready, run(ready, 1f))
+        assertEquals(ready, RacerRules.steer(ready, 20f))
+        val paused = RacerRules.pause(run(running(), 1f))
+        assertEquals(RacerStatus.Paused, paused.status)
+        assertEquals(paused, run(paused, 1f))
+        assertEquals(RacerStatus.Running, RacerRules.start(paused).status)
+    }
+
+    @Test fun `the car speeds up to a top speed that rises over time, and brakes`() {
+        var s = run(quiet(), 2f)
+        assertTrue(s.speed > RacerRules.START_SPEED)
+        s = run(s, 60f)
+        assertEquals(RacerRules.topSpeed(s.time), s.speed, 2f)
+        assertTrue(RacerRules.topSpeed(10f) < RacerRules.topSpeed(100f))
+        assertEquals(RacerRules.MAX_SPEED, RacerRules.topSpeed(10_000f))
+        // Braking slows the car right down, and letting go speeds it up again.
+        s = run(RacerRules.brake(s, true), 3f)
+        assertEquals(RacerRules.BRAKE_SPEED, s.speed, 0.01f)
+        s = run(RacerRules.brake(s, false), 2f)
+        assertTrue(s.speed > RacerRules.BRAKE_SPEED + 20f)
+        // Pausing lets go of the brake.
+        assertFalse(RacerRules.pause(RacerRules.brake(s, true)).braking)
+    }
+
+    @Test fun `steering keeps the car on the road`() {
+        val s = running()
+        assertEquals(RacerRules.ROAD_LEFT + RacerRules.PLAYER_WIDTH / 2, RacerRules.steer(s, -500f).playerX)
+        assertEquals(RacerRules.ROAD_RIGHT - RacerRules.PLAYER_WIDTH / 2, RacerRules.steer(s, 500f).playerX)
+        assertEquals(s.playerX + 3f, RacerRules.steer(s, 3f).playerX)
+        assertEquals(listOf(0, 1, 2, 3), (0 until 4).map { RacerRules.laneOf(RacerRules.laneCenter(it)) })
+    }
+
+    @Test fun `points come faster at speed and double in an oncoming lane`() {
+        assertTrue(RacerRules.pointsPerSecond(150f, false) > RacerRules.pointsPerSecond(80f, false) * 1.5f)
+        assertEquals(RacerRules.pointsPerSecond(120f, false) * 2, RacerRules.pointsPerSecond(120f, true))
+        val one = run(quiet(), 10f)
+        val two = run(quiet(running(RoadMode.TwoWay)).copy(playerX = RacerRules.laneCenter(0)), 10f)
+        assertTrue(two.inOncoming)
+        assertTrue(two.score > one.score * 1.8f)
+        assertFalse(one.inOncoming)
+    }
+
+    @Test fun `traffic arrives in rows that never close every lane`() {
+        var s = running(RoadMode.OneWay).copy(playerX = -100f) // out of the way: no crashes
+        val random = Random(7)
+        var rows = 0
+        repeat((240f / RacerRules.STEP).toInt()) {
+            val before = s.lastRow
+            s = RacerRules.step(s, random)
+            if (s.lastRow !== before) {
+                rows++
+                assertTrue(s.lastRow.size in 1..2)
+                assertTrue((before + s.lastRow).size < RacerRules.LANES)
+            }
+            // Vehicles in a lane never overlap.
+            s.vehicles.groupBy { it.lane }.values.forEach { lane ->
+                lane.sortedBy { it.y }.zipWithNext { a, b -> assertTrue("overlap", b.y - a.y > (a.kind.length + b.kind.length) / 2 - 6f || a.targetLane >= 0 || b.targetLane >= 0) }
+            }
+        }
+        assertTrue("rows $rows", rows > 100)
+        assertTrue(s.kilometres > 5f)
+        assertTrue(RacerRules.rowSpacing(0f) > RacerRules.rowSpacing(5000f))
+    }
+
+    @Test fun `two-way roads have oncoming traffic in the left lanes`() {
+        var s = running(RoadMode.TwoWay).copy(playerX = -100f)
+        val random = Random(3)
+        repeat((60f / RacerRules.STEP).toInt()) { s = RacerRules.step(s, random) }
+        val all = s.vehicles
+        assertTrue(all.any { it.oncoming } && all.any { !it.oncoming })
+        assertTrue(all.all { it.oncoming == (it.lane < 2) || it.targetLane >= 0 })
+        assertEquals(2 until 4, RacerRules.sameDirectionLanes(RoadMode.TwoWay))
+    }
+
+    @Test fun `touching a vehicle crashes the car and ends the run`() {
+        val s = quiet().copy(speed = 120f)
+        val car = Vehicle(1, VehicleKind.Car, 2, s.playerX, s.playerY - 10f, 60f, false, 0)
+        var crashed = RacerRules.step(s.copy(vehicles = listOf(car)), Random(1))
+        assertEquals(RacerStatus.Crashed, crashed.status)
+        assertTrue(crashed.isOver)
+        assertEquals(0f, crashed.speed)
+        // Steering and braking do nothing now; the crash plays out and then everything stops.
+        assertEquals(crashed, RacerRules.steer(crashed, 10f))
+        crashed = run(crashed, 4f)
+        assertTrue(crashed.crashAge >= 3f)
+        assertEquals(crashed, RacerRules.step(crashed, Random(1)))
+        // A car in the next lane is no crash.
+        val beside = car.copy(x = s.playerX + RacerRules.LANE_WIDTH)
+        assertEquals(RacerStatus.Running, RacerRules.step(s.copy(vehicles = listOf(beside)), Random(1)).status)
+    }
+
+    @Test fun `close passes score a bonus that builds into a combo`() {
+        val s = quiet().copy(speed = 150f)
+        // A car just beside the player, about to drop behind it.
+        val gapX = (RacerRules.PLAYER_WIDTH + VehicleKind.Car.width) / 2 + 1.5f
+        fun passing(id: Int, x: Float) = Vehicle(id, VehicleKind.Car, 1, x, s.playerY + RacerRules.PLAYER_LENGTH - 0.5f, 60f, false, 0)
+        var t = RacerRules.step(s.copy(vehicles = listOf(passing(1, s.playerX - gapX))), Random(1))
+        assertEquals(1, t.closePasses)
+        assertEquals(1, t.combo)
+        assertEquals(1, t.popups.size)
+        assertTrue(t.score >= RacerRules.CLOSE_PASS_POINTS)
+        t = RacerRules.step(t.copy(vehicles = listOf(passing(2, s.playerX + gapX))), Random(1))
+        assertEquals(2, t.combo)
+        assertEquals(2 * RacerRules.CLOSE_PASS_POINTS, t.popups.last().points)
+        // A wide pass is no bonus, and each vehicle counts once.
+        val wide = RacerRules.step(t.copy(vehicles = listOf(passing(3, s.playerX + 25f))), Random(1))
+        assertEquals(2, wide.closePasses)
+        assertTrue(wide.vehicles.single().passed)
+        // The combo runs out.
+        assertEquals(0, run(t, RacerRules.COMBO_SECONDS + 0.5f).combo)
+        // Oncoming close passes are worth double.
+        val on = RacerRules.step(s.copy(mode = RoadMode.TwoWay, vehicles = listOf(passing(4, s.playerX - gapX).copy(oncoming = true))), Random(1))
+        assertEquals(2 * RacerRules.CLOSE_PASS_POINTS, on.popups.single().points)
+    }
+
+    @Test fun `drivers change lane after the first kilometre, blinking first`() {
+        var s = running().copy(playerX = -100f, distance = 4000f)
+        val random = Random(11)
+        var signalled = false
+        var moved = false
+        repeat((90f / RacerRules.STEP).toInt()) {
+            s = RacerRules.step(s, random)
+            if (s.vehicles.any { it.targetLane >= 0 && it.signal > 0f }) signalled = true
+            if (s.vehicles.any { it.targetLane >= 0 && it.signal == 0f && abs(it.x - RacerRules.laneCenter(it.lane)) > 0.5f }) moved = true
+        }
+        assertTrue(signalled && moved)
+    }
+
+    /** Drives by looking ahead: heads for the lane with the most room, braking when boxed in. */
+    private fun autopilot(s: RacerState): RacerState {
+        // Anything not yet fully behind the car counts, including vehicles alongside it.
+        fun room(lane: Int) = s.vehicles.filter { abs(it.x - RacerRules.laneCenter(lane)) < 12f && it.y - it.kind.length / 2 < s.playerY + RacerRules.PLAYER_LENGTH / 2 + 2f }
+            .maxOfOrNull { it.y + it.kind.length / 2 }?.let { s.playerY - RacerRules.PLAYER_LENGTH / 2 - it } ?: 999f
+        val here = RacerRules.laneOf(s.playerX)
+        val lanes = RacerRules.sameDirectionLanes(s.mode).filter { abs(it - here) <= 1 }
+        val best = lanes.maxBy { room(it) * (if (it == here) 1.2f else 1f) }
+        val target = RacerRules.laneCenter(best)
+        val step = 70f * RacerRules.STEP
+        var t = RacerRules.steer(s, (target - s.playerX).coerceIn(-step, step))
+        t = RacerRules.brake(t, room(here) < 40f || room(best) < 30f)
+        return t
+    }
+
+    @Test fun `there is always a way through for a careful driver`() {
+        for (seed in 1..4) {
+            var s = running()
+            val random = Random(seed)
+            repeat((120f / RacerRules.STEP).toInt()) {
+                if (!s.isOver) s = RacerRules.step(autopilot(s), random)
+            }
+            assertTrue("seed $seed crashed at ${s.kilometres} km", s.kilometres > 2f)
+        }
+    }
+
+    @Test fun `the same seed drives the same road`() {
+        val a = run(running(), 30f, Random(5))
+        val b = run(running(), 30f, Random(5))
+        assertEquals(a, b)
+    }
+
+    @Test fun `the scenery changes every few kilometres`() {
+        assertEquals(RoadScene.Country, RoadScene.at(0f))
+        assertEquals(RoadScene.Desert, RoadScene.at(RoadScene.KM_PER_SCENE + 0.1f))
+        assertEquals(RoadScene.Country, RoadScene.at(RoadScene.KM_PER_SCENE * RoadScene.entries.size))
+    }
+
+    @Test fun `sounds follow what happens`() {
+        val a = running()
+        assertEquals(listOf(Sfx.Wave), racerSounds(RacerRules.newGame(), a))
+        assertEquals(listOf(Sfx.CloseCall), racerSounds(a, a.copy(time = 1f, closePasses = 1)))
+        assertEquals(listOf(Sfx.PowerUp), racerSounds(a, a.copy(time = 1f, milestones = 1)))
+        assertEquals(listOf(Sfx.Crash), racerSounds(a, a.copy(time = 1f, status = RacerStatus.Crashed)))
+        assertTrue(racerSounds(a.copy(time = 5f), RacerRules.newGame()).isEmpty())
+    }
+
+    @Test fun `best lines name each road`() {
+        assertEquals("racer", HighwayDashGame.recordId(RoadMode.OneWay))
+        assertEquals("racer_twoway", HighwayDashGame.recordId(RoadMode.TwoWay))
+        assertEquals(null, HighwayDashGame.bestSummary(mapOf("racer" to 10)))
+        assertEquals("Best: One-way 10 · Two-way 30", HighwayDashGame.bestSummary(mapOf("racer" to 10, "racer_twoway" to 30)))
+        assertEquals("2.5 km", formatKm(2.46f))
+    }
+}

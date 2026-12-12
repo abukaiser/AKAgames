@@ -1,0 +1,280 @@
+package com.akagames.app.games.racer
+
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * Highway Dash: an endless top-down highway race. Pure Kotlin, advanced in fixed steps of [STEP]
+ * seconds so it can be tested without a screen.
+ *
+ * The field is [WIDTH] units wide and [RacerState.height] tall. The road runs from [ROAD_LEFT] to
+ * [ROAD_RIGHT] in [LANES] lanes; the player's car stays near the bottom and the traffic scrolls
+ * down past it, faster the faster you drive.
+ */
+enum class RacerStatus { Ready, Running, Paused, Crashed }
+
+/** One-way: all traffic drives with you. Two-way: the two left lanes are oncoming, for double points. */
+enum class RoadMode(val label: String) { OneWay("ONE-WAY"), TwoWay("TWO-WAY") }
+
+/** The traffic's vehicles. [length] and [width] are in field units. */
+enum class VehicleKind(val length: Float, val width: Float) {
+    Car(17f, 10f),
+    Van(20f, 11f),
+    Truck(28f, 12f),
+    Bus(31f, 12f),
+}
+
+data class Vehicle(
+    val id: Int,
+    val kind: VehicleKind,
+    val lane: Int,
+    /** Centre of the vehicle. */
+    val x: Float,
+    val y: Float,
+    /** Its own speed in km/h, along its direction of travel. */
+    val speed: Float,
+    /** Driving towards you (two-way roads only). */
+    val oncoming: Boolean,
+    val color: Int,
+    /** Lane it is moving into, or -1. [signal] is the time left blinking before it starts to move. */
+    val targetLane: Int = -1,
+    val signal: Float = 0f,
+    /** True once it is behind the player, so it is counted only once. */
+    val passed: Boolean = false,
+)
+
+/** Points floating up after a close pass. */
+data class RacerPopup(val x: Float, val y: Float, val points: Int, val age: Float = 0f)
+
+data class RacerState(
+    val status: RacerStatus = RacerStatus.Ready,
+    val mode: RoadMode = RoadMode.OneWay,
+    val height: Float = RacerRules.HEIGHT,
+    val playerX: Float = RacerRules.laneCenter(2),
+    /** km/h */
+    val speed: Float = RacerRules.START_SPEED,
+    val braking: Boolean = false,
+    /** Field units driven; see [RacerRules.metres]. */
+    val distance: Float = 0f,
+    val points: Float = 0f,
+    val vehicles: List<Vehicle> = emptyList(),
+    val nextId: Int = 1,
+    /** Distance left until the next traffic appears. */
+    val spawnIn: Float = 40f,
+    /** Lanes used by the last traffic row, so two rows never close every lane. */
+    val lastRow: Set<Int> = emptySet(),
+    val time: Float = 0f,
+    val closePasses: Int = 0,
+    val combo: Int = 0,
+    val comboTime: Float = 0f,
+    val popups: List<RacerPopup> = emptyList(),
+    /** Seconds since the crash; drives the crash animation. */
+    val crashAge: Float = 0f,
+    /** Kilometres reached, for the milestone sound. */
+    val milestones: Int = 0,
+) {
+    val score: Int get() = points.toInt()
+    val isOver: Boolean get() = status == RacerStatus.Crashed
+    val playerY: Float get() = height - RacerRules.PLAYER_LENGTH / 2 - 10f
+    val kilometres: Float get() = RacerRules.metres(distance) / 1000f
+    /** True while driving in an oncoming lane, which doubles the points. */
+    val inOncoming: Boolean get() = mode == RoadMode.TwoWay && playerX < RacerRules.CENTER_LINE
+}
+
+object RacerRules {
+    const val STEP = 1f / 60f
+    const val WIDTH = 100f
+    const val HEIGHT = 170f
+    const val LANES = 4
+    const val ROAD_LEFT = 14f
+    const val ROAD_RIGHT = 86f
+    const val LANE_WIDTH = (ROAD_RIGHT - ROAD_LEFT) / LANES
+    const val CENTER_LINE = (ROAD_LEFT + ROAD_RIGHT) / 2
+    const val PLAYER_LENGTH = 17f
+    const val PLAYER_WIDTH = 10f
+
+    const val START_SPEED = 70f
+    const val BRAKE_SPEED = 40f
+    /** The top speed starts here and rises by [TOP_SPEED_GAIN] every second up to [MAX_SPEED]. */
+    const val FIRST_TOP_SPEED = 110f
+    const val TOP_SPEED_GAIN = 0.9f
+    const val MAX_SPEED = 240f
+    const val ACCELERATION = 16f
+    const val BRAKING = 70f
+    /** Field units a second for each km/h. */
+    const val SCROLL = 0.6f
+    /** A close pass leaves less than this gap, in field units. */
+    const val CLOSE_GAP = 3.2f
+    const val CLOSE_PASS_POINTS = 50
+    /** Close passes within this many seconds of each other build a combo. */
+    const val COMBO_SECONDS = 2.5f
+    /** How long a vehicle blinks before it changes lane. */
+    const val SIGNAL_SECONDS = 1.1f
+
+    fun laneCenter(lane: Int) = ROAD_LEFT + LANE_WIDTH * (lane + 0.5f)
+    fun laneOf(x: Float) = ((x - ROAD_LEFT) / LANE_WIDTH).toInt().coerceIn(0, LANES - 1)
+    fun metres(distance: Float) = distance * 0.5f
+    fun topSpeed(time: Float) = (FIRST_TOP_SPEED + time * TOP_SPEED_GAIN).coerceAtMost(MAX_SPEED)
+
+    /** Spacing between rows of traffic, in field units: closer together the further you go. */
+    fun rowSpacing(distance: Float): Float = (70f - metres(distance) / 1000f * 9f).coerceAtLeast(34f)
+
+    fun newGame(mode: RoadMode = RoadMode.OneWay, height: Float = HEIGHT) = RacerState(mode = mode, height = height)
+
+    fun start(s: RacerState) = if (s.status == RacerStatus.Ready || s.status == RacerStatus.Paused) s.copy(status = RacerStatus.Running) else s
+    fun pause(s: RacerState) = if (s.status == RacerStatus.Running) s.copy(status = RacerStatus.Paused, braking = false) else s
+
+    /** Steers by [dx] field units, keeping the car on the road. Only while the round runs. */
+    fun steer(s: RacerState, dx: Float): RacerState {
+        if (s.status != RacerStatus.Running) return s
+        val half = PLAYER_WIDTH / 2
+        return s.copy(playerX = (s.playerX + dx).coerceIn(ROAD_LEFT + half, ROAD_RIGHT - half))
+    }
+
+    fun brake(s: RacerState, on: Boolean) = if (s.braking == on) s else s.copy(braking = on && s.status == RacerStatus.Running)
+
+    /** Points a second at [speed]: more the faster you go, and double in an oncoming lane. */
+    fun pointsPerSecond(speed: Float, oncoming: Boolean) = speed / 10f * (if (speed >= 100f) 1.5f else 1f) * (if (oncoming) 2f else 1f)
+
+    private fun overlaps(ax: Float, ay: Float, aw: Float, al: Float, bx: Float, by: Float, bw: Float, bl: Float) =
+        abs(ax - bx) < (aw + bw) / 2 - 0.8f && abs(ay - by) < (al + bl) / 2 - 1f
+
+    fun step(s: RacerState, random: Random): RacerState {
+        if (s.status == RacerStatus.Crashed) {
+            return if (s.crashAge < 3f) s.copy(crashAge = s.crashAge + STEP, popups = agePopups(s.popups)) else s
+        }
+        if (s.status != RacerStatus.Running) return s
+        val dt = STEP
+        val time = s.time + dt
+
+        // Speed: the car speeds up by itself towards a top speed that rises over time.
+        val target = if (s.braking) BRAKE_SPEED else topSpeed(time)
+        val speed = if (s.speed < target) (s.speed + ACCELERATION * dt).coerceAtMost(target)
+        else (s.speed - (if (s.braking) BRAKING else ACCELERATION) * dt).coerceAtLeast(target)
+        val travelled = speed * SCROLL * dt
+        val distance = s.distance + travelled
+
+        // Traffic moves down the screen at the difference in speed (or the sum, when oncoming).
+        val py0 = s.playerY
+        var vehicles = s.vehicles.map { v ->
+            var dy = (if (v.oncoming) speed + v.speed else speed - v.speed) * SCROLL * dt
+            // Traffic behind you in your lane holds back rather than running into you when you brake.
+            if (dy < 0f && v.y > py0 && abs(v.x - s.playerX) < (v.kind.width + PLAYER_WIDTH) / 2 + 1f &&
+                v.y - v.kind.length / 2 + dy < py0 + PLAYER_LENGTH / 2 + 2f
+            ) dy = 0f
+            var x = v.x
+            var lane = v.lane
+            var targetLane = v.targetLane
+            var signal = v.signal
+            if (targetLane >= 0) {
+                if (signal > 0f) signal = (signal - dt).coerceAtLeast(0f)
+                else {
+                    val tx = laneCenter(targetLane)
+                    val move = 14f * dt
+                    x = if (abs(tx - x) <= move) tx else x + move * if (tx > x) 1 else -1
+                    if (x == tx) { lane = targetLane; targetLane = -1 }
+                }
+            }
+            v.copy(y = v.y + dy, x = x, lane = lane, targetLane = targetLane, signal = signal)
+        }.filter { it.y < s.height + 40f && it.y > -80f }
+
+        // Vehicles in the same lane never drive through each other: the one behind slows down.
+        // (Ahead means higher up the screen for your direction, lower down for oncoming traffic.)
+        vehicles = vehicles.map { v ->
+            val ahead = vehicles.filter { o ->
+                o !== v && o.oncoming == v.oncoming && (o.lane == v.lane || o.targetLane == v.lane) &&
+                    (if (v.oncoming) o.y > v.y else o.y < v.y) && abs(v.y - o.y) < (v.kind.length + o.kind.length) / 2 + 8f
+            }.minByOrNull { abs(it.y - v.y) }
+            if (ahead != null && ahead.speed < v.speed) v.copy(speed = ahead.speed) else v
+        }
+
+        // From the second kilometre some drivers change lane, blinking first.
+        val km = metres(distance) / 1000f
+        if (km > 1f) {
+            vehicles = vehicles.map { v ->
+                if (v.oncoming || v.targetLane >= 0 || v.y < 0f || v.y > s.playerY - 40f) return@map v
+                if (random.nextFloat() > 0.0025f * (1f + km * 0.3f).coerceAtMost(3f)) return@map v
+                val options = listOf(v.lane - 1, v.lane + 1).filter { l ->
+                    l in sameDirectionLanes(s.mode) && vehicles.none { o -> o !== v && (o.lane == l || o.targetLane == l) && abs(o.y - v.y) < 34f }
+                }
+                if (options.isEmpty()) v else v.copy(targetLane = options[random.nextInt(options.size)], signal = SIGNAL_SECONDS)
+            }
+        }
+
+        // New traffic at the top, a row at a time, never closing every lane.
+        var spawnIn = s.spawnIn - travelled
+        var nextId = s.nextId
+        var lastRow = s.lastRow
+        if (spawnIn <= 0f) {
+            spawnIn += rowSpacing(distance) * (0.75f + random.nextFloat() * 0.5f)
+            val count = if (random.nextFloat() < (0.25f + km * 0.05f).coerceAtMost(0.55f)) 2 else 1
+            val lanes = (0 until LANES).shuffled(random).filter { l ->
+                vehicles.none { (it.lane == l || it.targetLane == l) && it.y < 30f }
+            }
+            val row = mutableSetOf<Int>()
+            for (lane in lanes) {
+                if (row.size >= count) break
+                if ((lastRow + row + lane).size >= LANES) continue
+                row += lane
+            }
+            for (lane in row) {
+                val oncoming = s.mode == RoadMode.TwoWay && lane < 2
+                val kind = when (random.nextInt(10)) { in 0..5 -> VehicleKind.Car; 6, 7 -> VehicleKind.Van; 8 -> VehicleKind.Truck; else -> VehicleKind.Bus }
+                val big = kind == VehicleKind.Truck || kind == VehicleKind.Bus
+                val own = if (oncoming) 55f + random.nextFloat() * 30f else (if (big) 45f else 55f) + random.nextFloat() * 30f
+                vehicles = vehicles + Vehicle(nextId++, kind, lane, laneCenter(lane), -kind.length, own, oncoming, random.nextInt(TRAFFIC_COLORS))
+            }
+            if (row.isNotEmpty()) lastRow = row
+        }
+
+        // Scoring, close passes and crashes.
+        val py = s.playerY
+        val oncomingLane = s.inOncoming
+        var points = s.points + pointsPerSecond(speed, oncomingLane) * dt
+        var combo = s.combo
+        var comboTime = (s.comboTime - dt).coerceAtLeast(0f)
+        if (comboTime == 0f) combo = 0
+        var closePasses = s.closePasses
+        val popups = agePopups(s.popups).toMutableList()
+        vehicles = vehicles.map { v ->
+            if (v.passed || v.y - v.kind.length / 2 <= py + PLAYER_LENGTH / 2) return@map v
+            val gap = abs(v.x - s.playerX) - (v.kind.width + PLAYER_WIDTH) / 2
+            if (gap < CLOSE_GAP && speed >= 80f) {
+                combo++
+                comboTime = COMBO_SECONDS
+                closePasses++
+                val bonus = CLOSE_PASS_POINTS * combo.coerceAtMost(5) * (if (v.oncoming) 2 else 1)
+                points += bonus
+                popups += RacerPopup(s.playerX, py - 14f, bonus)
+            }
+            v.copy(passed = true)
+        }
+        val crashed = vehicles.any { v -> overlaps(s.playerX, py, PLAYER_WIDTH, PLAYER_LENGTH, v.x, v.y, v.kind.width, v.kind.length) }
+        val milestones = km.toInt()
+
+        return s.copy(
+            status = if (crashed) RacerStatus.Crashed else RacerStatus.Running,
+            speed = if (crashed) 0f else speed,
+            braking = if (crashed) false else s.braking,
+            distance = distance,
+            points = points,
+            vehicles = vehicles,
+            nextId = nextId,
+            spawnIn = spawnIn,
+            lastRow = lastRow,
+            time = time,
+            closePasses = closePasses,
+            combo = combo,
+            comboTime = comboTime,
+            popups = popups,
+            milestones = milestones,
+        )
+    }
+
+    private fun agePopups(popups: List<RacerPopup>) = popups.map { it.copy(age = it.age + STEP, y = it.y - 12f * STEP) }.filter { it.age < 1.1f }
+
+    fun sameDirectionLanes(mode: RoadMode) = if (mode == RoadMode.TwoWay) 2 until LANES else 0 until LANES
+
+    /** How many traffic colours there are; the screen picks the paint. */
+    const val TRAFFIC_COLORS = 8
+}
