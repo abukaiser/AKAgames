@@ -170,6 +170,7 @@ object HighwayDashGame {
         val tilt = settings.controls == RacerControls.Tilt && tiltAvailable
         WheelTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steer)
         RacerSoundEffects(game, sound, haptics)
+        EngineSound(game, sound)
 
         var controlsRef by remember { mutableStateOf<GameControls?>(null) }
         val running = game.status == RacerStatus.Running || game.status == RacerStatus.Paused
@@ -252,6 +253,33 @@ private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameH
         }
     }
 }
+
+/** The engine, looping while you drive: higher pitch as it revs, louder on the gas. */
+@Composable
+private fun EngineSound(game: RacerState, sound: GameSound) {
+    val stream = remember { intArrayOf(0) }
+    val running = game.status == RacerStatus.Running
+    SideEffect {
+        if (running) {
+            val rate = engineRate(game.speed, game.gas)
+            val level = if (game.gas) 0.9f else 0.55f
+            if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
+            else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
+        } else if (stream[0] != 0) {
+            sound.stopLoop(stream[0])
+            stream[0] = 0
+        }
+    }
+    DisposableEffect(sound) {
+        onDispose {
+            sound.stopLoop(stream[0])
+            stream[0] = 0
+        }
+    }
+}
+
+/** Playback rate of the engine loop: from a low hum up to nearly twice as fast at the top of each gear. */
+internal fun engineRate(speed: Float, gas: Boolean) = 0.6f + RacerRules.revs(speed, gas) * 1.35f
 
 private tailrec fun Context.activity(): Activity? = when (this) {
     is Activity -> this

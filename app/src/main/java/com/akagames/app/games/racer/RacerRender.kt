@@ -27,6 +27,8 @@ enum class RacerView(val label: String) { Cockpit("COCKPIT"), Chase("CHASE") }
 /** Metres per field unit across the road (a lane is 3.5 m) and along it. */
 internal const val LAT = 3.5f / RacerRules.LANE_WIDTH
 internal const val DZ = 0.3f
+/** Metres of road per field unit driven, so the road goes by at the speed on the speedometer. */
+internal const val ROAD_SCROLL = 1f / 3.6f / RacerRules.SCROLL
 /** The road is built from segments this long. */
 internal const val SEG = 3f
 /** Vehicles and roadside detail are drawn this far ahead; the bare road runs on to [ROAD_DIST]. */
@@ -46,7 +48,7 @@ internal fun curvature(s: Float) = 0.0013f * sin(s / 210f) + 0.0006f * sin(s / 7
 internal fun heading(s: Float) = -0.0013f * 210f * cos(s / 210f) - 0.0006f * 77f * cos(s / 77f + 1.3f)
 
 /** Converts world metres along the road to the rules' kilometres, for the scenery. */
-private fun ruleKm(worldMetres: Float) = RacerRules.metres(worldMetres / DZ) / 1000f
+private fun ruleKm(worldMetres: Float) = RacerRules.metres(worldMetres / ROAD_SCROLL) / 1000f
 
 /** The camera for one frame. */
 internal class Camera3D(
@@ -144,13 +146,15 @@ internal class Frame(
 
 internal fun buildFrame(state: RacerState, view: RacerView, car: RacerCar, w: Float, h: Float, camLat: Float): Frame {
     val landscape = w >= h
-    val focal = if (landscape) w * 0.6f else w * 0.95f
+    // The view widens a little at high speed, which makes it feel faster.
+    val kick = 1f - 0.16f * ((state.speed - 90f) / 190f).coerceIn(0f, 1f)
+    val focal = (if (landscape) w * 0.6f else w * 0.95f) * kick
     val playerLat = (state.playerX - RacerRules.CENTER_LINE) * LAT
     val cam = when (view) {
         RacerView.Cockpit -> Camera3D(w, h, playerLat - 0.36f, 1.17f, 0.15f, h * (if (landscape) 0.43f else 0.40f), focal)
         RacerView.Chase -> Camera3D(w, h, camLat, 2.35f, -8.2f, h * (if (landscape) 0.37f else 0.42f), focal)
     }
-    val s = state.distance * DZ
+    val s = state.distance * ROAD_SCROLL
     return Frame(state, cam, RoadShape(s, cam.z), RoadScene.paletteAt(state.kilometres), view, car)
 }
 
@@ -160,6 +164,32 @@ internal fun DrawScope.drawWorld(f: Frame) {
     drawGround(f)
     drawRoadSurface(f)
     drawRoadsideAndTraffic(f)
+    drawSpeedStreaks(f)
+}
+
+/** Faint streaks rushing past at the sides when you go really fast. */
+private fun DrawScope.drawSpeedStreaks(f: Frame) {
+    val st = f.state
+    val strength = ((st.speed - 150f) / 110f).coerceIn(0f, 1f) * (if (st.gas) 1f else 0.5f)
+    if (strength <= 0f || st.status != RacerStatus.Running) return
+    val c = Offset(size.width / 2, f.cam.horizon)
+    val reach = size.width * 0.75f
+    for (i in 0 until 18) {
+        val h = hash(i, 11)
+        val ang = (h.mod(360)).toFloat() * 0.01745f
+        val dx = cos(ang)
+        val dy = sin(ang)
+        // Only the sides and the bottom corners, not across the road ahead.
+        if (kotlin.math.abs(dx) < 0.55f) continue
+        val t = ((st.time * (1.6f + (h ushr 9).mod(10) * 0.12f) + (h ushr 4).mod(100) / 100f) % 1f)
+        val r0 = reach * (0.25f + t * 0.8f)
+        val r1 = r0 + reach * (0.08f + t * 0.18f)
+        drawLine(
+            Color.White.copy(alpha = 0.32f * strength * t),
+            Offset(c.x + dx * r0, c.y + dy * r0 * 0.6f), Offset(c.x + dx * r1, c.y + dy * r1 * 0.6f),
+            strokeWidth = 1.5f + t * 3f,
+        )
+    }
 }
 
 // ---------------------------------------------------------------- sky and hills

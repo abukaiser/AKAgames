@@ -76,8 +76,8 @@ internal fun DrawScope.drawCockpit(f: Frame) {
     val hoodW = r * 5.6f
     drawRoundRect(Color(0xFF0E0F12), Offset(wheelC.x - hoodW / 2, dashTop - r * 1.25f), Size(hoodW, r * 3.2f), CornerRadius(r * 0.9f))
     val gy = dashTop + r * 0.35f
-    drawDial(Offset(wheelC.x - r * 1.35f, gy), r, state.speed / 280f, "km/h")
-    val rpm = if (state.speed <= 1f) 0.1f else 0.25f + ((state.speed % 55f) / 55f) * 0.6f + (if (state.gas) 0.1f else 0f)
+    drawDial(Offset(wheelC.x - r * 1.35f, gy), r, state.speed / 300f, "km/h")
+    val rpm = RacerRules.revs(state.speed, state.gas)
     drawDial(Offset(wheelC.x + r * 1.35f, gy), r, rpm, "rpm")
 
     // Steering wheel and hands, turning with the car.

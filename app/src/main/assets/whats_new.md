@@ -1,3 +1,8 @@
+## 1.1.7
+- Highway Dash is much faster. The road now rushes past at the speed on the speedometer, and the game no longer slows down on busy phones.
+- GAS really pulls now: hold it and you go from cruising to over 150 km/h in a couple of seconds, up to 300 km/h. The view widens and streaks fly past at high speed.
+- New engine sound: it revs up through the gears as you speed up, and roars louder when you hold GAS.
+
 ## 1.1.6
 - Highway Dash is now a 3D driving game. The phone turns sideways and you drive from the driver's seat, with the bonnet, dashboard, dials and a steering wheel that turns in your hands. Tap the camera button to drive from just behind your car instead.
 - New controls: hold the arrows on the left to steer, and use the GAS and BRAKE pedals on the right. GAS pushes you past your top speed for more points. Tilt steering now works like a steering wheel.

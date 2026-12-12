@@ -56,6 +56,21 @@ class RacerRulesTest {
         assertFalse(RacerRules.gas(RacerRules.newGame(), true).gas)
     }
 
+    @Test fun `the gas pulls hard, and the engine revs through the gears`() {
+        val s = run(quiet(), 40f)
+        val cruising = run(s, 1f)
+        val gassing = run(RacerRules.gas(s, true), 1f)
+        assertTrue(gassing.speed - s.speed > (cruising.speed - s.speed) + 30f)
+        // Revs climb within a gear, drop at the change, and the gas adds a little.
+        assertTrue(RacerRules.revs(100f, false) > RacerRules.revs(60f, false))
+        assertTrue(RacerRules.revs(112f, false) < RacerRules.revs(108f, false))
+        assertTrue(RacerRules.revs(100f, true) > RacerRules.revs(100f, false))
+        for (v in listOf(0f, 40f, 109f, 200f, 300f)) for (g in listOf(true, false)) {
+            assertTrue(RacerRules.revs(v, g) in 0f..1f)
+            assertTrue(engineRate(v, g) in 0.5f..2f)
+        }
+    }
+
     @Test fun `holding an arrow steers smoothly, and the wheel turns with the car`() {
         val s = quiet()
         val held = run(RacerRules.steering(s, 1f), 0.2f)

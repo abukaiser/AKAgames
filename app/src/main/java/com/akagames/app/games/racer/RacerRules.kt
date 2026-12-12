@@ -109,8 +109,10 @@ object RacerRules {
     const val ACCELERATION = 16f
     const val BRAKING = 70f
     /** Holding the gas pedal pushes the car this much past its top speed, up to [BOOST_MAX]. */
-    const val BOOST = 1.2f
-    const val BOOST_MAX = 280f
+    const val BOOST = 1.35f
+    const val BOOST_MAX = 300f
+    /** km/h gained each second while holding the gas pedal. */
+    const val GAS_ACCELERATION = 48f
     /** Field units a second at full held steering. */
     const val STEER_SPEED = 46f
     /** Field units a second for each km/h. */
@@ -127,6 +129,17 @@ object RacerRules {
     fun laneOf(x: Float) = ((x - ROAD_LEFT) / LANE_WIDTH).toInt().coerceIn(0, LANES - 1)
     fun metres(distance: Float) = distance * 0.5f
     fun topSpeed(time: Float) = (FIRST_TOP_SPEED + time * TOP_SPEED_GAIN).coerceAtMost(MAX_SPEED)
+    /**
+     * How hard the engine is revving, 0..1, for the rev counter and the engine sound: it climbs
+     * through each gear (every [GEAR_KMH]), drops at each change, and the gas adds a little.
+     */
+    fun revs(speed: Float, gas: Boolean): Float {
+        if (speed <= 1f) return 0.12f
+        val inGear = (speed % GEAR_KMH) / GEAR_KMH
+        return (0.25f + inGear * 0.6f + speed / BOOST_MAX * 0.07f + (if (gas) 0.08f else 0f)).coerceIn(0f, 1f)
+    }
+    const val GEAR_KMH = 55f
+
     fun boostSpeed(time: Float) = (topSpeed(time) * BOOST).coerceAtMost(BOOST_MAX)
 
     /** Spacing between rows of traffic, in field units: closer together the further you go. */
@@ -165,7 +178,7 @@ object RacerRules {
 
         // Speed: the car speeds up by itself towards a top speed that rises over time.
         val target = if (s.braking) BRAKE_SPEED else if (s.gas) boostSpeed(time) else topSpeed(time)
-        val speed = if (s.speed < target) (s.speed + ACCELERATION * dt).coerceAtMost(target)
+        val speed = if (s.speed < target) (s.speed + (if (s.gas) GAS_ACCELERATION else ACCELERATION) * dt).coerceAtMost(target)
         else (s.speed - (if (s.braking) BRAKING else ACCELERATION) * dt).coerceAtLeast(target)
         val steered = if (s.steering != 0f) steer(s, s.steering * STEER_SPEED * dt) else s
         val turning = ((steered.playerX - s.lastX) / dt / 40f).coerceIn(-1f, 1f)

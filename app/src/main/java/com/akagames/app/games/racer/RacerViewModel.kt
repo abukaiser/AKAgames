@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
@@ -83,9 +84,22 @@ class RacerViewModel(
     private fun startLoop() {
         loop?.cancel()
         loop = viewModelScope.launch {
+            // Steps follow the clock, not the frames: a slow frame runs extra steps so the game
+            // never drops into slow motion on a busy phone.
+            var last = SystemClock.uptimeMillis()
+            var owed = 0f
             while (isActive) {
                 delay(FRAME_MS)
-                val next = RacerRules.step(_state.value.game, random)
+                val now = SystemClock.uptimeMillis()
+                owed = (owed + (now - last) / 1000f).coerceAtMost(MAX_STEPS * RacerRules.STEP)
+                last = now
+                var next = _state.value.game
+                var steps = 0
+                while (owed >= RacerRules.STEP * 0.5f && steps < MAX_STEPS && !next.isOver) {
+                    next = RacerRules.step(next, random)
+                    owed -= RacerRules.STEP
+                    steps++
+                }
                 _state.update { it.copy(game = next) }
                 if (next.isOver) {
                     onCrash(next)
@@ -108,5 +122,7 @@ class RacerViewModel(
 
     companion object {
         const val FRAME_MS = 16L
+        /** At most this many steps catch up in one frame. */
+        const val MAX_STEPS = 6
     }
 }
