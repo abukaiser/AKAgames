@@ -78,7 +78,10 @@ class AppFlowTest {
                 backToLibraryViaHeader()
             }
         }
-        // The most recent game offers a one-tap "Play again" entry.
+        // The most recent game offers a one-tap "Play again" entry, once the visit has been saved.
+        val last = GameRegistry.all.last().id
+        compose.waitUntil(5_000) { runBlocking { container.records.recentGameId.first() } == last }
+        compose.waitForIdle()
         compose.onNodeWithTag("play_again_entry").assertIsDisplayed().performClick()
         compose.onNodeWithText(GameRegistry.all.last().title).assertIsDisplayed()
     }
