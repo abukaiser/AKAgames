@@ -117,7 +117,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Apps, "Number Slide", "Slide the tiles back into order in the fewest moves."),
     Feature(Icons.Filled.Grid4x4, "Block Escape", "Slide the wooden blocks aside to free the red block, across 60 levels in five packs."),
     Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through eight levels of enemy waves and bosses, each with its own scenery, on Easy, Normal or Hard."),
-    Feature(Icons.Filled.DirectionsCar, "Highway Dash", "Race down a busy highway, one-way or two-way, and score bonus points for close passes."),
+    Feature(Icons.Filled.DirectionsCar, "Highway Dash", "Drive a busy highway in 3D, from the cockpit or behind the car, and score bonus points for close passes."),
     Feature(Icons.Filled.Casino, "Spades", "The classic card game with sounds and animations: bid your tricks, team up with your partner and beat the other pair."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),
     Feature(Icons.Filled.DarkMode, "Your way", "Find games by category or search, light, dark or system theme, grid or list library, vibration and calmer animations."),

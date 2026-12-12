@@ -113,7 +113,7 @@ object GameRegistry {
         GameDefinition(
             id = HighwayDashGame.ID,
             title = "Highway Dash",
-            description = "Race down the highway and weave through traffic.",
+            description = "Drive in 3D from the cockpit and weave through traffic.",
             artwork = R.drawable.art_racer,
             accent = Accents.Pink,
             category = GameCategory.Arcade,

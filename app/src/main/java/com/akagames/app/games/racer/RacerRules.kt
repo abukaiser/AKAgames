@@ -54,6 +54,13 @@ data class RacerState(
     /** km/h */
     val speed: Float = RacerRules.START_SPEED,
     val braking: Boolean = false,
+    /** Holding the gas pedal: faster than the top speed, for more points. */
+    val gas: Boolean = false,
+    /** Held steering, -1 (left) to 1 (right), applied every step; see [RacerRules.STEER_SPEED]. */
+    val steering: Float = 0f,
+    /** Where the car was after the last step, and how hard it is turning (-1..1); for the steering wheel. */
+    val lastX: Float = playerX,
+    val lean: Float = 0f,
     /** Field units driven; see [RacerRules.metres]. */
     val distance: Float = 0f,
     val points: Float = 0f,
@@ -101,6 +108,11 @@ object RacerRules {
     const val MAX_SPEED = 240f
     const val ACCELERATION = 16f
     const val BRAKING = 70f
+    /** Holding the gas pedal pushes the car this much past its top speed, up to [BOOST_MAX]. */
+    const val BOOST = 1.2f
+    const val BOOST_MAX = 280f
+    /** Field units a second at full held steering. */
+    const val STEER_SPEED = 46f
     /** Field units a second for each km/h. */
     const val SCROLL = 0.6f
     /** A close pass leaves less than this gap, in field units. */
@@ -115,6 +127,7 @@ object RacerRules {
     fun laneOf(x: Float) = ((x - ROAD_LEFT) / LANE_WIDTH).toInt().coerceIn(0, LANES - 1)
     fun metres(distance: Float) = distance * 0.5f
     fun topSpeed(time: Float) = (FIRST_TOP_SPEED + time * TOP_SPEED_GAIN).coerceAtMost(MAX_SPEED)
+    fun boostSpeed(time: Float) = (topSpeed(time) * BOOST).coerceAtMost(BOOST_MAX)
 
     /** Spacing between rows of traffic, in field units: closer together the further you go. */
     fun rowSpacing(distance: Float): Float = (70f - metres(distance) / 1000f * 9f).coerceAtLeast(34f)
@@ -122,7 +135,7 @@ object RacerRules {
     fun newGame(mode: RoadMode = RoadMode.OneWay, height: Float = HEIGHT) = RacerState(mode = mode, height = height)
 
     fun start(s: RacerState) = if (s.status == RacerStatus.Ready || s.status == RacerStatus.Paused) s.copy(status = RacerStatus.Running) else s
-    fun pause(s: RacerState) = if (s.status == RacerStatus.Running) s.copy(status = RacerStatus.Paused, braking = false) else s
+    fun pause(s: RacerState) = if (s.status == RacerStatus.Running) s.copy(status = RacerStatus.Paused, braking = false, gas = false, steering = 0f) else s
 
     /** Steers by [dx] field units, keeping the car on the road. Only while the round runs. */
     fun steer(s: RacerState, dx: Float): RacerState {
@@ -132,6 +145,9 @@ object RacerRules {
     }
 
     fun brake(s: RacerState, on: Boolean) = if (s.braking == on) s else s.copy(braking = on && s.status == RacerStatus.Running)
+    fun gas(s: RacerState, on: Boolean) = if (s.gas == on) s else s.copy(gas = on && s.status == RacerStatus.Running)
+    /** Held steering from the arrow buttons, -1 to 1. */
+    fun steering(s: RacerState, amount: Float) = s.copy(steering = if (s.status == RacerStatus.Running) amount.coerceIn(-1f, 1f) else 0f)
 
     /** Points a second at [speed]: more the faster you go, and double in an oncoming lane. */
     fun pointsPerSecond(speed: Float, oncoming: Boolean) = speed / 10f * (if (speed >= 100f) 1.5f else 1f) * (if (oncoming) 2f else 1f)
@@ -148,9 +164,12 @@ object RacerRules {
         val time = s.time + dt
 
         // Speed: the car speeds up by itself towards a top speed that rises over time.
-        val target = if (s.braking) BRAKE_SPEED else topSpeed(time)
+        val target = if (s.braking) BRAKE_SPEED else if (s.gas) boostSpeed(time) else topSpeed(time)
         val speed = if (s.speed < target) (s.speed + ACCELERATION * dt).coerceAtMost(target)
         else (s.speed - (if (s.braking) BRAKING else ACCELERATION) * dt).coerceAtLeast(target)
+        val steered = if (s.steering != 0f) steer(s, s.steering * STEER_SPEED * dt) else s
+        val turning = ((steered.playerX - s.lastX) / dt / 40f).coerceIn(-1f, 1f)
+        val lean = s.lean + (turning - s.lean) * 0.2f
         val travelled = speed * SCROLL * dt
         val distance = s.distance + travelled
 
@@ -159,7 +178,7 @@ object RacerRules {
         var vehicles = s.vehicles.map { v ->
             var dy = (if (v.oncoming) speed + v.speed else speed - v.speed) * SCROLL * dt
             // Traffic behind you in your lane holds back rather than running into you when you brake.
-            if (dy < 0f && v.y > py0 && abs(v.x - s.playerX) < (v.kind.width + PLAYER_WIDTH) / 2 + 1f &&
+            if (dy < 0f && v.y > py0 && abs(v.x - steered.playerX) < (v.kind.width + PLAYER_WIDTH) / 2 + 1f &&
                 v.y - v.kind.length / 2 + dy < py0 + PLAYER_LENGTH / 2 + 2f
             ) dy = 0f
             var x = v.x
@@ -238,24 +257,29 @@ object RacerRules {
         val popups = agePopups(s.popups).toMutableList()
         vehicles = vehicles.map { v ->
             if (v.passed || v.y - v.kind.length / 2 <= py + PLAYER_LENGTH / 2) return@map v
-            val gap = abs(v.x - s.playerX) - (v.kind.width + PLAYER_WIDTH) / 2
+            val gap = abs(v.x - steered.playerX) - (v.kind.width + PLAYER_WIDTH) / 2
             if (gap < CLOSE_GAP && speed >= 80f) {
                 combo++
                 comboTime = COMBO_SECONDS
                 closePasses++
                 val bonus = CLOSE_PASS_POINTS * combo.coerceAtMost(5) * (if (v.oncoming) 2 else 1)
                 points += bonus
-                popups += RacerPopup(s.playerX, py - 14f, bonus)
+                popups += RacerPopup(steered.playerX, py - 14f, bonus)
             }
             v.copy(passed = true)
         }
-        val crashed = vehicles.any { v -> overlaps(s.playerX, py, PLAYER_WIDTH, PLAYER_LENGTH, v.x, v.y, v.kind.width, v.kind.length) }
+        val crashed = vehicles.any { v -> overlaps(steered.playerX, py, PLAYER_WIDTH, PLAYER_LENGTH, v.x, v.y, v.kind.width, v.kind.length) }
         val milestones = km.toInt()
 
         return s.copy(
             status = if (crashed) RacerStatus.Crashed else RacerStatus.Running,
             speed = if (crashed) 0f else speed,
             braking = if (crashed) false else s.braking,
+            gas = if (crashed) false else s.gas,
+            steering = if (crashed) 0f else s.steering,
+            playerX = steered.playerX,
+            lastX = steered.playerX,
+            lean = if (crashed) 0f else lean,
             distance = distance,
             points = points,
             vehicles = vehicles,

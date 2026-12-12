@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -77,7 +78,7 @@ class LayoutTest {
     private val games = listOf(
         Triple("tictactoe", "ttt_board", "Two Players"),
         Triple("memory", "memory_board", null),
-        Triple("racer", "racer_road", "BRAKE"),
+        Triple("racer", "racer_road", null),
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("skypatrol", "sky_board", "Start"),
@@ -199,6 +200,53 @@ class LayoutTest {
         }
         compose.waitForTag("game_library")
         runBlocking { container.gamePrefs.set("skypatrol", "fullscreen", "off") }
+    }
+
+    /** Highway Dash turns sideways: every control fits on a small landscape screen, in both cameras. */
+    private fun checkRacerLandscape(prefix: String) {
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        compose.openGameFromLibrary("racer", grid = true)
+        compose.waitForTag("racer_road")
+        fun onScreen(tag: String) {
+            val b = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag off screen ($b)", b.left >= root.left && b.right <= root.right && b.top >= root.top && b.bottom <= root.bottom)
+        }
+        onScreen("racer_primary")
+        onScreen("racer_brake")
+        onScreen("racer_gas")
+        shot("${prefix}_racer_ready")
+        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithTag("racer_gas").performTouchInput { down(center) }
+        compose.advance(2_500)
+        for (tag in listOf("racer_primary", "racer_brake", "racer_gas", "racer_left", "racer_right")) onScreen(tag)
+        for (label in listOf("Back to games", "Restart", "How to play", "Game settings")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        shot("${prefix}_racer_cockpit")
+        compose.onNodeWithTag("racer_gas").performTouchInput { up() }
+        compose.onNodeWithContentDescription("Switch to chase camera").performClick()
+        compose.advance(600)
+        assertTrue(compose.onNodeWithTag("racer_road").description().contains("chase view"))
+        shot("${prefix}_racer_chase")
+        // Settings: the camera choice and the cars, then back to the road.
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithContentDescription("Camera: COCKPIT").performClick()
+        compose.onNodeWithTag("racer_car_Rally").performScrollTo().performClick()
+        shot("${prefix}_racer_settings")
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.advance(600)
+        assertTrue(compose.onNodeWithTag("racer_road").description().contains("cockpit view"))
+    }
+
+    @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun highwayDashLandscape() {
+        launch(ThemeMode.Dark, 1f)
+        checkRacerLandscape("land")
+    }
+
+    @Test @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun highwayDashLandscapeLargeFont() {
+        launch(ThemeMode.Light, 1.5f)
+        checkRacerLandscape("land_font")
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")

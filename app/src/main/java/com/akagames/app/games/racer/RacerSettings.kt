@@ -10,7 +10,7 @@ enum class RacerCar(val label: String) {
     Rally("Rally"),
 }
 
-/** Steering by dragging a finger, or by tilting the phone (dragging still works). */
+/** Steering with the arrows (or dragging), or by tilting the phone like a steering wheel. */
 enum class RacerControls(val label: String) { Touch("TOUCH"), Tilt("TILT") }
 
 /** Highway Dash's own options, kept in the game's settings popup. */
@@ -20,12 +20,14 @@ data class RacerSettings(
     val car: RacerCar = RacerCar.Coupe,
     val controls: RacerControls = RacerControls.Touch,
     val tiltSpeed: TiltSpeed = TiltSpeed.Medium,
+    val view: RacerView = RacerView.Cockpit,
 ) {
     companion object {
         const val MODE = "mode"
         const val CAR = "car"
         const val CONTROLS = "controls"
         const val TILT_SPEED = "tiltspeed"
+        const val VIEW = "view"
 
         fun from(map: Map<String, String>) = RacerSettings(
             sound = SoundPrefs.from(map),
@@ -33,6 +35,7 @@ data class RacerSettings(
             car = RacerCar.entries.firstOrNull { it.name == map[CAR] } ?: RacerCar.Coupe,
             controls = RacerControls.entries.firstOrNull { it.name == map[CONTROLS] } ?: RacerControls.Touch,
             tiltSpeed = TiltSpeed.entries.firstOrNull { it.name == map[TILT_SPEED] } ?: TiltSpeed.Medium,
+            view = RacerView.entries.firstOrNull { it.name == map[VIEW] } ?: RacerView.Cockpit,
         )
     }
 }

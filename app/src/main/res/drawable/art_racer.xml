@@ -2,24 +2,36 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="120dp" android:height="120dp"
     android:viewportWidth="120" android:viewportHeight="120">
-    <!-- Grass, road and lane lines -->
-    <path android:fillColor="#3F7F2F" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
-    <path android:fillColor="#B91C1C" android:pathData="M22,0 h76 v120 h-76 Z" />
-    <path android:fillColor="#3A3F47" android:pathData="M25,0 h70 v120 h-70 Z" />
-    <path android:fillColor="#F1F5F9" android:pathData="M27,0 h1.5 v120 h-1.5 Z M91.5,0 h1.5 v120 h-1.5 Z" />
-    <path android:fillColor="#F1F5F9" android:pathData="M59,4 h2 v16 h-2 Z M59,36 h2 v16 h-2 Z M59,68 h2 v16 h-2 Z M59,100 h2 v16 h-2 Z" />
+    <!-- Sky, then the haze low down -->
+    <path android:fillColor="#3A78C2" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v40 h-120 v-40 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#8DB6DE" android:pathData="M0,34 h120 v26 h-120 Z" />
+    <path android:fillColor="#FFF7DA" android:pathData="M88,18 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+    <!-- Far hills -->
+    <path android:fillColor="#7E98B4" android:pathData="M0,58 L0,46 C14,38 24,40 34,46 C44,52 52,40 64,38 C76,36 88,48 98,44 C108,40 114,42 120,44 L120,58 Z" />
+    <!-- Fields, with rounded bottom corners -->
+    <path android:fillColor="#5B8C39" android:pathData="M0,56 h120 v44 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 Z" />
+    <path android:fillColor="#548336" android:pathData="M0,64 h120 v4 h-120 Z M0,76 h120 v6 h-120 Z M0,94 h120 v9 h-120 Z" />
     <!-- Trees -->
-    <path android:fillColor="#22C55E" android:pathData="M10,22 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 M110,70 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 M10,98 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
-    <!-- A white car ahead with its indicator on -->
-    <path android:fillColor="#000000" android:fillAlpha="0.3" android:pathData="M72,14 h16 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-22 a4,4 0 0 1 4,-4 Z" />
-    <path android:fillColor="#E2E8F0" android:pathData="M70,12 h16 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-22 a4,4 0 0 1 4,-4 Z" />
-    <path android:fillColor="#1E293B" android:pathData="M71,19 h14 l-2,5 h-10 Z M72,34 h12 l1,3 h-14 Z" />
-    <path android:fillColor="#FFA500" android:pathData="M68,15 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <!-- The red player car with white stripes, speeding -->
-    <path android:fillColor="#F1F5F9" android:fillAlpha="0.5" android:pathData="M36,104 h2 v14 h-2 Z M52,108 h2 v12 h-2 Z" />
-    <path android:fillColor="#000000" android:fillAlpha="0.3" android:pathData="M38,58 h18 a5,5 0 0 1 5,5 v28 a5,5 0 0 1 -5,5 h-18 a5,5 0 0 1 -5,-5 v-28 a5,5 0 0 1 5,-5 Z" />
-    <path android:fillColor="#E11D48" android:pathData="M36,56 h18 a5,5 0 0 1 5,5 v28 a5,5 0 0 1 -5,5 h-18 a5,5 0 0 1 -5,-5 v-28 a5,5 0 0 1 5,-5 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M41,56 h2.5 v38 h-2.5 Z M46.5,56 h2.5 v38 h-2.5 Z" />
-    <path android:fillColor="#1E293B" android:pathData="M35,66 h20 l-2,-6 h-16 Z M36,86 h18 l-1,4 h-16 Z" />
-    <path android:fillColor="#FEF9C3" android:pathData="M35,56 h5 v2 h-5 Z M50,56 h5 v2 h-5 Z" />
+    <path android:fillColor="#3F7A2E" android:pathData="M14,50 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M106,52 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 M30,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#5A3F2B" android:pathData="M13,58 h2 v8 h-2 Z M105,59 h2 v7 h-2 Z" />
+    <!-- Kerbs, road and lines, in perspective -->
+    <path android:fillColor="#E8E8E8" android:pathData="M55,56 L65,56 L124,120 L-4,120 Z" />
+    <path android:fillColor="#C8352E" android:pathData="M55,56 L56,56 L4,96 L-4,104 Z M65,56 L64,56 L116,96 L124,104 Z" />
+    <path android:fillColor="#4B5058" android:pathData="M56,56 L64,56 L118,120 L2,120 Z" />
+    <path android:fillColor="#EEF0F2" android:pathData="M57.4,57 L58,57 L18,120 L15,120 Z M62.6,57 L62,57 L102,120 L105,120 Z" />
+    <path android:fillColor="#EEF0F2" android:pathData="M59.6,60 h0.8 l0.3,6 h-1.4 Z M59.3,72 h1.4 l0.6,10 h-2.6 Z" />
+    <!-- A car ahead -->
+    <path android:fillColor="#E8ECF1" android:pathData="M64,64 h8 v4 h-8 Z" />
+    <path android:fillColor="#1C2633" android:pathData="M65,61.5 h6 l1,2.5 h-8 Z" />
+    <path android:fillColor="#C0161C" android:pathData="M64,64.6 h1.5 v1 h-1.5 Z M70.5,64.6 h1.5 v1 h-1.5 Z" />
+    <!-- Your car from behind: shadow, tyres, body, glass, lights and plate -->
+    <path android:fillColor="#000000" android:fillAlpha="0.3" android:pathData="M34,106 h52 l4,8 h-60 Z" />
+    <path android:fillColor="#15161A" android:pathData="M38,100 h8 v12 h-8 Z M74,100 h8 v12 h-8 Z" />
+    <path android:fillColor="#A30F25" android:pathData="M42,78 h36 l6,10 h-48 Z" />
+    <path android:fillColor="#1C2633" android:pathData="M45,79.5 h30 l4,7 h-38 Z" />
+    <path android:fillColor="#C8102E" android:pathData="M35,88 h50 a3,3 0 0 1 3,3 v12 h-56 v-12 a3,3 0 0 1 3,-3 Z" />
+    <path android:fillColor="#7E0A1C" android:pathData="M33,86 h54 v2.5 h-54 Z" />
+    <path android:fillColor="#FF3B30" android:pathData="M35,91 h11 v3.5 h-11 Z M74,91 h11 v3.5 h-11 Z" />
+    <path android:fillColor="#E9EAE4" android:pathData="M54,95 h12 v5 h-12 Z" />
+    <path android:fillColor="#26282D" android:pathData="M32,101 h56 v4 h-56 Z" />
 </vector>
