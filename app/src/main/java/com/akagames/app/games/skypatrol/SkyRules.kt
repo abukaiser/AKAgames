@@ -136,8 +136,13 @@ data class SkyState(
     val shots: List<Shot> = emptyList(),
     /** 0..[SkyRules.MAX_MISSILE]: homing missiles from the M power-up. */
     val missileLevel: Int = 0,
-    /** Two wingmen fly with the plane from the start. After a hit they're away this many seconds. */
-    val wingmenAway: Float = 0f,
+    /**
+     * The wingmen's strength, 0..[SkyRules.WINGMEN_STRENGTH]. The blue token brings two wingmen;
+     * bullets wear them down and a crash or a missile shoots them down at once. 0 = no wingmen.
+     */
+    val wingmen: Int = 0,
+    /** Seconds left of the wingmen flying in from below after the token brings them. */
+    val wingArrive: Float = 0f,
     /** Seconds of double guns for the wingmen, from the blue token. */
     val wingBoost: Float = 0f,
     val wingIn: Float = 0f,
@@ -177,8 +182,8 @@ data class SkyState(
     val enemyMissileLaunches: Int = 0,
 ) {
     val isOver: Boolean get() = status == SkyStatus.Over
-    /** True while the wingmen are beside the plane (not away after a hit). */
-    val wingmenFlying: Boolean get() = wingmenAway <= 0f
+    /** True while the wingmen are with the plane. */
+    val wingmenFlying: Boolean get() = wingmen > 0
     /** 1..[SkyRules.WAVES_PER_LEVEL] within the current level. */
     val waveInLevel: Int get() = (wave - 1) % SkyRules.WAVES_PER_LEVEL + 1
     /** True from the boss warning until the boss is shot down. */
@@ -213,10 +218,12 @@ object SkyRules {
     /** How long the blue token doubles the wingmen's guns, and the most it can stack to. */
     const val WINGMEN_SECONDS = 20f
     const val MAX_WINGMEN_SECONDS = 40f
-    /** After a hit the wingmen are away this long, then fly back in. */
-    const val WINGMEN_RETURN = 8f
-    /** The last part of their time away is spent flying back in from below. */
+    /** Bullets the wingmen can take (a bullet that hits your plane counts double). */
+    const val WINGMEN_STRENGTH = 6
+    /** How long the wingmen take to fly in from below. */
     const val WINGMEN_FLY_IN = 1.2f
+    /** How close a bullet must come to a wingman to hit it. */
+    const val WINGMAN_RADIUS = 3.2f
     const val WINGMAN_INTERVAL = 0.3f
     /** Where the wingmen fly, beside and a little behind the plane. */
     const val WINGMAN_DX = 16f
@@ -417,11 +424,12 @@ object SkyRules {
             fireIn += FIRE_INTERVAL
             volleys++
         }
-        // Wingmen fly beside the plane and fire with it; the blue token doubles their guns.
-        var wingmenAway = (s.wingmenAway - dt).coerceAtLeast(0f)
+        // Wingmen, once the blue token brings them, fly beside the plane and fire with it.
+        var wingmen = s.wingmen
+        var wingArrive = (s.wingArrive - dt).coerceAtLeast(0f)
         var wingBoost = (s.wingBoost - dt).coerceAtLeast(0f)
         var wingIn = s.wingIn
-        if (wingmenAway <= 0f) {
+        if (wingmen > 0 && wingArrive <= 0f) {
             wingIn -= dt
             if (wingIn <= 0f) {
                 shots = shots + wingmenVolley(s.player, boosted = wingBoost > 0f)
@@ -661,13 +669,31 @@ object SkyRules {
                 PowerKind.Repair -> lives = (lives + 1).coerceAtMost(MAX_LIVES)
                 PowerKind.Missile -> missileLevel = (missileLevel + 1).coerceAtMost(MAX_MISSILE)
                 PowerKind.Wingmen -> {
-                    wingBoost = (wingBoost + WINGMEN_SECONDS).coerceAtMost(MAX_WINGMEN_SECONDS)
-                    // Away after a hit? The token calls them straight back.
-                    wingmenAway = wingmenAway.coerceAtMost(WINGMEN_FLY_IN)
+                    // No wingmen yet: two fly in. Already flying: they're repaired and their guns doubled.
+                    if (wingmen <= 0) wingArrive = WINGMEN_FLY_IN
+                    else wingBoost = (wingBoost + WINGMEN_SECONDS).coerceAtMost(MAX_WINGMEN_SECONDS)
+                    wingmen = WINGMEN_STRENGTH
                 }
             }
             if (hit) pickups++
             hit
+        }
+
+        // Enemy bullets that hit a wingman wear the wingmen down.
+        fun loseWingmen() {
+            wingmenAt(s.player).forEach { explosions += Explosion(it, 6f) }
+            wingmen = 0
+            wingBoost = 0f
+        }
+        if (wingmen > 0 && wingArrive <= 0f) {
+            for (w in wingmenAt(s.player)) {
+                val bullet = enemyShots.indexOfFirst { dist(it.pos, w) <= WINGMAN_RADIUS }
+                if (bullet >= 0 && wingmen > 0) {
+                    enemyShots.removeAt(bullet)
+                    wingmen--
+                    if (wingmen == 0) loseWingmen()
+                }
+            }
         }
 
         // The plane is hit by enemy fire or by ramming an enemy.
@@ -689,10 +715,14 @@ object SkyRules {
                 }
                 lives--
                 weapon = (weapon - 1).coerceAtLeast(1)
-                // A hit also costs a missile level, and the wingmen leave for a while.
+                // A hit also costs a missile level. A crash into a big plane or a missile shoots the
+                // wingmen down; a bullet wears them down.
                 missileLevel = (missileLevel - 1).coerceAtLeast(0)
-                if (wingmenAway <= 0f) wingmenAway = WINGMEN_RETURN
-                wingBoost = 0f
+                if (wingmen > 0) {
+                    val heavy = missileHit != null || bossRammed || rammed?.kind == EnemyKind.Bomber
+                    wingmen = if (heavy) 0 else (wingmen - 2).coerceAtLeast(0)
+                    if (wingmen == 0) loseWingmen()
+                }
                 shielded = s.difficulty.shieldSeconds
                 playerHits++
                 explosions += Explosion(s.player, 7f)
@@ -737,7 +767,8 @@ object SkyRules {
             explosions = explosions,
             score = score,
             missileLevel = missileLevel,
-            wingmenAway = wingmenAway,
+            wingmen = wingmen,
+            wingArrive = wingArrive,
             wingBoost = wingBoost,
             wingIn = wingIn,
             missileIn = missileIn,

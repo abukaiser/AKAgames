@@ -1,3 +1,9 @@
+## 1.0.14
+- You start each game alone. Catch the blue token and two wingmen fly in and stay with you.
+- Bullets wear your wingmen down: a bullet on a wingman counts once, a bullet on your plane twice, and after six they're shot down. They blink when badly worn.
+- Crashing into a bomber or boss, or being hit by a missile, shoots them down at once.
+- Catch another blue token to bring them back, or, while they're flying, to repair them and double their guns for 20 seconds.
+
 ## 1.0.13
 - Tilt steering is faster again: about twice as quick on every tilt speed, reaching full speed with a smaller tilt, and following your phone with less delay.
 - Normal is harder: enemy planes have 35% more health, arrive more often, fly faster, fire more and their bullets are quicker. Bosses are tougher and your shield after a hit is shorter.

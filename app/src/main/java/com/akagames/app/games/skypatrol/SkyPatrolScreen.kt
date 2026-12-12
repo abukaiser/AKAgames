@@ -109,10 +109,10 @@ object SkyPatrolGame {
     val rules = listOf(
         "Press Start, then drag anywhere on the sky to fly. Your plane fires by itself.",
         "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
-        "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels), the blue token for double guns on your wingmen for 20 seconds, and + to repair a life.",
-        "Two wingmen fly and fire beside you. If you're hit they leave for 8 seconds, then fly back in.",
+        "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels), the blue token for wingmen, and + to repair a life.",
+        "The blue token brings two wingmen who fly and fire beside you. Bullets wear them down, and they're shot down at once if you crash into a bomber or boss or a missile hits you. Catch another blue token to repair them and double their guns, or to bring them back.",
         "Bombers and bosses fire homing missiles too. Dodge them, or shoot them down for 5 points.",
-        "Getting hit or ramming a plane costs a life, a gun level and a missile level, and your wingmen leave for a while; then you're shielded for a moment. Three lives in all.",
+        "Getting hit or ramming a plane costs a life, a gun level and a missile level; then you're shielded for a moment. Three lives in all.",
         "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
         "Level 1 is gentle; every level after it is harder up to level 8. From level 5 scouts shoot back, and from level 7 bombers chase you and fire wider spreads. Every boss is tougher than the last. Pause any time; leaving the app pauses too.",
         "Tap the gear for settings: difficulty (each keeps its own best), your plane, touch or tilt controls, full screen, sound and vibration.",
@@ -447,7 +447,7 @@ internal fun Sky(
     val measurer = rememberTextMeasurer()
     val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
         (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
-        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen flying, " else "wingmen away, "}${game.enemies.size} enemy planes." +
+        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen ${game.wingmen} of ${SkyRules.WINGMEN_STRENGTH}, " else ""}${game.enemies.size} enemy planes." +
         (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
             SkyStatus.Ready -> " Press Start to begin."
             SkyStatus.Paused -> " Paused."
@@ -492,11 +492,12 @@ internal fun Sky(
                 game.enemies.forEach { e -> drawEnemy(e, k, game.time) }
                 game.missiles.forEach { m -> drawMissile(m, k, enemy = false) }
                 game.shots.forEach { s -> drawPlayerShot(s, k) }
-                if (!game.isOver && game.wingmenAway < SkyRules.WINGMEN_FLY_IN) {
-                    // After a hit they fly back in from below.
-                    val back = game.wingmenAway / SkyRules.WINGMEN_FLY_IN * (game.height - game.player.y + 20f)
+                if (!game.isOver && game.wingmenFlying) {
+                    // They fly in from below when the token brings them, and blink when badly worn.
+                    val back = game.wingArrive / SkyRules.WINGMEN_FLY_IN * (game.height - game.player.y + 20f)
+                    val worn = game.wingmen <= 2 && (game.time * 6f).toInt() % 2 == 0
                     SkyRules.wingmenAt(game.player).forEach {
-                        drawWingman(plane, Vec(it.x, it.y + back), k, game.time, boosted = game.wingBoost > 0f && (game.wingBoost > 3f || (game.time * 8f).toInt() % 2 == 0))
+                        drawWingman(plane, Vec(it.x, it.y + back), k, game.time, boosted = game.wingBoost > 0f && (game.wingBoost > 3f || (game.time * 8f).toInt() % 2 == 0), alpha = if (worn) 0.45f else 1f)
                     }
                 }
                 val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)

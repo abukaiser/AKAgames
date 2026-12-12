@@ -65,6 +65,7 @@ class SkySceneryTest {
             game = state.copy(
                 player = p,
                 weapon = 3,
+                wingmen = SkyRules.WINGMEN_STRENGTH,
                 wingBoost = if (level % 2 == 0) 10f else 0f,
                 shots = (0..3).flatMap { i -> SkyRules.volley(Vec(p.x, p.y - i * 22f), 3) },
                 missiles = listOf(

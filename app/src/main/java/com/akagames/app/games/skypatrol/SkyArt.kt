@@ -163,12 +163,13 @@ private fun DrawScope.playerAirframe(plane: SkyPlane, ink: Ink, u: Float, accent
 
 /**
  * A wingman, a smaller plane that matches the player's: small jets beside the Arrow, propeller
- * fighters beside the Falcon and Hornet. [boosted] adds a blue glow for double guns.
+ * fighters beside the Falcon and Hornet. [boosted] adds a blue glow for double guns; a low
+ * [alpha] makes them blink when they're badly worn.
  */
-fun DrawScope.drawWingman(plane: SkyPlane, p: Vec, k: Float, time: Float, boosted: Boolean) {
+fun DrawScope.drawWingman(plane: SkyPlane, p: Vec, k: Float, time: Float, boosted: Boolean, alpha: Float = 1f) {
     shadowLayer((p.x + 2.5f) * k, (p.y + 5f) * k, 9f * k) { translate((p.x + 2.5f) * k, (p.y + 5f) * k) { wingmanAirframe(plane, Ink(true), k * 0.6f, time) } }
     if (boosted) drawCircle(Color(0xFF60A5FA).copy(alpha = 0.22f + 0.1f * sin(time * 9f)), radius = 7.5f * k, center = Offset(p.x * k, p.y * k))
-    translate(p.x * k, p.y * k) { wingmanAirframe(plane, Ink(false), k * 0.7f, time) }
+    translate(p.x * k, p.y * k) { wingmanAirframe(plane, Ink(false, alpha), k * 0.7f, time) }
 }
 
 private fun DrawScope.wingmanAirframe(plane: SkyPlane, ink: Ink, u: Float, time: Float) {
