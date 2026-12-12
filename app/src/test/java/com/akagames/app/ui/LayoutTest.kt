@@ -223,8 +223,8 @@ class LayoutTest {
         shot("${prefix}_racer_cockpit")
         compose.onNodeWithTag("racer_gas").performTouchInput { up() }
         compose.onNodeWithContentDescription("Switch to chase camera").performClick()
-        compose.advance(600)
-        assertTrue(compose.onNodeWithTag("racer_road").description().contains("chase view"))
+        // The camera is saved in the background, then the road switches to it.
+        compose.waitUntil(5_000) { compose.onNodeWithTag("racer_road").description().contains("chase view") }
         shot("${prefix}_racer_chase")
         // Settings: the camera choice and the cars, then back to the road.
         compose.onNodeWithContentDescription("Game settings").performClick()
@@ -233,8 +233,7 @@ class LayoutTest {
         compose.onNodeWithTag("racer_car_Rally").performScrollTo().performClick()
         shot("${prefix}_racer_settings")
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
-        compose.advance(600)
-        assertTrue(compose.onNodeWithTag("racer_road").description().contains("cockpit view"))
+        compose.waitUntil(5_000) { compose.onNodeWithTag("racer_road").description().contains("cockpit view") }
     }
 
     @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
