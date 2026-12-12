@@ -8,7 +8,7 @@ enum class HairStyle(val feminine: Boolean) {
     Long(true), Bob(true), Bun(true), Ponytail(true), CurlyLong(true),
 }
 
-/** How a computer player's face is drawn (see SpadesFaces.kt). */
+/** How a computer player's face is painted (see SpadesFaces.kt). */
 data class Face(
     val skin: Color,
     val hair: Color,
@@ -16,57 +16,96 @@ data class Face(
     val shirt: Color,
     val beard: Boolean = false,
     val glasses: Boolean = false,
+    val eyes: Color = Color(0xFF4A3426),
+    val moustache: Boolean = false,
+    val earrings: Boolean = false,
+    /** Laugh lines and a softer jaw for the older characters. */
+    val older: Boolean = false,
 )
 
-/** A computer player at the table: a first name and a face. */
-data class Player(val name: String, val face: Face?)
+/**
+ * A player at the table. Computer players come from a fixed cast, each with its own look and a
+ * skill rating of 1–5 [stars]; [id] is how the seat and the stats are saved. You have no face.
+ */
+data class Player(val name: String, val face: Face?, val stars: Int = 0, val id: String = name.lowercase())
 
-/** The people you play with. Every new game seats three different ones. */
+/** The cast of computer players. You pick your partner and opponents from it before a game. */
 object SpadesPlayers {
-    private val women = listOf("Joy", "Mia", "Ava", "Lily", "Nora", "Zara", "Emma", "Sara", "Aisha", "Priya", "Mei", "Lucy", "Ella", "Rosa", "Hana", "Ivy")
-    private val men = listOf("Tom", "Sam", "Leo", "Max", "Ben", "Omar", "Ravi", "Kenji", "Diego", "Noah", "Adam", "Ali", "Jack", "Luca", "Finn", "Raj")
-
-    private val skins = listOf(
+    private val skin = listOf(
         Color(0xFFFFE0C7), Color(0xFFF6CFAE), Color(0xFFE8B48C), Color(0xFFD39A6A),
         Color(0xFFB07A4F), Color(0xFF8D5A37), Color(0xFF6B4228),
     )
-    private val hairs = listOf(
-        Color(0xFF1F1A17), Color(0xFF3B2A20), Color(0xFF5A3A22), Color(0xFF8A5A2B),
-        Color(0xFFC7923E), Color(0xFFE2C077), Color(0xFF9C3D22), Color(0xFF8E8E93),
-    )
-    private val shirts = listOf(
-        Color(0xFFF8FAFC), Color(0xFF1F2937), Color(0xFF0EA5A4), Color(0xFFF59E0B),
-        Color(0xFF8B5CF6), Color(0xFF10B981), Color(0xFFEC4899), Color(0xFF64748B),
+    private val black = Color(0xFF1F1A17)
+    private val darkBrown = Color(0xFF3B2A20)
+    private val brown = Color(0xFF5A3A22)
+    private val chestnut = Color(0xFF8A5A2B)
+    private val honey = Color(0xFFC7923E)
+    private val blonde = Color(0xFFE2C077)
+    private val auburn = Color(0xFF9C3D22)
+    private val grey = Color(0xFFA3A3A8)
+    private val white = Color(0xFFE5E5E7)
+    private val blue = Color(0xFF3F6FA8)
+    private val green = Color(0xFF4F7A4A)
+    private val hazel = Color(0xFF7A5B2E)
+
+    val cast: List<Player> = listOf(
+        Player("Rosa", Face(skin[3], black, HairStyle.CurlyLong, Color(0xFFD9485F), earrings = true), 3),
+        Player("Hank", Face(skin[1], grey, HairStyle.Bald, Color(0xFF3F5E8C), moustache = true, older = true, eyes = blue), 4),
+        Player("Priya", Face(skin[4], black, HairStyle.Long, Color(0xFF0EA5A4), earrings = true), 5),
+        Player("Otis", Face(skin[5], black, HairStyle.Buzz, Color(0xFFF59E0B), beard = true), 2),
+        Player("Mabel", Face(skin[0], white, HairStyle.Bun, Color(0xFF8B5CF6), glasses = true, older = true, eyes = blue), 4),
+        Player("Dev", Face(skin[4], darkBrown, HairStyle.SidePart, Color(0xFF1F2937), glasses = true), 3),
+        Player("Lena", Face(skin[1], blonde, HairStyle.Ponytail, Color(0xFF10B981), eyes = green), 2),
+        Player("Victor", Face(skin[2], darkBrown, HairStyle.Crew, Color(0xFF7F1D1D), beard = true, eyes = hazel), 5),
+        Player("June", Face(skin[2], chestnut, HairStyle.Bob, Color(0xFFEC4899)), 1),
+        Player("Malik", Face(skin[6], black, HairStyle.Curly, Color(0xFFF8FAFC)), 3),
+        Player("Edith", Face(skin[1], grey, HairStyle.Bob, Color(0xFF64748B), glasses = true, older = true, earrings = true), 5),
+        Player("Carlos", Face(skin[3], brown, HairStyle.SidePart, Color(0xFF2563EB), moustache = true), 2),
+        Player("Ivy", Face(skin[0], auburn, HairStyle.Long, Color(0xFF166534), eyes = green), 3),
+        Player("Bruno", Face(skin[2], grey, HairStyle.Crew, Color(0xFF92400E), beard = true, older = true), 4),
+        Player("Nadia", Face(skin[5], darkBrown, HairStyle.Ponytail, Color(0xFFF97316), earrings = true), 4),
+        Player("Felix", Face(skin[1], honey, HairStyle.Curly, Color(0xFF0369A1), eyes = blue), 1),
+        Player("Gwen", Face(skin[3], darkBrown, HairStyle.Bun, Color(0xFFBE185D), glasses = true), 2),
+        Player("Tariq", Face(skin[4], black, HairStyle.Crew, Color(0xFF334155), beard = true, glasses = true), 3),
     )
 
-    /** You: shown as a plain silhouette. */
-    val you = Player("You", null)
+    fun byId(id: String?): Player? = cast.firstOrNull { it.id == id }
 
-    /** Seats 0–3: you, then three different computer players (a mix of women and men). */
-    fun deal(random: Random): List<Player> {
-        val womenFirst = random.nextBoolean()
-        // Two of one and one of the other, in a random order around the table.
-        val feminine = listOf(womenFirst, !womenFirst, random.nextBoolean()).shuffled(random)
-        val names = mutableSetOf<String>()
-        val shirtColors = shirts.shuffled(random)
-        val players = feminine.mapIndexed { i, f ->
-            val pool = (if (f) women else men).filter { it !in names }
-            val name = pool.random(random).also { names += it }
-            val style = HairStyle.entries.filter { it.feminine == f }.random(random)
-            // Grey (the last colour) only for men, and always for the bald ones.
-            val hair = if (style == HairStyle.Bald) hairs.last() else (if (f) hairs.dropLast(1) else hairs).random(random)
-            Player(
-                name,
-                Face(
-                    skin = skins.random(random),
-                    hair = hair,
-                    style = style,
-                    shirt = shirtColors[i],
-                    beard = !f && random.nextInt(3) == 0,
-                    glasses = random.nextInt(4) == 0,
-                ),
-            )
+    /** The partner (North), then West and East, when nobody has been picked yet. */
+    val defaultSeats = listOf("dev", "rosa", "lena")
+
+    /** You: shown as a plain silhouette, with the name you chose. */
+    fun you(name: String = "You") = Player(name.trim().ifEmpty { "You" }, null, 0, "you")
+
+    /**
+     * The next character after [current] in the cast who isn't already seated ([taken]); the "Change"
+     * button walks through the whole cast this way.
+     */
+    fun next(current: String, taken: Collection<String>): Player {
+        val start = cast.indexOfFirst { it.id == current }.coerceAtLeast(0)
+        for (i in 1..cast.size) {
+            val p = cast[(start + i) % cast.size]
+            if (p.id !in taken) return p
         }
-        return listOf(you) + players
+        return cast[start]
+    }
+
+    /** Seats 0–3: you, West, North (your partner) and East, from the saved picks (by id). */
+    fun table(yourName: String, north: String?, west: String?, east: String?): List<Player> {
+        val picks = mutableListOf<Player>()
+        listOf(north, west, east).forEachIndexed { i, id ->
+            val chosen = byId(id)?.takeIf { p -> picks.none { it.id == p.id } }
+                ?: byId(defaultSeats[i])?.takeIf { p -> picks.none { it.id == p.id } }
+                ?: cast.first { p -> picks.none { it.id == p.id } }
+            picks += chosen
+        }
+        val (n, w, e) = picks
+        return listOf(you(yourName), w, n, e)
+    }
+
+    /** Three different characters at random, for a quick table (and tests). */
+    fun deal(random: Random): List<Player> {
+        val (n, w, e) = cast.shuffled(random).take(3)
+        return listOf(you(), w, n, e)
     }
 }

@@ -1,3 +1,13 @@
+## 1.1.8
+- Spades has a new look and starts on a player selection screen. Choose your partner and both opponents from a cast of 18 characters, each with a painted portrait and a 1 to 5 star rating; Change swaps in the next one. Difficulty adds up your opponents' stars, and you can enter your own name.
+- A new table layout: the scores sit in the top corners with Undo and Menu, your partner sits at the top, your opponents at the sides, and the trick is played in a cross in the middle. The winning card glows.
+- Bigger cards with the classic pip layouts and new pictures on the jacks, queens and kings. Your hand runs along the bottom, with your bid and tricks just above it.
+- The players chat in speech bubbles, and bid with the new "Enter your bid!" grid.
+- Undo takes back your last bid or card.
+- Menu › Settings: night sky, stone, wood or felt backgrounds, card style and card back, pro mode, how boldly the computer bids and how often it goes Nil.
+- Rule settings: play to 200, 300 or 500, the 10-bag penalty, overtrick points, the Nil bonus and breaking spades.
+- Stats: how often each character has beaten you, lost to you, and won or lost with you.
+
 ## 1.1.7
 - Highway Dash is much faster. The road now rushes past at the speed on the speedometer, and the game no longer slows down on busy phones.
 - GAS really pulls now: hold it and you go from cruising to over 150 km/h in a couple of seconds, up to 300 km/h. The view widens and streaks fly past at high speed.

@@ -18,6 +18,17 @@ data class Card(val suit: Suit, val rank: Int) {
 
 enum class SpadesPhase { Bidding, Playing, HandOver, GameOver }
 
+/**
+ * House rules, chosen in Rule settings before a game. [overtricks]: each extra trick (a bag) scores a
+ * point. [bagPenalty]: every 10 bags costs 100 points. [breakSpades]: spades can't be led until broken.
+ */
+data class SpadesHouseRules(
+    val bagPenalty: Boolean = true,
+    val overtricks: Boolean = true,
+    val nilBonus: Int = SpadesRules.NIL_POINTS,
+    val breakSpades: Boolean = true,
+)
+
 /** The scoring of one finished hand, for each team (0 = you and North, 1 = West and East). */
 data class HandResult(val bids: List<Int>, val tricks: List<Int>, val points: List<Int>, val bagPenalty: List<Boolean>)
 
@@ -45,6 +56,7 @@ data class SpadesState(
     val lastHand: HandResult? = null,
     /** The last completed trick's winner, shown briefly before the trick is cleared. */
     val trickWinner: Int? = null,
+    val house: SpadesHouseRules = SpadesHouseRules(),
 ) {
     /** True when four cards are down and the trick waits to be collected. */
     val trickComplete: Boolean get() = trick.size == 4
@@ -58,6 +70,7 @@ object SpadesRules {
     /** A team at or below this score loses at once. */
     const val LOSING_SCORE = -200
     const val NIL_POINTS = 100
+    val NIL_BONUSES = listOf(50, 100, 200)
     const val BAG_LIMIT = 10
     const val BAG_PENALTY = 100
 
@@ -72,9 +85,9 @@ object SpadesRules {
     fun sortHand(hand: List<Card>) = hand.sortedWith(compareBy<Card> { displayOrder.indexOf(it.suit) }.thenByDescending { it.rank })
 
     /** A new game; the dealer is random and bidding starts on the dealer's left. */
-    fun newGame(random: Random, target: Int = DEFAULT_TARGET): SpadesState {
+    fun newGame(random: Random, target: Int = DEFAULT_TARGET, house: SpadesHouseRules = SpadesHouseRules()): SpadesState {
         val dealer = random.nextInt(4)
-        return deal(SpadesState(target, SpadesPhase.Bidding, List(4) { emptyList() }, dealer, next(dealer)), dealer, random)
+        return deal(SpadesState(target, SpadesPhase.Bidding, List(4) { emptyList() }, dealer, next(dealer), house = house), dealer, random)
     }
 
     private fun deal(base: SpadesState, dealer: Int, random: Random): SpadesState {
@@ -117,7 +130,7 @@ object SpadesRules {
             val following = hand.filter { it.suit == led }
             return following.ifEmpty { hand }
         }
-        if (state.spadesBroken) return hand
+        if (state.spadesBroken || !state.house.breakSpades) return hand
         return hand.filter { it.suit != Suit.Spades }.ifEmpty { hand }
     }
 
@@ -172,7 +185,7 @@ object SpadesRules {
             var newBags = 0
             for (seat in seats) if (bids[seat] == 0) {
                 // Nil: all or nothing; tricks taken by a nil bidder count as bags, not towards the partner's bid.
-                points[t] += if (state.tricksWon[seat] == 0) NIL_POINTS else -NIL_POINTS
+                points[t] += if (state.tricksWon[seat] == 0) state.house.nilBonus else -state.house.nilBonus
                 newBags += state.tricksWon[seat]
             }
             val contractSeats = seats.filter { bids[it] > 0 }
@@ -182,16 +195,16 @@ object SpadesRules {
             teamTricks[t] = seats.sumOf { state.tricksWon[it] }
             if (bid > 0) {
                 if (taken >= bid) {
-                    points[t] += bid * 10 + (taken - bid)
+                    points[t] += bid * 10 + if (state.house.overtricks) taken - bid else 0
                     newBags += taken - bid
                 } else {
                     points[t] -= bid * 10
                 }
             } else {
-                points[t] += newBags // overtricks of nil bidders still score a point each
+                if (state.house.overtricks) points[t] += newBags // overtricks of nil bidders still score a point each
             }
             bags[t] += newBags
-            if (bags[t] >= BAG_LIMIT) {
+            if (bags[t] >= BAG_LIMIT && state.house.bagPenalty) {
                 bags[t] -= BAG_LIMIT
                 points[t] -= BAG_PENALTY
                 penalty[t] = true

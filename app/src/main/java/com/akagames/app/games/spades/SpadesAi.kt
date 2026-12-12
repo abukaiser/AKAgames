@@ -1,5 +1,13 @@
 package com.akagames.app.games.spades
 
+import kotlin.random.Random
+
+/**
+ * How the computer players bid and play, from the Settings menu. [aggression] and [nil] run 1–5
+ * (3 is the middle); [pro] makes every computer player play at full strength, whatever its stars.
+ */
+data class CpuStyle(val aggression: Int = 3, val nil: Int = 3, val pro: Boolean = false)
+
 /**
  * The computer players. Simple card-room habits: bid the sure tricks, win cheaply, let a winning
  * partner keep the trick, protect a nil partner, and stop taking tricks (bags) once the team's bid is made.
@@ -28,7 +36,42 @@ object SpadesAi {
         return tricks.toInt().coerceIn(1, 13).let { if (tricks - it >= 0.6) (it + 1).coerceAtMost(13) else it }
     }
 
-    fun bid(state: SpadesState, seat: Int): Int = estimate(state.hands[seat])
+    fun bid(state: SpadesState, seat: Int, style: CpuStyle = CpuStyle()): Int {
+        val hand = state.hands[seat]
+        val est = estimate(hand)
+        val partnerBid = state.bids[SpadesRules.partner(seat)]
+        if (partnerBid != 0 && nilBid(hand, est, style.nil)) return 0
+        val tuned = when (style.aggression) {
+            1 -> est - 1
+            2 -> if (est >= 4) est - 1 else est
+            4 -> if (est <= 4) est + 1 else est
+            5 -> est + 1
+            else -> est
+        }
+        // A team can't take more than 13 tricks.
+        return tuned.coerceIn(1, (13 - (partnerBid ?: 0)).coerceAtLeast(1))
+    }
+
+    /** True if a hand is weak and safe enough to bid Nil at the given inclination (1 = never, 5 = often). */
+    fun nilBid(hand: List<Card>, estimate: Int, inclination: Int): Boolean {
+        if (inclination <= 1) return false
+        val spades = hand.filter { it.suit == Suit.Spades }
+        val safeSpades = spades.size <= (if (inclination >= 4) 4 else 3) && spades.none { it.rank >= (if (inclination >= 5) 13 else 12) }
+        val highCards = hand.count { it.rank >= 13 }
+        val maxEstimate = when (inclination) { 2 -> 1; 3, 4 -> 2; else -> 3 }
+        val maxHigh = when (inclination) { 2 -> 0; 3 -> 1; else -> 2 }
+        return safeSpades && estimate <= maxEstimate && highCards <= maxHigh && hand.none { it.rank == 14 }
+    }
+
+    /**
+     * The card a computer player picks. A player with fewer than 5 [stars] sometimes slips and plays
+     * any legal card (6% per missing star) unless [random] is null.
+     */
+    fun choose(state: SpadesState, seat: Int, stars: Int, random: Random?): Card {
+        val legal = SpadesRules.legalCards(state, seat)
+        if (random != null && stars < 5 && legal.size > 1 && random.nextFloat() < (5 - stars) * 0.06f) return legal.random(random)
+        return choose(state, seat)
+    }
 
     /** Low cards first, saving spades: the card to throw away. */
     private val cheapest = compareBy<Card> { if (it.suit == Suit.Spades) 1 else 0 }.thenBy { it.rank }

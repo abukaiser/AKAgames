@@ -123,7 +123,7 @@ object GameRegistry {
         GameDefinition(
             id = SpadesGame.ID,
             title = "Spades",
-            description = "Bid and take tricks with your partner. Spades are trump.",
+            description = "Pick your partner and rivals, then bid and take tricks. Spades are trump.",
             artwork = R.drawable.art_spades,
             accent = Accents.Emerald,
             category = GameCategory.CardsAndBoard,
