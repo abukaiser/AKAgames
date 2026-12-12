@@ -22,7 +22,7 @@ class RacerViewModel(
 ) : ViewModel() {
     private var mode = RoadMode.OneWay
 
-    private val _state = MutableStateFlow(RacerUiState(RacerRules.newGame()))
+    private val _state = MutableStateFlow(RacerUiState(RacerRules.newGame(height = VIEW_FIELD_HEIGHT)))
     val state: StateFlow<RacerUiState> = _state.asStateFlow()
 
     /** The single game loop. Cancelled on pause, restart, crash and when the screen is left. */
@@ -57,17 +57,26 @@ class RacerViewModel(
         _state.update { it.copy(game = RacerRules.brake(it.game, on)) }
     }
 
+    fun gas(on: Boolean) {
+        _state.update { it.copy(game = RacerRules.gas(it.game, on)) }
+    }
+
+    /** Held steering from the arrows: -1 left, 1 right, 0 to let go. */
+    fun steering(amount: Float) {
+        _state.update { it.copy(game = RacerRules.steering(it.game, amount)) }
+    }
+
     fun restart() {
         loop?.cancel()
         loop = null
-        _state.value = RacerUiState(RacerRules.newGame(mode))
+        _state.value = RacerUiState(RacerRules.newGame(mode, VIEW_FIELD_HEIGHT))
     }
 
     /** The road for new rounds. A round that hasn't started yet changes at once. */
     fun configure(mode: RoadMode) {
         this.mode = mode
         if (_state.value.game.status == RacerStatus.Ready && _state.value.game.mode != mode) {
-            _state.value = RacerUiState(RacerRules.newGame(mode))
+            _state.value = RacerUiState(RacerRules.newGame(mode, VIEW_FIELD_HEIGHT))
         }
     }
 

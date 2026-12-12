@@ -30,10 +30,16 @@ class RacerRulesTest {
         assertEquals(RacerStatus.Running, RacerRules.start(paused).status)
     }
 
-    @Test fun `the car speeds up to a top speed that rises over time, and brakes`() {
+    @Test fun `the car speeds up to a top speed that rises over time, the gas pushes past it, and it brakes`() {
         var s = run(quiet(), 2f)
         assertTrue(s.speed > RacerRules.START_SPEED)
         s = run(s, 60f)
+        assertEquals(RacerRules.topSpeed(s.time), s.speed, 2f)
+        s = run(RacerRules.gas(s, true), 10f)
+        assertEquals(RacerRules.boostSpeed(s.time), s.speed, 2f)
+        assertTrue(RacerRules.boostSpeed(s.time) > RacerRules.topSpeed(s.time) + 20f)
+        assertEquals(RacerRules.BOOST_MAX, RacerRules.boostSpeed(10_000f))
+        s = run(RacerRules.gas(s, false), 10f)
         assertEquals(RacerRules.topSpeed(s.time), s.speed, 2f)
         assertTrue(RacerRules.topSpeed(10f) < RacerRules.topSpeed(100f))
         assertEquals(RacerRules.MAX_SPEED, RacerRules.topSpeed(10_000f))
@@ -42,8 +48,45 @@ class RacerRulesTest {
         assertEquals(RacerRules.BRAKE_SPEED, s.speed, 0.01f)
         s = run(RacerRules.brake(s, false), 2f)
         assertTrue(s.speed > RacerRules.BRAKE_SPEED + 20f)
-        // Pausing lets go of the brake.
+        // Pausing lets go of the pedals and the steering.
         assertFalse(RacerRules.pause(RacerRules.brake(s, true)).braking)
+        assertFalse(RacerRules.pause(RacerRules.gas(s, true)).gas)
+        assertEquals(0f, RacerRules.pause(RacerRules.steering(s, 1f)).steering)
+        // The pedals do nothing before the round starts.
+        assertFalse(RacerRules.gas(RacerRules.newGame(), true).gas)
+    }
+
+    @Test fun `holding an arrow steers smoothly, and the wheel turns with the car`() {
+        val s = quiet()
+        val held = run(RacerRules.steering(s, 1f), 0.2f)
+        assertEquals(s.playerX + RacerRules.STEER_SPEED * 0.2f, held.playerX, 0.5f)
+        assertTrue(held.lean > 0.3f)
+        val left = run(RacerRules.steering(held, -1f), 0.2f)
+        assertTrue(left.playerX < held.playerX)
+        assertTrue(left.lean < 0f)
+        // Letting go straightens the wheel; the held amount is kept within -1..1.
+        val straight = run(RacerRules.steering(left, 0f), 1f)
+        assertEquals(left.playerX, straight.playerX, 0.01f)
+        assertEquals(0f, straight.lean, 0.05f)
+        assertEquals(1f, RacerRules.steering(s, 5f).steering)
+        // Held steering still keeps the car on the road.
+        assertEquals(RacerRules.ROAD_RIGHT - RacerRules.PLAYER_WIDTH / 2, run(RacerRules.steering(s, 1f), 3f).playerX)
+    }
+
+    @Test fun `the 3D road bends gently and the scenery blends between scenes`() {
+        // The curves stay gentle: a few metres of bend over the visible road.
+        val road = RoadShape(1234f, -8f)
+        assertTrue(road.n > 50)
+        assertTrue((0 until road.n).all { abs(road.xs[it]) < 40f })
+        assertEquals(0f, road.offset(-8f), 0.5f)
+        // Haze grows with distance.
+        assertTrue(fog(10f) < fog(100f) && fog(100f) < fog(250f))
+        // Colours blend into the next scene just before it starts, and not before.
+        assertEquals(RoadScene.Country.palette, RoadScene.paletteAt(1f))
+        assertEquals(RoadScene.Desert.palette, RoadScene.paletteAt(RoadScene.KM_PER_SCENE + 0.01f))
+        val mid = RoadScene.paletteAt(RoadScene.KM_PER_SCENE - RoadScene.BLEND_KM / 2)
+        assertTrue(mid != RoadScene.Country.palette && mid != RoadScene.Desert.palette)
+        assertEquals(RoadScene.City, RoadScene.at(RoadScene.KM_PER_SCENE * 3 + 0.1f))
     }
 
     @Test fun `steering keeps the car on the road`() {

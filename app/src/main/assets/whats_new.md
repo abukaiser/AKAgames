@@ -1,3 +1,9 @@
+## 1.1.6
+- Highway Dash is now a 3D driving game. The phone turns sideways and you drive from the driver's seat, with the bonnet, dashboard, dials and a steering wheel that turns in your hands. Tap the camera button to drive from just behind your car instead.
+- New controls: hold the arrows on the left to steer, and use the GAS and BRAKE pedals on the right. GAS pushes you past your top speed for more points. Tilt steering now works like a steering wheel.
+- Proper traffic in 3D: cars, vans, trucks and buses with lights and indicators, plus oncoming traffic on the two-way road.
+- New scenery with gentle bends, hills, trees and guardrails: countryside, desert, snowfields and a new city at dusk with lit windows and street lamps.
+
 ## 1.1.5
 - Spades: the players' faces now sit on light backgrounds, so they are much easier to see. A blue or red ring around each picture still shows which team they are on.
 

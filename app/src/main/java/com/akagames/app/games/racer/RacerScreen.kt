@@ -1,37 +1,53 @@
 package com.akagames.app.games.racer
 
-import com.akagames.app.theme.Inter
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.view.Surface as ViewSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -45,29 +61,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
+import com.akagames.app.games.skypatrol.SkyTiltRules
 import com.akagames.app.games.skypatrol.TiltSpeed
-import com.akagames.app.games.skypatrol.TiltSteering
 import com.akagames.app.games.skypatrol.rememberHasTiltSensor
 import com.akagames.app.sound.Sfx
+import com.akagames.app.theme.Inter
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.NumberStyle
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameHaptics
@@ -75,14 +102,12 @@ import com.akagames.app.ui.GamePanelColors
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.GameSound
+import com.akagames.app.ui.ImmersiveMode
 import com.akagames.app.ui.LocalAppSettings
-import com.akagames.app.ui.ResultKind
-import com.akagames.app.ui.RoundResult
 import com.akagames.app.ui.SettingChoiceRow
 import com.akagames.app.ui.SettingLinkRow
 import com.akagames.app.ui.SettingSection
 import com.akagames.app.ui.SoundSettingRows
-import com.akagames.app.ui.StatChip
 import com.akagames.app.ui.appContainer
 import com.akagames.app.ui.gameViewModel
 import com.akagames.app.ui.onAccentColor
@@ -97,13 +122,13 @@ object HighwayDashGame {
     const val ID = "racer"
 
     val rules = listOf(
-        "Press Start and your car speeds off down the highway by itself. Drag left or right anywhere on the road to change lanes.",
+        "Press Start and drive. The game turns your phone sideways: steer with the arrows on the left (or drag on the road), and use the pedals on the right.",
+        "The car speeds up by itself. Hold GAS to go even faster for more points, and hold BRAKE to slow right down when the road gets tight.",
         "Weave through the traffic. Touching any vehicle ends the run.",
-        "You score all the time you drive, and more the faster you go. Hold BRAKE to slow down when the road gets tight.",
-        "Pass a vehicle very closely for a close-pass bonus. Several close passes in a row build a combo worth up to five times as much.",
+        "You score all the time you drive, and more the faster you go. Pass a vehicle very closely for a close-pass bonus; several in a row build a combo worth up to five times as much.",
         "Your top speed keeps rising, and the traffic gets busier the further you drive. From the second kilometre drivers change lane, blinking first.",
         "On the TWO-WAY road the left lanes are oncoming traffic: driving there and passing oncoming cars scores double.",
-        "Tap the gear for settings: one-way or two-way road (each keeps its own best), your car, touch or tilt steering, sound and vibration.",
+        "Tap the camera button to drive from the cockpit or from behind the car. The gear has more settings: road, car, steering by tilt, sound and vibration.",
     )
 
     /** One-way keeps the plain key; two-way has its own best. */
@@ -137,11 +162,13 @@ object HighwayDashGame {
         val haptics = rememberGameHaptics()
         var showSettings by rememberSaveable { mutableStateOf(false) }
 
+        LandscapeWhileShown()
+        ImmersiveMode(true)
         LaunchedEffect(prefs != null, settings.mode) { if (prefs != null) vm.configure(settings.mode) }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
         val tiltAvailable = rememberHasTiltSensor()
         val tilt = settings.controls == RacerControls.Tilt && tiltAvailable
-        TiltSteering(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed) { dx, _ -> vm.steer(dx) }
+        WheelTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steer)
         RacerSoundEffects(game, sound, haptics)
 
         var controlsRef by remember { mutableStateOf<GameControls?>(null) }
@@ -152,34 +179,35 @@ object HighwayDashGame {
             accent = accent,
             howToPlay = rules,
             roundActive = running,
-            result = if (game.isOver && game.crashAge >= 0.8f) {
-                RoundResult(
-                    ResultKind.Loss,
-                    if (ui.newBest) "Crashed — new best!" else "Crashed",
-                    "You scored ${game.score} in ${formatKm(game.kilometres)} on the ${if (game.mode == RoadMode.TwoWay) "two-way" else "one-way"} road, with ${plural(game.closePasses, "close pass", "close passes")}.",
-                )
-            } else null,
+            result = null,
             onRestart = vm::restart,
             onExit = onExit,
             onInterrupt = vm::pause,
-            hint = when (game.status) {
-                RacerStatus.Ready -> if (tilt) "Hold the phone comfortably, press Start, then tilt to steer." else "Press Start, then drag left and right to steer."
-                RacerStatus.Paused -> "Paused — press Resume when you're ready."
-                else -> null
-            },
-            stats = {
-                StatChip("Score", game.score.toString(), accent)
-                StatChip("Speed", "${game.speed.toInt()} km/h", accent)
-                StatChip("Distance", formatKm(game.kilometres), accent)
-                StatChip("Best", bestShown.toString(), MaterialTheme.colorScheme.secondary)
-            },
-            actions = { controls ->
-                IconButton(onClick = { vm.pause(); showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
-                SideEffect { controlsRef = controls }
-            },
-            controls = { Pedals(game.status, accent, vm::start, vm::pause, vm::brake) },
+            fullBleed = true,
+            topBar = { controls -> SideEffect { controlsRef = controls } },
         ) { _ ->
-            Road(game, settings.car, onSteer = vm::steer)
+            val controls = controlsRef
+            Stage(
+                game = game,
+                settings = settings,
+                accent = accent,
+                best = bestShown,
+                newBest = ui.newBest,
+                tilt = tilt,
+                onSteer = vm::steer,
+                onSteering = vm::steering,
+                onGas = vm::gas,
+                onBrake = vm::brake,
+                onStart = vm::start,
+                onPause = vm::pause,
+                onRestart = vm::restart,
+                onBack = { controls?.requestLeave?.invoke() },
+                onAskRestart = { controls?.requestRestart?.invoke() },
+                onHelp = { controls?.showHelp?.invoke() },
+                onSettings = { vm.pause(); showSettings = true },
+                onCamera = { save(RacerSettings.VIEW, (if (settings.view == RacerView.Cockpit) RacerView.Chase else RacerView.Cockpit).name) },
+                onExit = onExit,
+            )
         }
         val controls = controlsRef
         if (showSettings && controls != null) {
@@ -225,111 +253,416 @@ private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameH
     }
 }
 
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+/** Turns the phone sideways while the game is open, and back upright when you leave. */
 @Composable
-private fun Road(game: RacerState, car: RacerCar, onSteer: (Float) -> Unit) {
-    val measurer = rememberTextMeasurer()
+private fun LandscapeWhileShown() {
+    val activity = LocalContext.current.activity()
+    DisposableEffect(activity) {
+        val before = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose { activity?.requestedOrientation = before ?: ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+    }
+}
+
+/**
+ * Tilt steering for a phone held sideways, like a steering wheel: lowering the right edge steers
+ * right. The way the phone is held when the round starts or resumes counts as straight ahead.
+ */
+@Composable
+private fun WheelTilt(active: Boolean, speed: TiltSpeed, onSteer: (Float) -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val steer by rememberUpdatedState(onSteer)
+    val currentSpeed by rememberUpdatedState(speed)
+    DisposableEffect(active, context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (!active || manager == null || sensor == null) return@DisposableEffect onDispose { }
+        val listener = object : SensorEventListener {
+            var g = 0f
+            var level = Float.NaN
+            var last = 0L
+
+            /** Gravity along the screen's own x axis, whichever way the phone is turned. */
+            fun across(e: SensorEvent) = when (view.display?.rotation) {
+                ViewSurface.ROTATION_90 -> -e.values[1]
+                ViewSurface.ROTATION_270 -> e.values[1]
+                ViewSurface.ROTATION_180 -> -e.values[0]
+                else -> e.values[0]
+            }
+
+            override fun onSensorChanged(event: SensorEvent) {
+                val now = across(event)
+                if (level.isNaN()) { g = now; level = now; last = event.timestamp; return }
+                g += (now - g) * 0.55f
+                val dt = ((event.timestamp - last) / 1e9f).coerceIn(0f, 0.05f)
+                last = event.timestamp
+                val (dx, _) = SkyTiltRules.move(g, 0f, level, 0f, currentSpeed, dt)
+                if (dx != 0f) steer(dx * 0.8f)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        onDispose { manager.unregisterListener(listener) }
+    }
+}
+
+/** Smooths the chase camera between frames. Not state: it changes while drawing. */
+private class CameraFollow { var lat = Float.NaN }
+
+@Composable
+private fun Stage(
+    game: RacerState,
+    settings: RacerSettings,
+    accent: Color,
+    best: Int,
+    newBest: Boolean,
+    tilt: Boolean,
+    onSteer: (Float) -> Unit,
+    onSteering: (Float) -> Unit,
+    onGas: (Boolean) -> Unit,
+    onBrake: (Boolean) -> Unit,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onRestart: () -> Unit,
+    onBack: () -> Unit,
+    onAskRestart: () -> Unit,
+    onHelp: () -> Unit,
+    onSettings: () -> Unit,
+    onCamera: () -> Unit,
+    onExit: () -> Unit,
+) {
     val description = "Highway Dash. Score ${game.score}, ${game.speed.toInt()} kilometres an hour, ${formatKm(game.kilometres)}, " +
-        "lane ${RacerRules.laneOf(game.playerX) + 1} of ${RacerRules.LANES}, ${game.vehicles.size} vehicles nearby." + when (game.status) {
+        "lane ${RacerRules.laneOf(game.playerX) + 1} of ${RacerRules.LANES}, ${game.vehicles.size} vehicles ahead, " +
+        "${settings.view.label.lowercase()} view." + when (game.status) {
             RacerStatus.Ready -> " Press Start to begin."
             RacerStatus.Paused -> " Paused."
             RacerStatus.Crashed -> " Crashed."
             else -> ""
         }
     val steer by rememberUpdatedState(onSteer)
-    Box(
-        Modifier
-            .aspectRatio(RacerRules.WIDTH / game.height, matchHeightConstraintsFirst = true)
-            .clip(MaterialTheme.shapes.medium)
-            .testTag("racer_road")
-            .semantics { contentDescription = description }
-            .pointerInput(Unit) {
-                detectDragGestures { change, amount ->
-                    change.consume()
-                    steer(amount.x / (size.width / RacerRules.WIDTH))
-                }
-            },
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val k = size.width / RacerRules.WIDTH
-            drawRoad(game, k)
-            game.vehicles.forEach { drawVehicle(it, k, game.time) }
-            val spin = if (game.isOver) (game.crashAge * 220f).coerceAtMost(160f) else 0f
-            drawPlayerCar(car, game.playerX, game.playerY, k, braking = game.braking, spin = spin)
-            if (game.isOver) drawCrash(game.playerX, game.playerY, game.crashAge, k)
-            for (p in game.popups) {
-                val alpha = (1f - p.age / 1.1f).coerceIn(0f, 1f)
-                val text = measurer.measure("+${p.points}", TextStyle(fontFamily = Inter, color = Color(0xFFFDE047).copy(alpha = alpha), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold))
-                translate(p.x * k - text.size.width / 2, p.y * k - text.size.height / 2) { drawText(text) }
+    val follow = remember { CameraFollow() }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .testTag("racer_road")
+                .semantics { contentDescription = description }
+                .pointerInput(Unit) {
+                    detectDragGestures { change, amount ->
+                        change.consume()
+                        steer(amount.x / (size.width / RacerRules.WIDTH))
+                    }
+                },
+        ) {
+            val playerLat = (game.playerX - RacerRules.CENTER_LINE) * LAT
+            if (follow.lat.isNaN() || game.status == RacerStatus.Ready) follow.lat = playerLat
+            follow.lat += (playerLat * 0.85f - follow.lat) * 0.12f
+            val frame = buildFrame(game, settings.view, settings.car, size.width, size.height, follow.lat)
+            val crash = if (game.isOver) (1f - game.crashAge / 1.2f).coerceAtLeast(0f) else 0f
+            val buzz = if (game.status == RacerStatus.Running && settings.view == RacerView.Cockpit) game.speed / RacerRules.MAX_SPEED * 1.4f else 0f
+            val sx = (crash * 18f + buzz) * kotlin.math.sin(game.time * 47f + game.crashAge * 61f)
+            val sy = (crash * 14f + buzz) * kotlin.math.cos(game.time * 53f + game.crashAge * 57f)
+            translate(sx, sy) {
+                drawWorld(frame)
+                if (settings.view == RacerView.Cockpit) drawCockpit(frame)
             }
-            if (game.combo >= 2 && game.status == RacerStatus.Running) {
-                val text = measurer.measure("CLOSE PASS ×${game.combo.coerceAtMost(5)}", TextStyle(fontFamily = Inter, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
-                drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(size.width / 2 - text.size.width / 2 - 8f, 10f), androidx.compose.ui.geometry.Size(text.size.width + 16f, text.size.height + 6f), androidx.compose.ui.geometry.CornerRadius(12f))
-                translate(size.width / 2 - text.size.width / 2, 13f) { drawText(text) }
-            }
-            if (game.inOncoming && game.status == RacerStatus.Running) {
-                val text = measurer.measure("ONCOMING ×2", TextStyle(fontFamily = Inter, color = Color(0xFFFDE047), fontSize = 11.sp, fontWeight = FontWeight.Bold))
-                translate(8f, size.height - text.size.height - 8f) { drawText(text) }
-            }
+            if (game.isOver) drawCrashEffects(frame)
         }
-        // A speedometer in the corner.
-        Text(
-            "${game.speed.toInt()}",
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 22.dp),
-        )
-        Text("KM/H", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp))
-        if (game.status == RacerStatus.Ready) {
-            Text(
-                RoadScene.at(0f).title.uppercase() + " · " + game.mode.label,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                    .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
-            )
+
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+            Hud(game, settings.view, accent, best, onBack, onPause, onAskRestart, onHelp, onSettings, onCamera)
+        }
+
+        if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
+            SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+            PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+        } else if (game.status == RacerStatus.Ready) {
+            // The pedals are shown, but the round starts with Start.
+            PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+        }
+
+        when (game.status) {
+            RacerStatus.Ready, RacerStatus.Paused -> StartPanel(game, tilt, accent, onStart, Modifier.align(Alignment.Center))
+            RacerStatus.Crashed -> if (game.crashAge >= 0.8f) CrashPanel(game, newBest, accent, onRestart, onExit, Modifier.align(Alignment.Center))
+            else -> Unit
         }
     }
 }
 
-/** Start/Pause, and a BRAKE pedal that works while it is held down. */
+private val Glass = Color(0xB3101620)
+private val GlassEdge = Color.White.copy(alpha = 0.14f)
+
 @Composable
-private fun Pedals(status: RacerStatus, accent: Color, onStart: () -> Unit, onPause: () -> Unit, onBrake: (Boolean) -> Unit) {
-    val running = status == RacerStatus.Running
-    val brake by rememberUpdatedState(onBrake)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(
-            onClick = if (running) onPause else onStart,
-            enabled = status != RacerStatus.Crashed,
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
-            modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 140.dp).testTag("racer_primary"),
-        ) {
-            Icon(if (running) AkaIcons.Pause else Icons.Filled.PlayArrow, contentDescription = null)
-            Spacer(Modifier.size(8.dp))
-            Text(when (status) { RacerStatus.Running -> "Pause"; RacerStatus.Paused -> "Resume"; else -> "Start" })
-        }
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (running) Color(0xFFB91C1C) else MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = Color.White,
-            modifier = Modifier
-                .heightIn(min = 52.dp)
-                .widthIn(min = 110.dp)
-                .testTag("racer_brake")
-                .semantics { contentDescription = "Brake, hold to slow down" }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        brake(true)
-                        waitForUpOrCancellation()
-                        brake(false)
+private fun GlassIcon(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(Glass).border(1.dp, GlassEdge, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+}
+
+@Composable
+private fun BoxScope.Hud(
+    game: RacerState,
+    view: RacerView,
+    accent: Color,
+    best: Int,
+    onBack: () -> Unit,
+    onPause: () -> Unit,
+    onRestart: () -> Unit,
+    onHelp: () -> Unit,
+    onSettings: () -> Unit,
+    onCamera: () -> Unit,
+) {
+    // Left: back, pause, restart, help, and the score under them.
+    Column(Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlassIcon("Back to games", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+            if (game.status == RacerStatus.Running) {
+                Surface(
+                    onClick = onPause,
+                    shape = RoundedCornerShape(20.dp),
+                    color = Glass,
+                    border = BorderStroke(1.dp, GlassEdge),
+                    modifier = Modifier.padding(horizontal = 2.dp).heightIn(min = 40.dp).testTag("racer_primary"),
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AkaIcons.Pause, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Pause", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
-                },
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                Text("BRAKE", fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                }
             }
+            GlassIcon("Restart", onRestart) { Icon(Icons.Filled.Refresh, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            GlassIcon("How to play", onHelp) { Text("?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        }
+        Row(
+            Modifier.padding(start = 6.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HudValue("SCORE", game.score.toString(), Color.White)
+            HudValue("DIST", formatKm(game.kilometres), Color.White)
+            HudValue("BEST", best.toString(), GamePanelColors.Gold)
+        }
+    }
+
+    // Middle: close-pass combos and the oncoming bonus.
+    Column(Modifier.align(Alignment.TopCenter).padding(top = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val popup = game.popups.lastOrNull()
+        if (game.combo >= 2 && game.status == RacerStatus.Running) {
+            Text(
+                "CLOSE PASS ×${game.combo.coerceAtMost(5)}" + (popup?.let { "  +${it.points}" } ?: ""),
+                color = Color(0xFFFDE047), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        } else if (popup != null) {
+            Text(
+                "+${popup.points}", color = Color(0xFFFDE047).copy(alpha = (1f - popup.age / 1.1f).coerceIn(0f, 1f)),
+                fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (game.inOncoming && game.status == RacerStatus.Running) {
+            Text("ONCOMING ×2", color = Color(0xFFFDE047), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+
+    // Right: the speed, big, then camera and settings.
+    Row(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                game.speed.toInt().toString(),
+                style = NumberStyle.copy(fontFamily = Inter, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White),
+            )
+            Text("KM/H", color = accent.copy(alpha = 0.95f), fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        GlassIcon(if (view == RacerView.Cockpit) "Switch to chase camera" else "Switch to cockpit camera", onCamera) {
+            Canvas(Modifier.size(20.dp)) {
+                val w = size.width
+                drawRoundRect(Color.White, Offset(0f, w * 0.28f), Size(w * 0.7f, w * 0.5f), CornerRadius(w * 0.1f))
+                drawPath(Path().apply { moveTo(w * 0.72f, w * 0.53f); lineTo(w, w * 0.3f); lineTo(w, w * 0.76f); close() }, Color.White)
+            }
+        }
+        GlassIcon("Game settings", onSettings) { Icon(Icons.Filled.Settings, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+@Composable
+private fun HudValue(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(value, style = NumberStyle.copy(fontFamily = Inter, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = color))
+    }
+}
+
+/** Two round buttons on the left: hold one to steer that way. */
+@Composable
+private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
+    val steering by rememberUpdatedState(onSteering)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        for (dir in listOf(-1f, 1f)) {
+            var down by remember { mutableStateOf(false) }
+            Box(
+                Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(if (down) Color(0xCC2B3445) else Color(0x80101620))
+                    .border(2.dp, Color.White.copy(alpha = if (down) 0.5f else 0.22f), CircleShape)
+                    .testTag(if (dir < 0) "racer_left" else "racer_right")
+                    .semantics { contentDescription = if (dir < 0) "Steer left, hold" else "Steer right, hold"; role = Role.Button }
+                    .pointerInput(dir) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            down = true
+                            steering(dir)
+                            waitForUpOrCancellation()
+                            down = false
+                            steering(0f)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(30.dp)) {
+                    val w = size.width
+                    val p = Path().apply {
+                        if (dir < 0) { moveTo(w * 0.15f, w * 0.5f); lineTo(w * 0.8f, w * 0.08f); lineTo(w * 0.8f, w * 0.92f) }
+                        else { moveTo(w * 0.85f, w * 0.5f); lineTo(w * 0.2f, w * 0.08f); lineTo(w * 0.2f, w * 0.92f) }
+                        close()
+                    }
+                    drawPath(p, Color.White.copy(alpha = 0.92f))
+                }
+            }
+        }
+    }
+}
+
+/** The brake and gas pedals, each working while held down. */
+@Composable
+private fun PedalPair(game: RacerState, onGas: (Boolean) -> Unit, onBrake: (Boolean) -> Unit, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+        Pedal("BRAKE", "racer_brake", "Brake, hold to slow down", 86, 72, game.braking, Color(0xFFE5484D), onBrake)
+        Pedal("GAS", "racer_gas", "Gas, hold to speed up", 66, 104, game.gas, Color(0xFF34D399), onGas)
+    }
+}
+
+@Composable
+private fun Pedal(label: String, tag: String, description: String, w: Int, h: Int, on: Boolean, glow: Color, onPress: (Boolean) -> Unit) {
+    val press by rememberUpdatedState(onPress)
+    Box(
+        Modifier
+            .size(w.dp, h.dp)
+            .testTag(tag)
+            .semantics { contentDescription = description; role = Role.Button }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    press(true)
+                    waitForUpOrCancellation()
+                    press(false)
+                }
+            },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val inset = if (on) 3f else 0f
+            val r = CornerRadius(size.width * 0.18f)
+            drawRoundRect(Color(0x99000000), Offset(0f, 4f), Size(size.width, size.height - 4f), r)
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFF6B717C), Color(0xFF2F333A))),
+                Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r,
+            )
+            // Rubber ridges.
+            val rows = (size.height / 14f).toInt().coerceAtLeast(3)
+            for (i in 1 until rows - 1) {
+                val y = inset + (size.height - 6f) * i / rows
+                drawRoundRect(Color(0xFF1B1E23), Offset(size.width * 0.16f, y), Size(size.width * 0.68f, 5f), CornerRadius(2.5f))
+            }
+            drawRoundRect(if (on) glow else Color.White.copy(alpha = 0.18f), Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r, style = androidx.compose.ui.graphics.drawscope.Stroke(if (on) 5f else 2f))
+        }
+        Text(
+            label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp,
+            modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.dp),
+        )
+    }
+}
+
+@Composable
+private fun StartPanel(game: RacerState, tilt: Boolean, accent: Color, onStart: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .widthIn(max = 360.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xD90E141E))
+            .border(1.dp, GlassEdge, RoundedCornerShape(18.dp))
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val paused = game.status == RacerStatus.Paused
+        if (!paused) Text("Highway Dash", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
+        Text(
+            if (paused) "PAUSED" else RoadScene.at(game.kilometres).title.uppercase() + " · " + game.mode.label,
+            color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+        )
+        Text(
+            if (paused) "Take a breath." else if (tilt) "Tilt the phone like a wheel to steer." else "Steer with the arrows, drive with the pedals.",
+            color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+        )
+        Button(
+            onClick = onStart,
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+            modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 170.dp).testTag("racer_primary"),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(if (paused) "Resume" else "Start", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun CrashPanel(game: RacerState, newBest: Boolean, accent: Color, onRestart: () -> Unit, onExit: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .widthIn(max = 420.dp)
+            .padding(16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xE60E141E))
+            .border(1.dp, GlassEdge, RoundedCornerShape(18.dp))
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            if (newBest) "Crashed — new best!" else "Crashed",
+            color = if (newBest) GamePanelColors.Gold else Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            "You scored ${game.score} in ${formatKm(game.kilometres)} on the ${if (game.mode == RoadMode.TwoWay) "two-way" else "one-way"} road, with ${plural(game.closePasses, "close pass", "close passes")}.",
+            color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onExit, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)), modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Back to games", color = Color.White)
+            }
+            Button(
+                onClick = onRestart,
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Play again", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -351,6 +684,13 @@ private fun RacerSettingsDialog(
     var volume by remember { mutableFloatStateOf(settings.sound.volume) }
     GameSettingsDialog(onDismiss = onDismiss) {
         SettingChoiceRow(
+            "Camera",
+            RacerView.entries.map { it.label },
+            settings.view.ordinal,
+            { onSave(RacerSettings.VIEW, RacerView.entries[it].name) },
+            note = if (settings.view == RacerView.Cockpit) "From the driver's seat" else "From just behind your car",
+        )
+        SettingChoiceRow(
             "Road",
             RoadMode.entries.map { it.label },
             settings.mode.ordinal,
@@ -365,8 +705,8 @@ private fun RacerSettingsDialog(
             { onSave(RacerSettings.CONTROLS, RacerControls.entries[it].name) },
             note = when {
                 !tiltAvailable -> "This phone has no motion sensor, so tilt can't be used"
-                settings.controls == RacerControls.Tilt -> "Tilt the phone left and right to steer. Dragging still works."
-                else -> "Drag left and right on the road to steer, or switch to TILT"
+                settings.controls == RacerControls.Tilt -> "Turn the phone like a steering wheel. The arrows still work."
+                else -> "Hold the arrows to steer, or drag on the road. Or switch to TILT"
             },
         )
         if (settings.controls == RacerControls.Tilt && tiltAvailable) {
@@ -391,7 +731,7 @@ private fun RacerSettingsDialog(
     }
 }
 
-/** The three cars side by side, drawn as they look on the road. */
+/** The three cars side by side, seen from behind. */
 @Composable
 private fun CarChoice(selected: RacerCar, onSelect: (RacerCar) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -409,10 +749,7 @@ private fun CarChoice(selected: RacerCar, onSelect: (RacerCar) -> Unit) {
                         .testTag("racer_car_${car.name}"),
                 ) {
                     Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Canvas(Modifier.size(width = 40.dp, height = 60.dp)) {
-                            val k = size.height / 22f
-                            drawPlayerCar(car, size.width / 2 / k, 11f, k)
-                        }
+                        Canvas(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp))) { drawCarPreview(car) }
                         Text(car.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.8f))
                     }
                 }
