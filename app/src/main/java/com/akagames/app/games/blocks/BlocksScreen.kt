@@ -1,5 +1,10 @@
 package com.akagames.app.games.blocks
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -165,7 +170,7 @@ object BlockEscapeGame {
             },
             stats = {
                 if (game != null) {
-                    StatChip("Level", "${game.level.pack.label} ${game.level.number}", accent)
+                    StatChip(game.level.pack.label, game.level.number.toString(), accent)
                     StatChip("Moves", game.moves.toString(), accent)
                     StatChip("Goal", game.level.minMoves.toString(), MaterialTheme.colorScheme.secondary)
                 } else {
@@ -345,28 +350,44 @@ private fun BlockPiece(b: Block, game: BlocksState, cellPx: Float, frame: Dp, ce
     )
 }
 
+/** One of a row of equal-width buttons. The label never wraps: it stays on one line and shrinks to fit. */
+@Composable
+private fun RowScope.ActionButton(
+    label: String,
+    icon: ImageVector?,
+    onClick: () -> Unit,
+    primary: Color? = null,
+    enabled: Boolean = true,
+    iconAfter: Boolean = false,
+    tag: String? = null,
+) {
+    val modifier = Modifier.weight(1f).heightIn(min = 48.dp).let { if (tag != null) it.testTag(tag) else it }
+    val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    // On narrow screens or with large text the words matter more than the icons.
+    val config = LocalConfiguration.current
+    val showIcon = icon != null && config.screenWidthDp / config.fontScale >= 380
+    val content: @Composable RowScope.() -> Unit = {
+        if (showIcon && icon != null && !iconAfter) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        if (showIcon && icon != null && iconAfter) { Spacer(Modifier.width(6.dp)); Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
+    }
+    if (primary != null) {
+        Button(
+            onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding,
+            colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = onAccentColor()),
+            content = content,
+        )
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding, content = content)
+    }
+}
+
 @Composable
 private fun PlayButtons(game: BlocksState, accent: Color, onUndo: () -> Unit, onHint: () -> Unit, onLevels: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = onUndo, enabled = game.history.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Undo")
-        }
-        Button(
-            onClick = onHint,
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
-            modifier = Modifier.heightIn(min = 48.dp).testTag("blocks_hint"),
-        ) {
-            Icon(Icons.Filled.Lightbulb, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Hint")
-        }
-        OutlinedButton(onClick = onLevels, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Levels")
-        }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        ActionButton("Undo", Icons.AutoMirrored.Filled.Undo, onUndo, enabled = game.history.isNotEmpty())
+        ActionButton("Hint", Icons.Filled.Lightbulb, onHint, primary = accent, tag = "blocks_hint")
+        ActionButton("Levels", Icons.AutoMirrored.Filled.List, onLevels)
     }
 }
 
@@ -397,24 +418,10 @@ private fun LevelComplete(game: BlocksState, accent: Color, next: BlocksLevel?, 
         )
     }
     Spacer(Modifier.size(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onReplay, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Filled.Replay, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Replay")
-        }
-        OutlinedButton(onClick = onLevels, modifier = Modifier.heightIn(min = 48.dp)) { Text("Levels") }
-        if (next != null) {
-            Button(
-                onClick = { onNext(next) },
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("blocks_next"),
-            ) {
-                Text("Next")
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-            }
-        }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButton("Replay", Icons.Filled.Replay, onReplay)
+        ActionButton("Levels", Icons.AutoMirrored.Filled.List, onLevels)
+        if (next != null) ActionButton("Next", Icons.AutoMirrored.Filled.ArrowForward, { onNext(next) }, primary = accent, iconAfter = true, tag = "blocks_next")
     }
 }
 

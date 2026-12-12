@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import com.akagames.app.theme.Inter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -257,16 +258,16 @@ private fun Road(game: RacerState, car: RacerCar, onSteer: (Float) -> Unit) {
             if (game.isOver) drawCrash(game.playerX, game.playerY, game.crashAge, k)
             for (p in game.popups) {
                 val alpha = (1f - p.age / 1.1f).coerceIn(0f, 1f)
-                val text = measurer.measure("+${p.points}", TextStyle(color = Color(0xFFFDE047).copy(alpha = alpha), fontSize = 18.sp, fontWeight = FontWeight.Black))
+                val text = measurer.measure("+${p.points}", TextStyle(fontFamily = Inter, color = Color(0xFFFDE047).copy(alpha = alpha), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold))
                 translate(p.x * k - text.size.width / 2, p.y * k - text.size.height / 2) { drawText(text) }
             }
             if (game.combo >= 2 && game.status == RacerStatus.Running) {
-                val text = measurer.measure("CLOSE PASS ×${game.combo.coerceAtMost(5)}", TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                val text = measurer.measure("CLOSE PASS ×${game.combo.coerceAtMost(5)}", TextStyle(fontFamily = Inter, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold))
                 drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(size.width / 2 - text.size.width / 2 - 8f, 10f), androidx.compose.ui.geometry.Size(text.size.width + 16f, text.size.height + 6f), androidx.compose.ui.geometry.CornerRadius(12f))
                 translate(size.width / 2 - text.size.width / 2, 13f) { drawText(text) }
             }
             if (game.inOncoming && game.status == RacerStatus.Running) {
-                val text = measurer.measure("ONCOMING ×2", TextStyle(color = Color(0xFFFDE047), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                val text = measurer.measure("ONCOMING ×2", TextStyle(fontFamily = Inter, color = Color(0xFFFDE047), fontSize = 11.sp, fontWeight = FontWeight.Bold))
                 translate(8f, size.height - text.size.height - 8f) { drawText(text) }
             }
         }
@@ -275,7 +276,7 @@ private fun Road(game: RacerState, car: RacerCar, onSteer: (Float) -> Unit) {
             "${game.speed.toInt()}",
             color = Color.White,
             fontSize = 26.sp,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 22.dp),
         )
         Text("KM/H", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp))
@@ -327,7 +328,7 @@ private fun Pedals(status: RacerStatus, accent: Color, onStart: () -> Unit, onPa
                 },
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                Text("BRAKE", fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("BRAKE", fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
             }
         }
     }

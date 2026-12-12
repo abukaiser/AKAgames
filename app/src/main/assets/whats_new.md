@@ -1,3 +1,9 @@
+## 1.1.1
+- A cleaner, more grown-up look: the app now uses its own modern font (Inter) on every phone, instead of the phone's system font.
+- Spades has new cards: classic corner numbers with crisp suit shapes, a large suit in the middle and framed court cards. The table, score panels, bid buttons and speech bubbles are calmer and easier to read.
+- Game settings popups have a sleek dark style.
+- Block Escape's buttons always fit: on narrow phones the labels no longer break onto several lines.
+
 ## 1.1.0
 - New game: Highway Dash. Race down a busy four-lane highway, weave through cars, vans, trucks and buses, and score bonus points for close passes. Choose one-way or two-way traffic, three cars, and touch or tilt steering.
 - New game: Block Escape. Slide the wooden blocks aside to free the red block, across 60 levels in five packs from Beginner to Expert, with stars, undo and hints.
