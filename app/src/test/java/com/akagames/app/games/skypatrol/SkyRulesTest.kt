@@ -273,9 +273,9 @@ class SkyRulesTest {
     }
 
     @Test fun `every level has scenery and a boss name, and they come round again`() {
-        assertEquals(SkyScene.Coast, SkyScene.forLevel(1))
+        assertEquals(SkyScene.Valley, SkyScene.forLevel(1))
         assertEquals(SkyScene.Desert, SkyScene.forLevel(2))
-        assertEquals(SkyScene.Coast, SkyScene.forLevel(SkyScene.entries.size + 1))
+        assertEquals(SkyScene.Valley, SkyScene.forLevel(SkyScene.entries.size + 1))
         assertEquals(SkyScene.entries.size, (1..SkyScene.entries.size).map { bossName(it) }.toSet().size)
     }
 
