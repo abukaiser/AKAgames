@@ -1,0 +1,201 @@
+package com.akagames.app.sound
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** Every sound effect in the app. [gain] balances them against each other (the shot is heard often, so it is quiet). */
+enum class Sfx(val gain: Float) {
+    // Sky Patrol
+    Shoot(0.22f),
+    EnemyHit(0.35f),
+    Explode(0.75f),
+    PowerUp(0.7f),
+    PlayerHit(0.85f),
+    Wave(0.6f),
+    GameOver(0.8f),
+
+    // Spades
+    Deal(0.55f),
+    CardPlay(0.65f),
+    Bid(0.5f),
+    YourTurn(0.45f),
+    TrickWin(0.6f),
+    TrickLose(0.5f),
+    HandWin(0.7f),
+    HandLose(0.6f),
+    GameWin(0.8f),
+
+    // Settings
+    Click(0.45f),
+}
+
+/**
+ * Builds the sound effects from tones and noise, so the app ships no audio files. Pure Kotlin:
+ * [render] gives mono samples in -1..1 at [RATE] Hz, [wav] packs them as a 16-bit WAV file.
+ */
+object SfxSynth {
+    const val RATE = 22050
+
+    private enum class Wave { Sine, Square, Triangle }
+
+    private class Buffer(seconds: Float) {
+        val data = FloatArray((seconds * RATE).toInt() + 1)
+
+        fun add(at: Float, sound: FloatArray, volume: Float = 1f) {
+            val start = (at * RATE).toInt()
+            for (i in sound.indices) {
+                val j = start + i
+                if (j in data.indices) data[j] += sound[i] * volume
+            }
+        }
+    }
+
+    /** A tone gliding from [f0] to [f1] Hz with a quick attack and an exponential [decay] per second. */
+    private fun tone(f0: Float, f1: Float, seconds: Float, wave: Wave = Wave.Sine, decay: Float = 6f, attack: Float = 0.004f): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            val f = f0 * (f1 / f0).pow(t / seconds)
+            phase += 2 * PI * f / RATE
+            val p = (phase / (2 * PI)) % 1.0
+            val v = when (wave) {
+                Wave.Sine -> sin(phase).toFloat()
+                Wave.Square -> if (p < 0.5) 0.6f else -0.6f
+                Wave.Triangle -> (4 * abs(p - 0.5) - 1).toFloat()
+            }
+            val env = (t / attack).coerceAtMost(1f) * exp(-decay * t) * (1f - t / seconds).coerceAtLeast(0f).pow(0.3f)
+            out[i] = v * env
+        }
+        return out
+    }
+
+    /** A bell: a sine with a soft octave-and-a-fifth overtone. */
+    private fun bell(f: Float, seconds: Float, decay: Float = 7f): FloatArray {
+        val a = tone(f, f, seconds, decay = decay)
+        val b = tone(f * 3f, f * 3f, seconds, decay = decay * 2.2f)
+        return FloatArray(a.size) { a[it] + b[it] * 0.25f }
+    }
+
+    /** Low-passed noise: a small [smooth] is dull (an explosion), a large one is bright (a click). */
+    private fun noise(seconds: Float, smooth: Float, decay: Float, random: Random): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        var y = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            y += smooth * ((random.nextFloat() * 2f - 1f) - y)
+            out[i] = y * exp(-decay * t) * (1f - t / seconds).coerceAtLeast(0f)
+        }
+        return out
+    }
+
+    /** The samples of [sfx], normalised to a peak of 0.9. Seeded, so every build sounds the same. */
+    fun render(sfx: Sfx): FloatArray {
+        val random = Random(sfx.ordinal + 7)
+        val b: Buffer
+        when (sfx) {
+            Sfx.Shoot -> {
+                b = Buffer(0.09f)
+                b.add(0f, tone(1500f, 520f, 0.08f, Wave.Square, decay = 30f))
+                b.add(0f, noise(0.03f, 0.7f, 60f, random), 0.3f)
+            }
+            Sfx.EnemyHit -> {
+                b = Buffer(0.06f)
+                b.add(0f, noise(0.05f, 0.6f, 50f, random))
+                b.add(0f, tone(900f, 520f, 0.05f, decay = 40f), 0.5f)
+            }
+            Sfx.Explode -> {
+                b = Buffer(0.55f)
+                b.add(0f, noise(0.5f, 0.09f, 6f, random))
+                b.add(0f, tone(130f, 40f, 0.4f, decay = 6f), 0.7f)
+            }
+            Sfx.PowerUp -> {
+                b = Buffer(0.4f)
+                listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.065f, tone(f, f, 0.14f, Wave.Triangle, decay = 14f)) }
+            }
+            Sfx.PlayerHit -> {
+                b = Buffer(0.4f)
+                b.add(0f, tone(320f, 70f, 0.35f, Wave.Square, decay = 6f), 0.7f)
+                b.add(0f, noise(0.3f, 0.15f, 9f, random))
+            }
+            Sfx.Wave -> {
+                b = Buffer(0.5f)
+                b.add(0f, tone(440f, 440f, 0.16f, Wave.Triangle, decay = 8f))
+                b.add(0.15f, tone(660f, 660f, 0.32f, Wave.Triangle, decay = 5f))
+                b.add(0.15f, tone(990f, 990f, 0.32f, decay = 7f), 0.35f)
+            }
+            Sfx.GameOver -> {
+                b = Buffer(0.95f)
+                listOf(523f, 415f, 330f, 262f).forEachIndexed { i, f -> b.add(i * 0.18f, tone(f, f * 0.98f, 0.3f, Wave.Triangle, decay = 5f)) }
+            }
+            Sfx.Deal -> {
+                b = Buffer(0.32f)
+                repeat(5) { i -> b.add(i * 0.06f, noise(0.03f, 0.55f, 80f, random)) }
+            }
+            Sfx.CardPlay -> {
+                b = Buffer(0.16f)
+                b.add(0f, noise(0.12f, 0.35f, 22f, random))
+                b.add(0.03f, tone(190f, 90f, 0.07f, decay = 35f), 0.6f)
+            }
+            Sfx.Bid -> {
+                b = Buffer(0.12f)
+                b.add(0f, tone(820f, 600f, 0.07f, decay = 45f))
+                b.add(0f, noise(0.015f, 0.8f, 120f, random), 0.4f)
+            }
+            Sfx.YourTurn -> {
+                b = Buffer(0.5f)
+                b.add(0f, bell(880f, 0.45f, decay = 7f))
+            }
+            Sfx.TrickWin -> {
+                b = Buffer(0.45f)
+                b.add(0f, bell(784f, 0.2f, decay = 12f))
+                b.add(0.11f, bell(1047f, 0.32f, decay = 8f))
+            }
+            Sfx.TrickLose -> {
+                b = Buffer(0.45f)
+                b.add(0f, bell(523f, 0.2f, decay = 12f))
+                b.add(0.11f, bell(440f, 0.32f, decay = 9f))
+            }
+            Sfx.HandWin -> {
+                b = Buffer(0.9f)
+                listOf(523f, 659f, 784f).forEachIndexed { i, f -> b.add(i * 0.09f, tone(f, f, 0.18f, Wave.Triangle, decay = 9f)) }
+                listOf(1047f, 784f, 659f).forEach { f -> b.add(0.27f, tone(f, f, 0.6f, Wave.Triangle, decay = 4f), 0.5f) }
+            }
+            Sfx.HandLose -> {
+                b = Buffer(0.75f)
+                listOf(392f, 330f, 262f).forEachIndexed { i, f -> b.add(i * 0.16f, tone(f, f * 0.97f, 0.3f, Wave.Triangle, decay = 6f)) }
+            }
+            Sfx.GameWin -> {
+                b = Buffer(1.5f)
+                listOf(523f, 523f, 523f, 659f).forEachIndexed { i, f -> b.add(i * 0.12f, tone(f, f, 0.14f, Wave.Square, decay = 12f), 0.6f) }
+                listOf(1047f, 784f, 659f, 523f).forEach { f -> b.add(0.5f, tone(f, f, 0.95f, Wave.Triangle, decay = 2.5f), 0.45f) }
+            }
+            Sfx.Click -> {
+                b = Buffer(0.05f)
+                b.add(0f, tone(1200f, 1000f, 0.04f, decay = 60f))
+            }
+        }
+        val peak = b.data.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return FloatArray(b.data.size) { b.data[it] / peak * 0.9f }
+    }
+
+    /** 16-bit mono PCM WAV of [samples] (each in -1..1). */
+    fun wav(samples: FloatArray): ByteArray {
+        val dataBytes = samples.size * 2
+        val out = ByteArray(44 + dataBytes)
+        fun str(at: Int, s: String) = s.forEachIndexed { i, c -> out[at + i] = c.code.toByte() }
+        fun int(at: Int, v: Int) { for (i in 0..3) out[at + i] = (v shr (8 * i)).toByte() }
+        fun short(at: Int, v: Int) { out[at] = v.toByte(); out[at + 1] = (v shr 8).toByte() }
+        str(0, "RIFF"); int(4, 36 + dataBytes); str(8, "WAVE")
+        str(12, "fmt "); int(16, 16); short(20, 1); short(22, 1); int(24, RATE); int(28, RATE * 2); short(32, 2); short(34, 16)
+        str(36, "data"); int(40, dataBytes)
+        samples.forEachIndexed { i, s -> short(44 + i * 2, (s.coerceIn(-1f, 1f) * 32767).toInt()) }
+        return out
+    }
+}

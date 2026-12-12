@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-data class SpadesUiState(val game: SpadesState, val wins: Int? = null)
+/** [deal] counts the deals since the screen opened, so the table can animate each new one. */
+data class SpadesUiState(val game: SpadesState, val wins: Int? = null, val deal: Int = 0)
 
 /**
  * A Spades game against three computer players. The computer seats bid and play by themselves, a
@@ -21,9 +22,20 @@ data class SpadesUiState(val game: SpadesState, val wins: Int? = null)
 class SpadesViewModel(
     private val records: GameRecordStore,
     private val random: Random,
-    private val thinkMillis: Long = THINK_MS,
-    private val trickMillis: Long = TRICK_MS,
+    thinkMillis: Long = THINK_MS,
+    trickMillis: Long = TRICK_MS,
 ) : ViewModel() {
+    /** How long a computer player takes to bid or play. */
+    var thinkMillis: Long = thinkMillis
+        private set
+
+    /** How long a finished trick stays on the table before it is collected. */
+    var trickMillis: Long = trickMillis
+        private set
+
+    /** The target for new games, from the game's settings. */
+    private var target = SpadesRules.DEFAULT_TARGET
+
     private val _state = MutableStateFlow(SpadesUiState(SpadesRules.newGame(random)))
     val state: StateFlow<SpadesUiState> = _state.asStateFlow()
 
@@ -82,15 +94,33 @@ class SpadesViewModel(
 
     fun nextHand() {
         if (game.phase != SpadesPhase.HandOver) return
-        set(SpadesRules.nextHand(game, random))
+        _state.update { it.copy(game = SpadesRules.nextHand(game, random), deal = it.deal + 1) }
         drive()
     }
 
-    /** A new game, to [target] points (the current target by default). */
-    fun restart(target: Int = game.target) {
+    /** A new game, to [target] points (the target from the settings by default). */
+    fun restart(target: Int = this.target) {
         driver?.cancel()
-        _state.value = SpadesUiState(SpadesRules.newGame(random, target))
+        this.target = target
+        _state.update { SpadesUiState(SpadesRules.newGame(random, target), deal = it.deal + 1) }
         drive()
+    }
+
+    /** Game speed: takes effect from the next move. */
+    fun setSpeed(thinkMillis: Long, trickMillis: Long) {
+        this.thinkMillis = thinkMillis
+        this.trickMillis = trickMillis
+    }
+
+    /**
+     * The target for new games. A game where you haven't bid yet starts again at once with it;
+     * a game in progress keeps its own target.
+     */
+    fun setTarget(target: Int) {
+        this.target = target
+        val g = game
+        val fresh = g.handNumber == 1 && g.phase == SpadesPhase.Bidding && g.bids[SpadesRules.YOU] == null
+        if (fresh && g.target != target) restart(target)
     }
 
     companion object {

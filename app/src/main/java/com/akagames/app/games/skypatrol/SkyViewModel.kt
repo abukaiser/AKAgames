@@ -20,6 +20,9 @@ class SkyViewModel(
     private val records: GameRecordStore,
     private val random: Random,
 ) : ViewModel() {
+    private var difficulty = SkyDifficulty.Normal
+    private var height = SkyRules.HEIGHT
+
     private val _state = MutableStateFlow(SkyUiState(SkyRules.newGame()))
     val state: StateFlow<SkyUiState> = _state.asStateFlow()
 
@@ -55,7 +58,20 @@ class SkyViewModel(
     fun restart() {
         loop?.cancel()
         loop = null
-        _state.value = SkyUiState(SkyRules.newGame())
+        _state.value = SkyUiState(SkyRules.newGame(difficulty, height))
+    }
+
+    /**
+     * Sets the difficulty and field height for new rounds. A round that hasn't started yet is set up
+     * again at once; a round in progress keeps its own until the next one.
+     */
+    fun configure(difficulty: SkyDifficulty, height: Float) {
+        this.difficulty = difficulty
+        this.height = height
+        val game = _state.value.game
+        if (game.status == SkyStatus.Ready && (game.difficulty != difficulty || game.height != height.coerceIn(SkyRules.HEIGHT, SkyRules.MAX_HEIGHT))) {
+            _state.value = SkyUiState(SkyRules.newGame(difficulty, height))
+        }
     }
 
     private fun startLoop() {
@@ -75,7 +91,7 @@ class SkyViewModel(
 
     private suspend fun onRoundEnded(final: SkyState) {
         if (final.score <= 0) return
-        val best = records.submitResult(SkyPatrolGame.ID, final.score, ScoreDirection.HigherIsBetter)
+        val best = records.submitResult(SkyPatrolGame.recordId(final.difficulty), final.score, ScoreDirection.HigherIsBetter)
         _state.update { if (it.game === final) it.copy(newBest = best) else it }
     }
 

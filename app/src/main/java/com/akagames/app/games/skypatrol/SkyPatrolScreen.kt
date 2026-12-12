@@ -1,30 +1,52 @@
 package com.akagames.app.games.skypatrol
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -34,23 +56,47 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
+import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.ui.AkaIcons
+import com.akagames.app.ui.GameControls
+import com.akagames.app.ui.GameHaptics
+import com.akagames.app.ui.GamePanelColors
 import com.akagames.app.ui.GameScaffold
+import com.akagames.app.ui.GameSettingsDialog
+import com.akagames.app.ui.GameSound
+import com.akagames.app.ui.ImmersiveMode
+import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.ResultKind
 import com.akagames.app.ui.RoundResult
+import com.akagames.app.ui.SettingChoiceRow
+import com.akagames.app.ui.SettingLinkRow
+import com.akagames.app.ui.SettingSection
+import com.akagames.app.ui.SoundSettingRows
 import com.akagames.app.ui.StatChip
+import com.akagames.app.ui.appContainer
 import com.akagames.app.ui.gameViewModel
 import com.akagames.app.ui.onAccentColor
 import com.akagames.app.ui.rememberBest
+import com.akagames.app.ui.rememberGameHaptics
+import com.akagames.app.ui.rememberGamePrefs
+import com.akagames.app.ui.rememberGameSound
+import kotlinx.coroutines.launch
 
 object SkyPatrolGame {
     const val ID = "skypatrol"
@@ -61,19 +107,73 @@ object SkyPatrolGame {
         "Catch the falling W for stronger guns (up to four levels) and + to repair a life.",
         "Getting hit or ramming a plane costs a life and a gun level, then you're shielded for a moment. Three lives in all.",
         "Waves get bigger and faster. Pause any time; leaving the app pauses too.",
+        "Tap the gear for settings: difficulty (each keeps its own best), your plane, full screen, sound and vibration.",
     )
+
+    /** Normal keeps the original key, so bests from before difficulty levels still count. */
+    fun recordId(difficulty: SkyDifficulty) = if (difficulty == SkyDifficulty.Normal) ID else "${ID}_${difficulty.name.lowercase()}"
+
+    /** "Best: Easy 900 · Normal 1,200" once an Easy or Hard best exists; otherwise the plain best line. */
+    fun bestSummary(bests: Map<String, Int>): String? {
+        if (SkyDifficulty.entries.none { it != SkyDifficulty.Normal && bests[recordId(it)] != null }) return null
+        val parts = SkyDifficulty.entries.mapNotNull { d -> bests[recordId(d)]?.let { "${d.label} $it" } }
+        return "Best: " + parts.joinToString(" · ")
+    }
 
     @Composable
     fun Screen(onExit: () -> Unit) {
         val vm = gameViewModel { SkyViewModel(it.records, it.random) }
         val ui by vm.state.collectAsStateWithLifecycle()
-        val best by rememberBest(ID)
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
         val game = ui.game
+        val best by rememberBest(recordId(game.difficulty))
+        val bestShown = maxOf(best ?: 0, if (game.isOver) game.score else 0)
+
+        val prefs by rememberGamePrefs(ID)
+        val settings = SkySettings.from(prefs ?: emptyMap())
+        val container = appContainer()
+        val scope = rememberCoroutineScope()
+        fun save(key: String, value: String) {
+            scope.launch { container.gamePrefs.set(ID, key, value) }
+        }
+        val sound = rememberGameSound(settings.sound.on, settings.sound.volume)
+        val haptics = rememberGameHaptics()
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        val full = settings.fullScreen
+
+        // The field is taller in full screen; it's set up once the settings have loaded.
+        var fullHeight by remember { mutableFloatStateOf(SkyRules.HEIGHT) }
+        LaunchedEffect(prefs != null, settings.difficulty, full, fullHeight) {
+            if (prefs != null) vm.configure(settings.difficulty, if (full) fullHeight else SkyRules.HEIGHT)
+        }
 
         // Action stops whenever the app leaves the foreground and stays paused on return.
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
+        ImmersiveMode(full)
+        SkySoundEffects(game, sound, haptics)
+
+        val primary = { if (game.status == SkyStatus.Running) vm.pause() else vm.start() }
+        val openSettings = {
+            vm.pause()
+            showSettings = true
+        }
+        val settingsDialog: @Composable (GameControls) -> Unit = { controls ->
+            if (showSettings) {
+                SkySettingsDialog(
+                    settings = settings,
+                    accent = accent,
+                    roundActive = game.status == SkyStatus.Running || game.status == SkyStatus.Paused,
+                    haptics = LocalAppSettings.current.haptics,
+                    onSave = ::save,
+                    onHaptics = { on -> scope.launch { container.settings.setHaptics(on) } },
+                    onPreview = { volume -> sound.preview(Sfx.PowerUp, volume) },
+                    onHelp = { showSettings = false; controls.showHelp() },
+                    onNewGame = { showSettings = false; controls.requestRestart() },
+                    onDismiss = { showSettings = false },
+                )
+            }
+        }
 
         GameScaffold(
             title = definition.title,
@@ -84,12 +184,13 @@ object SkyPatrolGame {
                 RoundResult(
                     ResultKind.Loss,
                     if (ui.newBest) "Shot down — new best!" else "Shot down",
-                    "You scored ${game.score} and reached wave ${game.wave}.",
+                    "You scored ${game.score} and reached wave ${game.wave} on ${game.difficulty.label}.",
                 )
             } else null,
             onRestart = vm::restart,
             onExit = onExit,
             onInterrupt = vm::pause,
+            fullBleed = full,
             hint = when (game.status) {
                 SkyStatus.Ready -> "Drag on the sky to fly. Your plane fires by itself."
                 SkyStatus.Paused -> "Paused — press Resume when you're ready."
@@ -99,17 +200,192 @@ object SkyPatrolGame {
                 StatChip("Score", game.score.toString(), accent)
                 StatChip("Wave", game.wave.toString(), accent)
                 StatChip("Lives", "♥".repeat(game.lives).ifEmpty { "0" }, Color(0xFFF43F5E))
-                StatChip("Best", maxOf(best ?: 0, if (game.isOver) game.score else 0).toString(), MaterialTheme.colorScheme.secondary)
+                StatChip("Best", bestShown.toString(), MaterialTheme.colorScheme.secondary)
             },
-            controls = { Controls(game.status, accent, vm::start, vm::pause) },
+            actions = { controls ->
+                IconButton(onClick = openSettings) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
+                settingsDialog(controls)
+            },
+            topBar = if (full) {
+                { controls ->
+                    SkyHud(game, bestShown, accent, controls.requestLeave, primary, openSettings)
+                    settingsDialog(controls)
+                }
+            } else null,
+            controls = { if (!full) Controls(game.status, accent, vm::start, vm::pause) },
         ) { _ ->
-            Sky(game, accent, vm::moveBy)
+            Sky(
+                game = game,
+                accent = accent,
+                plane = settings.plane,
+                fullScreen = full,
+                onMove = vm::moveBy,
+                onFieldHeight = { fullHeight = it },
+                onPrimary = primary,
+            )
+        }
+    }
+}
+
+/** The sounds for what happened between two frames. A new round (the totals went down) is silent. */
+internal fun skySounds(before: SkyState, after: SkyState): List<Sfx> = buildList {
+    if (after.volleys < before.volleys || after.time < before.time) return@buildList
+    if (before.status == SkyStatus.Ready && after.status == SkyStatus.Running) add(Sfx.Wave)
+    if (after.volleys > before.volleys) add(Sfx.Shoot)
+    if (after.kills > before.kills) add(Sfx.Explode) else if (after.hits > before.hits) add(Sfx.EnemyHit)
+    if (after.pickups > before.pickups) add(Sfx.PowerUp)
+    if (after.playerHits > before.playerHits) add(Sfx.PlayerHit)
+    if (after.wave > before.wave) add(Sfx.Wave)
+    if (after.isOver && !before.isOver) add(Sfx.GameOver)
+}
+
+@Composable
+private fun SkySoundEffects(game: SkyState, sound: GameSound, haptics: GameHaptics) {
+    val last = remember { arrayOfNulls<SkyState>(1) }
+    SideEffect {
+        val before = last[0]
+        last[0] = game
+        if (before != null && before !== game) {
+            skySounds(before, game).forEach(sound::play)
+            if (game.playerHits > before.playerHits && game.volleys >= before.volleys) haptics.tick()
+        }
+    }
+}
+
+/** Full screen: one line at the top with Back, the score boxes, Pause/Start and the settings gear. */
+@Composable
+private fun SkyHud(game: SkyState, best: Int, accent: Color, onBack: () -> Unit, onPrimary: () -> Unit, onSettings: () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp).testTag("sky_hud"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to games")
+            }
+            HudBox("Score", game.score.toString(), accent, Modifier.weight(1.25f))
+            HudBox("Wave", game.wave.toString(), accent, Modifier.weight(0.9f))
+            HudBox("Lives", "♥".repeat(game.lives).ifEmpty { "0" }, Color(0xFFF43F5E), Modifier.weight(1f))
+            HudBox("Best", best.toString(), MaterialTheme.colorScheme.secondary, Modifier.weight(1.15f))
+            val running = game.status == SkyStatus.Running
+            IconButton(onClick = onPrimary, enabled = !game.isOver, modifier = Modifier.size(44.dp)) {
+                Icon(if (running) AkaIcons.Pause else Icons.Filled.PlayArrow, contentDescription = if (running) "Pause" else "Start")
+            }
+            IconButton(onClick = onSettings, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = "Game settings")
+            }
         }
     }
 }
 
 @Composable
-private fun Sky(game: SkyState, accent: Color, onMove: (Float, Float) -> Unit) {
+private fun HudBox(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 2.dp, vertical = 3.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label.uppercase(), fontSize = 9.sp, lineHeight = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        BasicText(
+            value,
+            style = TextStyle(color = color, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 17.sp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SkySettingsDialog(
+    settings: SkySettings,
+    accent: Color,
+    roundActive: Boolean,
+    haptics: Boolean,
+    onSave: (String, String) -> Unit,
+    onHaptics: (Boolean) -> Unit,
+    onPreview: (Float) -> Unit,
+    onHelp: () -> Unit,
+    onNewGame: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The slider moves freely and is saved when released.
+    var volume by remember { mutableFloatStateOf(settings.sound.volume) }
+    GameSettingsDialog(onDismiss = onDismiss) {
+        SettingChoiceRow(
+            "Difficulty",
+            SkyDifficulty.entries.map { it.label },
+            settings.difficulty.ordinal,
+            { onSave(SkySettings.DIFFICULTY, SkyDifficulty.entries[it].name) },
+            note = if (roundActive) "Applies from your next game" else "Each level keeps its own best",
+        )
+        PlaneChoice(settings.plane, accent) { onSave(SkySettings.PLANE, it.name) }
+        SettingChoiceRow(
+            "Full screen",
+            listOf("ON", "OFF"),
+            if (settings.fullScreen) 0 else 1,
+            { onSave(SkySettings.FULL_SCREEN, if (it == 0) "on" else "off") },
+            note = "Scores and buttons in one line at the top",
+        )
+        SoundSettingRows(
+            sound = settings.sound.copy(volume = volume),
+            onSound = { onSave("sound", if (it) "on" else "off") },
+            onVolume = { volume = it },
+            onPreview = { onSave("volume", volume.toString()); onPreview(volume) },
+            haptics = haptics,
+            onHaptics = onHaptics,
+        )
+        SettingSection("How to play")
+        SettingLinkRow("Rules", onHelp)
+        SettingLinkRow("New game", onNewGame)
+    }
+}
+
+/** The three planes side by side, drawn as they look in the game. */
+@Composable
+private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text("Plane", fontSize = 18.sp, color = Color.White.copy(alpha = 0.92f))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SkyPlane.entries.forEach { plane ->
+                val on = plane == selected
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF1E3A6E),
+                    border = BorderStroke(if (on) 3.dp else 1.dp, if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.2f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .selectable(selected = on, role = Role.RadioButton) { onSelect(plane) }
+                        .testTag("sky_plane_${plane.name}"),
+                ) {
+                    Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.size(48.dp)) {
+                            val k = size.width / 16f
+                            drawPlane(plane, Vec(8f, 8f), k, accent, 1f)
+                        }
+                        Text(plane.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.8f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sky(
+    game: SkyState,
+    accent: Color,
+    plane: SkyPlane,
+    fullScreen: Boolean,
+    onMove: (Float, Float) -> Unit,
+    onFieldHeight: (Float) -> Unit,
+    onPrimary: () -> Unit,
+) {
     val dark = LocalDarkTheme.current
     val top = if (dark) Color(0xFF0B1A3A) else Color(0xFF7CC4F5)
     val bottom = if (dark) Color(0xFF1E3A6E) else Color(0xFFD8EEFC)
@@ -120,56 +396,70 @@ private fun Sky(game: SkyState, accent: Color, onMove: (Float, Float) -> Unit) {
             SkyStatus.Paused -> " Paused."
             else -> ""
         }
-    Box(
-        Modifier
-            // As tall as the space allows, unless that would be wider than the screen.
-            .aspectRatio(SkyRules.WIDTH / SkyRules.HEIGHT, matchHeightConstraintsFirst = true)
-            .clip(MaterialTheme.shapes.medium)
+    val sizing = if (fullScreen) {
+        Modifier.fillMaxSize()
+    } else {
+        // As tall as the space allows, unless that would be wider than the screen.
+        Modifier.aspectRatio(SkyRules.WIDTH / game.height, matchHeightConstraintsFirst = true)
+    }
+    BoxWithConstraints(
+        sizing
+            .clip(if (fullScreen) RoundedCornerShape(0.dp) else MaterialTheme.shapes.medium)
             .testTag("sky_board")
             .semantics { contentDescription = description }
-            .pointerInput(onMove) {
+            .pointerInput(onMove, game.height) {
                 detectDragGestures { change, amount ->
                     change.consume()
-                    val scale = SkyRules.WIDTH / size.width
-                    onMove(amount.x * scale, amount.y * scale)
+                    val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
+                    onMove(amount.x / k, amount.y / k)
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
+        if (fullScreen) {
+            // Fill the screen: the field is as tall as the screen's shape allows.
+            val wanted = (SkyRules.WIDTH * maxHeight.value / maxWidth.value).coerceIn(SkyRules.HEIGHT, SkyRules.MAX_HEIGHT)
+            val rounded = kotlin.math.floor(wanted)
+            LaunchedEffect(rounded) { onFieldHeight(rounded) }
+        }
         Canvas(Modifier.fillMaxSize()) {
-            val k = size.width / SkyRules.WIDTH
             drawRect(Brush.verticalGradient(listOf(top, bottom)))
-            // Clouds drift down to give a sense of flying forward.
-            for (i in 0 until 7) {
-                val y = ((i * 23f + game.time * (8f + i % 3 * 4f)) % (SkyRules.HEIGHT + 30f)) - 15f
-                val x = (i * 37f + 11f) % SkyRules.WIDTH
-                val w = 14f + (i * 7) % 12
-                drawOval(cloud, Offset((x - w / 2) * k, y * k), Size(w * k, w * 0.45f * k))
-                drawOval(cloud, Offset((x - w / 4) * k, (y - w * 0.18f) * k), Size(w * 0.55f * k, w * 0.4f * k))
-            }
-            game.powerUps.forEach { p -> drawPowerUp(p, k) }
-            game.shots.forEach { s ->
-                drawRoundRect(
-                    Color(0xFFFDE047),
-                    topLeft = Offset((s.pos.x - 0.6f) * k, (s.pos.y - 2f) * k),
-                    size = Size(1.2f * k, 4f * k),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.6f * k),
-                )
-            }
-            game.enemies.forEach { e -> drawEnemy(e, k) }
-            game.enemyShots.forEach { s ->
-                drawCircle(Color(0xFFFF6B9A), radius = 1.3f * k, center = Offset(s.pos.x * k, s.pos.y * k))
-                drawCircle(Color.White, radius = 0.6f * k, center = Offset(s.pos.x * k, s.pos.y * k))
-            }
-            val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)
-            if (!game.isOver) drawPlayer(game.player, k, accent, alpha = if (blink) 0.4f else 1f)
-            if (game.shielded > 0f && !game.isOver) {
-                drawCircle(Color.White.copy(alpha = 0.5f), radius = 7f * k, center = Offset(game.player.x * k, game.player.y * k), style = Stroke(1.2f * k))
-            }
-            game.explosions.forEach { x ->
-                val t = x.age / 0.5f
-                drawCircle(Color(0xFFFBBF24).copy(alpha = (1f - t) * 0.9f), radius = x.size * (0.4f + t) * k, center = Offset(x.pos.x * k, x.pos.y * k))
-                drawCircle(Color(0xFFF97316).copy(alpha = (1f - t)), radius = x.size * (0.2f + t * 0.6f) * k, center = Offset(x.pos.x * k, x.pos.y * k))
+            val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
+            val ox = (size.width - SkyRules.WIDTH * k) / 2
+            val oy = (size.height - game.height * k) / 2
+            translate(ox, oy) {
+                // Clouds drift down to give a sense of flying forward.
+                for (i in 0 until 7 + (game.height / 40).toInt()) {
+                    val y = ((i * 23f + game.time * (8f + i % 3 * 4f)) % (game.height + 30f)) - 15f
+                    val x = (i * 37f + 11f) % SkyRules.WIDTH
+                    val w = 14f + (i * 7) % 12
+                    drawOval(cloud, Offset((x - w / 2) * k, y * k), Size(w * k, w * 0.45f * k))
+                    drawOval(cloud, Offset((x - w / 4) * k, (y - w * 0.18f) * k), Size(w * 0.55f * k, w * 0.4f * k))
+                }
+                game.powerUps.forEach { p -> drawPowerUp(p, k) }
+                game.shots.forEach { s ->
+                    drawRoundRect(
+                        Color(0xFFFDE047),
+                        topLeft = Offset((s.pos.x - 0.6f) * k, (s.pos.y - 2f) * k),
+                        size = Size(1.2f * k, 4f * k),
+                        cornerRadius = CornerRadius(0.6f * k),
+                    )
+                }
+                game.enemies.forEach { e -> drawEnemy(e, k) }
+                game.enemyShots.forEach { s ->
+                    drawCircle(Color(0xFFFF6B9A), radius = 1.3f * k, center = Offset(s.pos.x * k, s.pos.y * k))
+                    drawCircle(Color.White, radius = 0.6f * k, center = Offset(s.pos.x * k, s.pos.y * k))
+                }
+                val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)
+                if (!game.isOver) drawPlane(plane, game.player, k, accent, alpha = if (blink) 0.4f else 1f)
+                if (game.shielded > 0f && !game.isOver) {
+                    drawCircle(Color.White.copy(alpha = 0.5f), radius = 7f * k, center = Offset(game.player.x * k, game.player.y * k), style = Stroke(1.2f * k))
+                }
+                game.explosions.forEach { x ->
+                    val t = x.age / 0.5f
+                    drawCircle(Color(0xFFFBBF24).copy(alpha = (1f - t) * 0.9f), radius = x.size * (0.4f + t) * k, center = Offset(x.pos.x * k, x.pos.y * k))
+                    drawCircle(Color(0xFFF97316).copy(alpha = (1f - t)), radius = x.size * (0.2f + t * 0.6f) * k, center = Offset(x.pos.x * k, x.pos.y * k))
+                }
             }
         }
         val overlay = when {
@@ -184,38 +474,90 @@ private fun Sky(game: SkyState, accent: Color, onMove: (Float, Float) -> Unit) {
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
                 modifier = Modifier.align(Alignment.Center),
             ) {
-                Text(overlay, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(overlay, style = MaterialTheme.typography.headlineSmall)
+                    // In full screen there is no button row under the sky, so Start and Resume live here.
+                    if (fullScreen && game.status != SkyStatus.Running) {
+                        Button(
+                            onClick = onPrimary,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+                            modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp).widthIn(min = 140.dp).testTag("sky_primary"),
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text(if (game.status == SkyStatus.Ready) "Start" else "Resume")
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** The player's plane: a swept-wing jet pointing up, in the game's accent colour. */
-private fun DrawScope.drawPlayer(p: Vec, k: Float, accent: Color, alpha: Float) {
+/** The player's plane, pointing up. */
+private fun DrawScope.drawPlane(plane: SkyPlane, p: Vec, k: Float, accent: Color, alpha: Float) {
     translate(p.x * k, p.y * k) {
-        val body = Path().apply {
-            moveTo(0f, -6.5f * k)
-            lineTo(1.4f * k, -3f * k)
-            lineTo(6.5f * k, 1.8f * k)
-            lineTo(6.5f * k, 3f * k)
-            lineTo(1.5f * k, 1.6f * k)
-            lineTo(1.2f * k, 4f * k)
-            lineTo(3.2f * k, 5.6f * k)
-            lineTo(3.2f * k, 6.4f * k)
-            lineTo(0f, 5.6f * k)
-            lineTo(-3.2f * k, 6.4f * k)
-            lineTo(-3.2f * k, 5.6f * k)
-            lineTo(-1.2f * k, 4f * k)
-            lineTo(-1.5f * k, 1.6f * k)
-            lineTo(-6.5f * k, 3f * k)
-            lineTo(-6.5f * k, 1.8f * k)
-            lineTo(-1.4f * k, -3f * k)
-            close()
+        when (plane) {
+            SkyPlane.Falcon -> {
+                // A swept-wing jet in the game's accent colour.
+                val body = Path().apply {
+                    moveTo(0f, -6.5f * k)
+                    lineTo(1.4f * k, -3f * k)
+                    lineTo(6.5f * k, 1.8f * k)
+                    lineTo(6.5f * k, 3f * k)
+                    lineTo(1.5f * k, 1.6f * k)
+                    lineTo(1.2f * k, 4f * k)
+                    lineTo(3.2f * k, 5.6f * k)
+                    lineTo(3.2f * k, 6.4f * k)
+                    lineTo(0f, 5.6f * k)
+                    lineTo(-3.2f * k, 6.4f * k)
+                    lineTo(-3.2f * k, 5.6f * k)
+                    lineTo(-1.2f * k, 4f * k)
+                    lineTo(-1.5f * k, 1.6f * k)
+                    lineTo(-6.5f * k, 3f * k)
+                    lineTo(-6.5f * k, 1.8f * k)
+                    lineTo(-1.4f * k, -3f * k)
+                    close()
+                }
+                drawPath(body, accent, alpha = alpha)
+                drawPath(body, Color.White, alpha = alpha * 0.6f, style = Stroke(0.35f * k))
+                drawOval(Color.White, Offset(-0.8f * k, -3.6f * k), Size(1.6f * k, 3f * k), alpha = alpha * 0.9f)
+                drawCircle(Color(0xFFFDBA74), radius = 0.9f * k, center = Offset(0f, 6.6f * k), alpha = alpha)
+            }
+            SkyPlane.Arrow -> {
+                // A white delta-wing jet with red trim.
+                val delta = Path().apply {
+                    moveTo(0f, -7f * k)
+                    lineTo(1.2f * k, -3.5f * k)
+                    lineTo(6f * k, 4.2f * k)
+                    lineTo(1.6f * k, 3.6f * k)
+                    lineTo(1.2f * k, 5.6f * k)
+                    lineTo(-1.2f * k, 5.6f * k)
+                    lineTo(-1.6f * k, 3.6f * k)
+                    lineTo(-6f * k, 4.2f * k)
+                    lineTo(-1.2f * k, -3.5f * k)
+                    close()
+                }
+                drawPath(delta, Color(0xFFF1F5F9), alpha = alpha)
+                drawPath(delta, Color(0xFFDC2626), alpha = alpha, style = Stroke(0.45f * k))
+                drawLine(Color(0xFFDC2626), Offset(-4.6f * k, 3.4f * k), Offset(4.6f * k, 3.4f * k), 0.5f * k, alpha = alpha)
+                drawOval(Color(0xFF38BDF8), Offset(-0.7f * k, -4f * k), Size(1.4f * k, 3.2f * k), alpha = alpha)
+                drawCircle(Color(0xFFFDBA74), radius = 0.9f * k, center = Offset(0f, 6.4f * k), alpha = alpha)
+            }
+            SkyPlane.Hornet -> {
+                // A yellow twin-engine plane with straight wings and dark stripes.
+                drawRoundRect(Color(0xFFFACC15), Offset(-7f * k, -0.6f * k), Size(14f * k, 2.6f * k), CornerRadius(1.2f * k), alpha = alpha)
+                drawRoundRect(Color(0xFFEAB308), Offset(-1.3f * k, -6f * k), Size(2.6f * k, 11.5f * k), CornerRadius(1.3f * k), alpha = alpha)
+                for (x in listOf(-3.6f, 3.6f)) {
+                    drawRoundRect(Color(0xFF1F2937), Offset((x - 1.1f) * k, -3f * k), Size(2.2f * k, 6f * k), CornerRadius(1.1f * k), alpha = alpha)
+                    drawCircle(Color(0xFFFDBA74), radius = 0.7f * k, center = Offset(x * k, 3.4f * k), alpha = alpha)
+                }
+                drawRoundRect(Color(0xFFEAB308), Offset(-3.2f * k, 4f * k), Size(6.4f * k, 1.6f * k), CornerRadius(0.8f * k), alpha = alpha)
+                drawLine(Color(0xFF1F2937), Offset(-6.4f * k, 0.6f * k), Offset(-5f * k, 0.6f * k), 0.6f * k, alpha = alpha)
+                drawLine(Color(0xFF1F2937), Offset(5f * k, 0.6f * k), Offset(6.4f * k, 0.6f * k), 0.6f * k, alpha = alpha)
+                drawOval(Color(0xFF38BDF8), Offset(-0.7f * k, -4.4f * k), Size(1.4f * k, 2.6f * k), alpha = alpha)
+            }
         }
-        drawPath(body, accent, alpha = alpha)
-        drawPath(body, Color.White, alpha = alpha * 0.6f, style = Stroke(0.35f * k))
-        drawOval(Color.White, Offset(-0.8f * k, -3.6f * k), Size(1.6f * k, 3f * k), alpha = alpha * 0.9f)
-        drawCircle(Color(0xFFFDBA74), radius = 0.9f * k, center = Offset(0f, 6.6f * k), alpha = alpha)
     }
 }
 
@@ -231,15 +573,15 @@ private fun DrawScope.drawEnemy(e: Enemy, k: Float) {
                 drawCircle(Color(0xFF7C2D12), radius = 0.8f * k, center = Offset(0f, 0.5f * k))
             }
             EnemyKind.Fighter -> {
-                drawRoundRect(Color(0xFFDC2626), Offset(-1.3f * k, -5f * k), Size(2.6f * k, 10f * k), androidx.compose.ui.geometry.CornerRadius(1.3f * k))
-                drawRoundRect(Color(0xFFB91C1C), Offset(-5.5f * k, -0.5f * k), Size(11f * k, 2.4f * k), androidx.compose.ui.geometry.CornerRadius(1f * k))
-                drawRoundRect(Color(0xFFB91C1C), Offset(-2.6f * k, -4.6f * k), Size(5.2f * k, 1.3f * k), androidx.compose.ui.geometry.CornerRadius(0.6f * k))
+                drawRoundRect(Color(0xFFDC2626), Offset(-1.3f * k, -5f * k), Size(2.6f * k, 10f * k), CornerRadius(1.3f * k))
+                drawRoundRect(Color(0xFFB91C1C), Offset(-5.5f * k, -0.5f * k), Size(11f * k, 2.4f * k), CornerRadius(1f * k))
+                drawRoundRect(Color(0xFFB91C1C), Offset(-2.6f * k, -4.6f * k), Size(5.2f * k, 1.3f * k), CornerRadius(0.6f * k))
                 drawCircle(Color(0xFFFECACA), radius = 0.8f * k, center = Offset(0f, 2.6f * k))
             }
             EnemyKind.Bomber -> {
-                drawRoundRect(Color(0xFF4D7C0F), Offset(-9f * k, -1.5f * k), Size(18f * k, 3.6f * k), androidx.compose.ui.geometry.CornerRadius(1.6f * k))
-                drawRoundRect(Color(0xFF3F6212), Offset(-2.2f * k, -8f * k), Size(4.4f * k, 15f * k), androidx.compose.ui.geometry.CornerRadius(2.2f * k))
-                drawRoundRect(Color(0xFF3F6212), Offset(-4f * k, -7.5f * k), Size(8f * k, 1.6f * k), androidx.compose.ui.geometry.CornerRadius(0.8f * k))
+                drawRoundRect(Color(0xFF4D7C0F), Offset(-9f * k, -1.5f * k), Size(18f * k, 3.6f * k), CornerRadius(1.6f * k))
+                drawRoundRect(Color(0xFF3F6212), Offset(-2.2f * k, -8f * k), Size(4.4f * k, 15f * k), CornerRadius(2.2f * k))
+                drawRoundRect(Color(0xFF3F6212), Offset(-4f * k, -7.5f * k), Size(8f * k, 1.6f * k), CornerRadius(0.8f * k))
                 for (x in listOf(-5.2f, 5.2f)) drawCircle(Color(0xFF365314), radius = 1.5f * k, center = Offset(x * k, 1.8f * k))
                 drawCircle(Color(0xFFD9F99D), radius = 1f * k, center = Offset(0f, 5f * k))
                 // Health bar while damaged.

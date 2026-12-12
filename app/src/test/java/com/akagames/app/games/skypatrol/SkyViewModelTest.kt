@@ -86,4 +86,26 @@ class SkyViewModelTest {
             assertEquals("skypatrol", records.lastPlayed)
         }
     }
+
+    @Test fun `difficulty and field height set up a waiting round at once, a running one keeps its own`() = runTest(main.dispatcher) {
+        val records = FakeRecordStore()
+        withVm(records) { vm, _ ->
+            vm.configure(SkyDifficulty.Hard, 200f)
+            assertEquals(SkyDifficulty.Hard, vm.state.value.game.difficulty)
+            assertEquals(200f, vm.state.value.game.height)
+            vm.start()
+            vm.configure(SkyDifficulty.Easy, SkyRules.HEIGHT)
+            assertEquals(SkyDifficulty.Hard, vm.state.value.game.difficulty)
+            // Game over on Hard saves under Hard's own best.
+            advanceTimeBy(10 * 60 * 1_000L)
+            runCurrent()
+            val game = vm.state.value.game
+            assertTrue(game.isOver)
+            if (game.score > 0) assertEquals(listOf("skypatrol_hard" to game.score), records.submissions)
+            // The next round uses the new settings.
+            vm.restart()
+            assertEquals(SkyDifficulty.Easy, vm.state.value.game.difficulty)
+            assertEquals(SkyRules.HEIGHT, vm.state.value.game.height)
+        }
+    }
 }

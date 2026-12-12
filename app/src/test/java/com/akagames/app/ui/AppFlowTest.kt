@@ -310,7 +310,6 @@ class AppFlowTest {
         compose.advance(3_000, stepMs = 100)
         compose.waitForTag("spades_bid_confirm")
         compose.onNodeWithText("Select your bid").assertIsDisplayed()
-        compose.onNodeWithText("To 300").assertIsDisplayed()
         compose.onNodeWithText("Suggested:", substring = true).assertIsDisplayed()
         // Pick a number in the grid, then confirm it.
         compose.onNodeWithTag("spades_bid_3").performClick()
@@ -319,7 +318,7 @@ class AppFlowTest {
         assertTrue(compose.onNodeWithTag("spades_table").description().contains("You: bid 3"))
         // Play whatever is playable until the hand is scored.
         var guard = 0
-        while (compose.onAllNodesWithText("Next hand").fetchSemanticsNodes().isEmpty()) {
+        while (compose.onAllNodesWithTag("spades_next").fetchSemanticsNodes().isEmpty()) {
             check(guard++ < 200) { "hand never ended" }
             val playable = compose.onAllNodes(hasContentDescription(", playable", substring = true)).fetchSemanticsNodes()
             if (playable.isNotEmpty()) {
@@ -328,14 +327,73 @@ class AppFlowTest {
             }
             compose.advance(1_000, stepMs = 100)
         }
+        // The score sheet: each team's tricks, points for the hand and new total.
         compose.onNodeWithText("Hand 1").assertIsDisplayed()
-        compose.onNodeWithText("Next hand").performClick()
+        compose.onNodeWithTag("spades_result_0").assertIsDisplayed()
+        compose.onNodeWithTag("spades_result_1").assertIsDisplayed()
+        compose.onNodeWithText("The first team to 300 points wins").assertIsDisplayed()
+        compose.onNodeWithTag("spades_next").performClick()
         compose.advance(3_000, stepMs = 100)
-        compose.onNodeWithText("Next hand").assertDoesNotExist()
+        compose.onNodeWithTag("spades_next").assertDoesNotExist()
         // Leaving mid-game asks first.
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.onNodeWithText("Leave this round?").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun skyPatrolSettingsChangeLevelPlaneAndFullScreen() {
+        compose.openGameFromLibrary("skypatrol", grid = true)
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithContentDescription("Difficulty: Hard").performClick()
+        compose.onNodeWithTag("sky_plane_Hornet").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Full screen: ON").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Sounds: OFF").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitForTag("sky_hud")
+        compose.onNodeWithTag("game_settings").assertDoesNotExist()
+        val saved = runBlocking { container.gamePrefs.prefs("skypatrol").first() }
+        assertEquals("Hard", saved["difficulty"])
+        assertEquals("Hornet", saved["plane"])
+        assertEquals("on", saved["fullscreen"])
+        assertEquals("off", saved["sound"])
+        // The one-line bar starts the round, and the settings stay reachable from it.
+        compose.onNodeWithTag("sky_primary").performClick()
+        compose.advance(1_000)
+        assertFalse(compose.onNodeWithTag("sky_board").description().contains("Press Start"))
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        assertTrue(compose.onNodeWithTag("sky_board").description().contains("Paused"))
+        compose.onNodeWithContentDescription("Full screen: OFF").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.onNodeWithTag("sky_hud").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun spadesSettingsChangeTargetSpeedAndHint() {
+        compose.openGameFromLibrary("spades", grid = true)
+        compose.advance(3_000, stepMs = 100)
+        compose.waitForTag("spades_bid_confirm")
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithContentDescription("Play to: 500").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Game speed: Quick").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Suggested bid: HIDE").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.advance(3_000, stepMs = 100)
+        compose.waitForTag("spades_bid_confirm")
+        assertTrue(compose.onNodeWithTag("spades_table").description().contains("500"))
+        compose.onNodeWithText("Suggested:", substring = true).assertDoesNotExist()
+        val saved = runBlocking { container.gamePrefs.prefs("spades").first() }
+        assertEquals("500", saved["target"])
+        assertEquals("Quick", saved["speed"])
+        assertEquals("off", saved["bidhint"])
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.waitForIdle()
+        if (compose.onAllNodesWithText("Leave").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Leave").performClick()
         compose.waitForTag("game_library")
     }
 

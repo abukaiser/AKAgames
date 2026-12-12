@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -80,6 +82,13 @@ data class RoundResult(val kind: ResultKind, val title: String, val detail: Stri
 
 private enum class PendingAction { Leave, Restart }
 
+/** What a game's own header buttons and settings can ask the scaffold to do (with the usual confirmations). */
+class GameControls internal constructor(
+    val requestLeave: () -> Unit,
+    val requestRestart: () -> Unit,
+    val showHelp: () -> Unit,
+)
+
 /**
  * Shared layout for every game: header (Back, title, How to play, Restart), stats, an optional
  * one-line hint, a centred square board, and a bottom area that shows either the game's controls
@@ -104,6 +113,8 @@ fun GameScaffold(
     modifier: Modifier = Modifier,
     hint: String? = null,
     fullBleed: Boolean = false,
+    actions: @Composable RowScope.(GameControls) -> Unit = {},
+    topBar: (@Composable (GameControls) -> Unit)? = null,
     onInterrupt: () -> Unit = {},
     stats: @Composable FlowRowScope.() -> Unit = {},
     controls: @Composable ColumnScope.() -> Unit = {},
@@ -129,6 +140,13 @@ fun GameScaffold(
     }
 
     BackHandler { request(PendingAction.Leave) }
+    val controls = remember(roundActive, confirmLeave, onExit, onRestart) {
+        GameControls(
+            requestLeave = { request(PendingAction.Leave) },
+            requestRestart = { request(PendingAction.Restart) },
+            showHelp = { onInterrupt(); showHelp = true },
+        )
+    }
 
     Column(
         modifier
@@ -136,19 +154,24 @@ fun GameScaffold(
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        GameHeader(
-            title = title,
-            accent = accent,
-            onBack = { request(PendingAction.Leave) },
-            onHelp = { onInterrupt(); showHelp = true },
-            onRestart = { request(PendingAction.Restart) },
-        )
-        if (!fullBleed) FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = stats,
-        )
+        if (topBar != null) {
+            topBar(controls)
+        } else {
+            GameHeader(
+                title = title,
+                accent = accent,
+                onBack = controls.requestLeave,
+                onHelp = controls.showHelp,
+                onRestart = controls.requestRestart,
+                actions = { actions(controls) },
+            )
+            if (!fullBleed) FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = stats,
+            )
+        }
         if (fullBleed) {
             // The game shows its own hint on the board.
         } else if (hint != null) {
@@ -248,7 +271,14 @@ fun GameScaffold(
 }
 
 @Composable
-private fun GameHeader(title: String, accent: Color, onBack: () -> Unit, onHelp: () -> Unit, onRestart: () -> Unit) {
+private fun GameHeader(
+    title: String,
+    accent: Color,
+    onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onRestart: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -265,6 +295,7 @@ private fun GameHeader(title: String, accent: Color, onBack: () -> Unit, onHelp:
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        actions()
         IconButton(onClick = onHelp) {
             Icon(AkaIcons.Help, contentDescription = "How to play")
         }

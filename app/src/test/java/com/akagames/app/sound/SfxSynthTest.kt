@@ -1,0 +1,38 @@
+package com.akagames.app.sound
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class SfxSynthTest {
+    @Test fun `every effect is short, audible and never clips`() {
+        for (sfx in Sfx.entries) {
+            val samples = SfxSynth.render(sfx)
+            val seconds = samples.size.toFloat() / SfxSynth.RATE
+            assertTrue("$sfx length $seconds s", seconds in 0.03f..1.6f)
+            val peak = samples.maxOf { abs(it) }
+            assertTrue("$sfx peak $peak", peak in 0.85f..0.9001f)
+            assertTrue("$sfx gain", sfx.gain in 0.1f..1f)
+        }
+    }
+
+    @Test fun `effects are the same every time`() {
+        assertTrue(SfxSynth.render(Sfx.Explode).contentEquals(SfxSynth.render(Sfx.Explode)))
+    }
+
+    @Test fun `wav files have a valid 16-bit mono header`() {
+        val samples = SfxSynth.render(Sfx.Click)
+        val wav = SfxSynth.wav(samples)
+        fun int(at: Int) = (0..3).sumOf { (wav[at + it].toInt() and 0xFF) shl (8 * it) }
+        fun short(at: Int) = (wav[at].toInt() and 0xFF) or ((wav[at + 1].toInt() and 0xFF) shl 8)
+        assertEquals("RIFF", String(wav, 0, 4))
+        assertEquals("WAVE", String(wav, 8, 4))
+        assertEquals(1, short(20)) // PCM
+        assertEquals(1, short(22)) // mono
+        assertEquals(SfxSynth.RATE, int(24))
+        assertEquals(16, short(34))
+        assertEquals(samples.size * 2, int(40))
+        assertEquals(44 + samples.size * 2, wav.size)
+    }
+}
