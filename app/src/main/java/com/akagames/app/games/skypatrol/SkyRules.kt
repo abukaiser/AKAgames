@@ -111,10 +111,14 @@ enum class SkyDifficulty(
     val speedFactor: Float,
     val shieldSeconds: Float,
     val bossHpFactor: Float,
+    /** Enemy planes' health. */
+    val enemyHpFactor: Float,
+    /** Time between enemies arriving; lower is busier. */
+    val spawnFactor: Float,
 ) {
-    Easy("Easy", fireFactor = 1.6f, shotFactor = 0.85f, speedFactor = 0.9f, shieldSeconds = 3f, bossHpFactor = 0.75f),
-    Normal("Normal", fireFactor = 1f, shotFactor = 1f, speedFactor = 1f, shieldSeconds = 2.2f, bossHpFactor = 1f),
-    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f, bossHpFactor = 1.35f),
+    Easy("Easy", fireFactor = 1.6f, shotFactor = 0.85f, speedFactor = 0.9f, shieldSeconds = 3f, bossHpFactor = 0.75f, enemyHpFactor = 0.75f, spawnFactor = 1.1f),
+    Normal("Normal", fireFactor = 0.8f, shotFactor = 1.12f, speedFactor = 1.1f, shieldSeconds = 1.8f, bossHpFactor = 1.3f, enemyHpFactor = 1.35f, spawnFactor = 0.88f),
+    Hard("Hard", fireFactor = 0.52f, shotFactor = 1.35f, speedFactor = 1.28f, shieldSeconds = 1.2f, bossHpFactor = 1.9f, enemyHpFactor = 1.9f, spawnFactor = 0.72f),
 }
 
 data class SkyState(
@@ -231,7 +235,7 @@ object SkyRules {
 
     /** An enemy's health on [level]: 40% more each level, and more on Hard. */
     fun enemyHp(kind: EnemyKind, level: Int, difficulty: SkyDifficulty): Int =
-        kotlin.math.round(kind.hp * (1f + (level - 1) * 0.4f) * difficulty.bossHpFactor).toInt().coerceAtLeast(1)
+        kotlin.math.round(kind.hp * (1f + (level - 1) * 0.4f) * difficulty.enemyHpFactor).toInt().coerceAtLeast(1)
     private const val MISSILE_SPEED = 95f
     private const val MISSILE_TURN = 4.5f
     private const val ENEMY_MISSILE_SPEED = 30f
@@ -437,7 +441,7 @@ object SkyRules {
             toSpawn = toSpawn.drop(1)
             val x = 10f + random.nextFloat() * (WIDTH - 20f)
             enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), enemyHp(kind, s.level, s.difficulty), baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.level, s.difficulty, random))
-            spawnIn += spawnInterval(s.wave)
+            spawnIn += spawnInterval(s.wave) * s.difficulty.spawnFactor
         }
 
         // The plane's homing missiles, from the M power-up.

@@ -1,3 +1,8 @@
+## 1.0.13
+- Tilt steering is faster again: about twice as quick on every tilt speed, reaching full speed with a smaller tilt, and following your phone with less delay.
+- Normal is harder: enemy planes have 35% more health, arrive more often, fly faster, fire more and their bullets are quicker. Bosses are tougher and your shield after a hit is shorter.
+- Hard is much harder: enemies have almost twice the health, come in thick and fast, and fire often. Bosses have nearly double the health and your shield is short.
+
 ## 1.0.12
 - Wingmen now fly with you all the time: two small planes beside yours, matching your plane (propeller fighters with Falcon and Hornet, jets with Arrow). If you're hit they leave for 8 seconds, then fly back in.
 - The blue token now doubles your wingmen's guns for 20 seconds (up to 40) and calls them back straight away.
