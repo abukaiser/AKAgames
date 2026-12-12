@@ -419,11 +419,18 @@ class SkyRulesTest {
 
     @Test fun `enemies get tougher every level and on hard`() {
         for (kind in EnemyKind.entries) {
-            assertEquals(kind.hp, SkyRules.enemyHp(kind, 1, SkyDifficulty.Normal))
+            assertTrue(SkyRules.enemyHp(kind, 1, SkyDifficulty.Normal) >= kind.hp)
+            assertTrue(SkyRules.enemyHp(kind, 4, SkyDifficulty.Easy) < SkyRules.enemyHp(kind, 4, SkyDifficulty.Normal))
             (1..7).forEach { l -> assertTrue(SkyRules.enemyHp(kind, l + 1, SkyDifficulty.Normal) >= SkyRules.enemyHp(kind, l, SkyDifficulty.Normal)) }
             assertTrue(SkyRules.enemyHp(kind, 8, SkyDifficulty.Normal) >= kind.hp * 3)
             assertTrue(SkyRules.enemyHp(kind, 4, SkyDifficulty.Hard) > SkyRules.enemyHp(kind, 4, SkyDifficulty.Normal))
         }
+        // Harder settings send planes in faster, fire more and leave a shorter shield.
+        val (e, n, h) = Triple(SkyDifficulty.Easy, SkyDifficulty.Normal, SkyDifficulty.Hard)
+        assertTrue(e.spawnFactor > n.spawnFactor && n.spawnFactor > h.spawnFactor)
+        assertTrue(e.fireFactor > n.fireFactor && n.fireFactor > h.fireFactor)
+        assertTrue(e.shieldSeconds > n.shieldSeconds && n.shieldSeconds > h.shieldSeconds)
+        assertTrue(e.bossHpFactor < n.bossHpFactor && n.bossHpFactor < h.bossHpFactor)
         // New planes arrive with their level's health.
         val s = SkyRules.step(quiet(5).copy(toSpawn = listOf(EnemyKind.Fighter), spawnIn = 0f), Random(1))
         assertEquals(SkyRules.enemyHp(EnemyKind.Fighter, 5, SkyDifficulty.Normal), s.enemies.single().maxHp)

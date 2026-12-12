@@ -22,8 +22,8 @@ import kotlin.math.sign
 object SkyTiltRules {
     /** Small wobbles of the hands are ignored. */
     const val DEAD_ZONE = 0.25f
-    /** A tilt beyond this (about 30°) doesn't move the plane any faster. */
-    const val MAX_TILT = 5f
+    /** A tilt beyond this (about 25°) doesn't move the plane any faster. */
+    const val MAX_TILT = 4f
 
     private fun shape(v: Float): Float {
         val a = abs(v)
@@ -78,8 +78,8 @@ fun TiltSteering(active: Boolean, speed: TiltSpeed, onMove: (Float, Float) -> Un
                     last = event.timestamp
                     return
                 }
-                gx += (event.values[0] - gx) * 0.3f
-                gy += (event.values[1] - gy) * 0.3f
+                gx += (event.values[0] - gx) * 0.55f
+                gy += (event.values[1] - gy) * 0.55f
                 val dt = ((event.timestamp - last) / 1e9f).coerceIn(0f, 0.05f)
                 last = event.timestamp
                 val (dx, dy) = SkyTiltRules.move(gx, gy, levelX, levelY, currentSpeed, dt)
