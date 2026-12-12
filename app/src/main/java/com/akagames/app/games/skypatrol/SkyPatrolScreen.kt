@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -108,7 +109,8 @@ object SkyPatrolGame {
     val rules = listOf(
         "Press Start, then drag anywhere on the sky to fly. Your plane fires by itself.",
         "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
-        "Catch the falling W for stronger guns (up to four levels) and + to repair a life.",
+        "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels) and + to repair a life.",
+        "Bombers and bosses fire homing missiles too. Dodge them, or shoot them down for 5 points.",
         "Getting hit or ramming a plane costs a life and a gun level, then you're shielded for a moment. Three lives in all.",
         "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
         "Level 1 is gentle; every level after it is harder up to level 8. From level 5 scouts shoot back, and from level 7 bombers chase you and fire wider spreads. Every boss is tougher than the last. Pause any time; leaving the app pauses too.",
@@ -249,6 +251,7 @@ internal fun skySounds(before: SkyState, after: SkyState): List<Sfx> = buildList
     else if (after.hits > before.hits) add(Sfx.EnemyHit)
     if (after.bossWarning > 0f && before.bossWarning == 0f) add(Sfx.BossAlarm)
     if (after.pickups > before.pickups) add(Sfx.PowerUp)
+    if (after.missileLaunches > before.missileLaunches || after.enemyMissileLaunches > before.enemyMissileLaunches) add(Sfx.Missile)
     if (after.playerHits > before.playerHits) add(Sfx.PlayerHit)
     if (after.level > before.level) add(Sfx.LevelUp) else if (after.wave > before.wave) add(Sfx.Wave)
     if (after.isOver && !before.isOver) add(Sfx.GameOver)
@@ -379,9 +382,9 @@ private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) 
                         .testTag("sky_plane_${plane.name}"),
                 ) {
                     Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Canvas(Modifier.size(48.dp)) {
-                            val k = size.width / 16f
-                            drawPlane(plane, Vec(8f, 8f), k, accent, 1f)
+                        Canvas(Modifier.size(56.dp)) {
+                            val k = size.width / 22f
+                            drawPlane(plane, Vec(11f, 10.5f), k, accent, 1f, time = 0.3f, shadow = false)
                         }
                         Text(plane.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.8f))
                     }
@@ -415,9 +418,10 @@ internal fun Sky(
         }
     }
     val boss = game.boss
+    val measurer = rememberTextMeasurer()
     val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
         (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
-        ", ${game.lives} lives, gun level ${game.weapon}, ${game.enemies.size} enemy planes." +
+        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${game.enemies.size} enemy planes." +
         (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
             SkyStatus.Ready -> " Press Start to begin."
             SkyStatus.Paused -> " Paused."
@@ -457,31 +461,20 @@ internal fun Sky(
             translate(ox, oy) {
                 // The level's scenery scrolls down to give a sense of flying forward.
                 drawScenery(scene, game.time, game.height, k, dark)
-                game.powerUps.forEach { p -> drawPowerUp(p, k) }
-                game.shots.forEach { s ->
-                    drawRoundRect(
-                        Color(0xFFFDE047),
-                        topLeft = Offset((s.pos.x - 0.6f) * k, (s.pos.y - 2f) * k),
-                        size = Size(1.2f * k, 4f * k),
-                        cornerRadius = CornerRadius(0.6f * k),
-                    )
-                }
-                game.enemies.forEach { e -> drawEnemy(e, k) }
-                if (boss != null) drawBoss(boss, k, game.time)
-                game.enemyShots.forEach { s ->
-                    drawCircle(Color(0xFFFF6B9A), radius = 1.3f * k, center = Offset(s.pos.x * k, s.pos.y * k))
-                    drawCircle(Color.White, radius = 0.6f * k, center = Offset(s.pos.x * k, s.pos.y * k))
-                }
+                game.powerUps.forEach { p -> drawPowerUp(p, k, game.time) }
+                if (boss != null) drawBoss(boss, k, game.time, game.player)
+                game.enemies.forEach { e -> drawEnemy(e, k, game.time) }
+                game.missiles.forEach { m -> drawMissile(m, k, enemy = false) }
+                game.shots.forEach { s -> drawPlayerShot(s, k) }
                 val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)
-                if (!game.isOver) drawPlane(plane, game.player, k, accent, alpha = if (blink) 0.4f else 1f)
+                if (!game.isOver) drawPlane(plane, game.player, k, accent, alpha = if (blink) 0.4f else 1f, time = game.time)
                 if (game.shielded > 0f && !game.isOver) {
-                    drawCircle(Color.White.copy(alpha = 0.5f), radius = 7f * k, center = Offset(game.player.x * k, game.player.y * k), style = Stroke(1.2f * k))
+                    drawCircle(Color.White.copy(alpha = 0.5f), radius = 9f * k, center = Offset(game.player.x * k, game.player.y * k), style = Stroke(1.2f * k))
                 }
-                game.explosions.forEach { x ->
-                    val t = x.age / 0.5f
-                    drawCircle(Color(0xFFFBBF24).copy(alpha = (1f - t) * 0.9f), radius = x.size * (0.4f + t) * k, center = Offset(x.pos.x * k, x.pos.y * k))
-                    drawCircle(Color(0xFFF97316).copy(alpha = (1f - t)), radius = x.size * (0.2f + t * 0.6f) * k, center = Offset(x.pos.x * k, x.pos.y * k))
-                }
+                game.enemyMissiles.forEach { m -> drawMissile(m, k, enemy = true) }
+                game.enemyShots.forEach { s -> drawEnemyShot(s, k) }
+                game.explosions.forEach { x -> drawExplosion(x, k) }
+                game.popups.forEach { p -> drawPopup(p, k, measurer) }
             }
             if (flash.value > 0f) drawRect(Color.White.copy(alpha = flash.value))
         }
@@ -520,73 +513,6 @@ internal fun Sky(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/** The player's plane, pointing up. */
-private fun DrawScope.drawPlane(plane: SkyPlane, p: Vec, k: Float, accent: Color, alpha: Float) {
-    translate(p.x * k, p.y * k) {
-        when (plane) {
-            SkyPlane.Falcon -> {
-                // A swept-wing jet in the game's accent colour.
-                val body = Path().apply {
-                    moveTo(0f, -6.5f * k)
-                    lineTo(1.4f * k, -3f * k)
-                    lineTo(6.5f * k, 1.8f * k)
-                    lineTo(6.5f * k, 3f * k)
-                    lineTo(1.5f * k, 1.6f * k)
-                    lineTo(1.2f * k, 4f * k)
-                    lineTo(3.2f * k, 5.6f * k)
-                    lineTo(3.2f * k, 6.4f * k)
-                    lineTo(0f, 5.6f * k)
-                    lineTo(-3.2f * k, 6.4f * k)
-                    lineTo(-3.2f * k, 5.6f * k)
-                    lineTo(-1.2f * k, 4f * k)
-                    lineTo(-1.5f * k, 1.6f * k)
-                    lineTo(-6.5f * k, 3f * k)
-                    lineTo(-6.5f * k, 1.8f * k)
-                    lineTo(-1.4f * k, -3f * k)
-                    close()
-                }
-                drawPath(body, accent, alpha = alpha)
-                drawPath(body, Color.White, alpha = alpha * 0.6f, style = Stroke(0.35f * k))
-                drawOval(Color.White, Offset(-0.8f * k, -3.6f * k), Size(1.6f * k, 3f * k), alpha = alpha * 0.9f)
-                drawCircle(Color(0xFFFDBA74), radius = 0.9f * k, center = Offset(0f, 6.6f * k), alpha = alpha)
-            }
-            SkyPlane.Arrow -> {
-                // A white delta-wing jet with red trim.
-                val delta = Path().apply {
-                    moveTo(0f, -7f * k)
-                    lineTo(1.2f * k, -3.5f * k)
-                    lineTo(6f * k, 4.2f * k)
-                    lineTo(1.6f * k, 3.6f * k)
-                    lineTo(1.2f * k, 5.6f * k)
-                    lineTo(-1.2f * k, 5.6f * k)
-                    lineTo(-1.6f * k, 3.6f * k)
-                    lineTo(-6f * k, 4.2f * k)
-                    lineTo(-1.2f * k, -3.5f * k)
-                    close()
-                }
-                drawPath(delta, Color(0xFFF1F5F9), alpha = alpha)
-                drawPath(delta, Color(0xFFDC2626), alpha = alpha, style = Stroke(0.45f * k))
-                drawLine(Color(0xFFDC2626), Offset(-4.6f * k, 3.4f * k), Offset(4.6f * k, 3.4f * k), 0.5f * k, alpha = alpha)
-                drawOval(Color(0xFF38BDF8), Offset(-0.7f * k, -4f * k), Size(1.4f * k, 3.2f * k), alpha = alpha)
-                drawCircle(Color(0xFFFDBA74), radius = 0.9f * k, center = Offset(0f, 6.4f * k), alpha = alpha)
-            }
-            SkyPlane.Hornet -> {
-                // A yellow twin-engine plane with straight wings and dark stripes.
-                drawRoundRect(Color(0xFFFACC15), Offset(-7f * k, -0.6f * k), Size(14f * k, 2.6f * k), CornerRadius(1.2f * k), alpha = alpha)
-                drawRoundRect(Color(0xFFEAB308), Offset(-1.3f * k, -6f * k), Size(2.6f * k, 11.5f * k), CornerRadius(1.3f * k), alpha = alpha)
-                for (x in listOf(-3.6f, 3.6f)) {
-                    drawRoundRect(Color(0xFF1F2937), Offset((x - 1.1f) * k, -3f * k), Size(2.2f * k, 6f * k), CornerRadius(1.1f * k), alpha = alpha)
-                    drawCircle(Color(0xFFFDBA74), radius = 0.7f * k, center = Offset(x * k, 3.4f * k), alpha = alpha)
-                }
-                drawRoundRect(Color(0xFFEAB308), Offset(-3.2f * k, 4f * k), Size(6.4f * k, 1.6f * k), CornerRadius(0.8f * k), alpha = alpha)
-                drawLine(Color(0xFF1F2937), Offset(-6.4f * k, 0.6f * k), Offset(-5f * k, 0.6f * k), 0.6f * k, alpha = alpha)
-                drawLine(Color(0xFF1F2937), Offset(5f * k, 0.6f * k), Offset(6.4f * k, 0.6f * k), 0.6f * k, alpha = alpha)
-                drawOval(Color(0xFF38BDF8), Offset(-0.7f * k, -4.4f * k), Size(1.4f * k, 2.6f * k), alpha = alpha)
             }
         }
     }
@@ -635,87 +561,6 @@ private fun sceneEdge(scene: SkyScene, dark: Boolean): Color = when (scene) {
     SkyScene.Arctic -> Color(0xFF1E3A5F)
     SkyScene.Volcano -> Color(0xFF2A0F0F)
     SkyScene.Space -> Color(0xFF020617)
-}
-
-/** Each level's boss has its own colours, and one of three airframes, pointing down. */
-private fun DrawScope.drawBoss(boss: Boss, k: Float, time: Float) {
-    val palettes = listOf(
-        Color(0xFF64748B) to Color(0xFF334155), // steel
-        Color(0xFFD97706) to Color(0xFF92400E), // sand
-        Color(0xFFDC2626) to Color(0xFF7F1D1D), // crimson
-        Color(0xFF16A34A) to Color(0xFF14532D), // jungle
-        Color(0xFF4338CA) to Color(0xFF1E1B4B), // night
-        Color(0xFF7DD3FC) to Color(0xFF0369A1), // frost
-        Color(0xFFEA580C) to Color(0xFF431407), // magma
-        Color(0xFFA855F7) to Color(0xFF3B0764), // star
-    )
-    val (main, deep) = palettes[(boss.level - 1).mod(palettes.size)]
-    val hit = boss.flash > 0f
-    val body = if (hit) Color.White else main
-    val shade = if (hit) Color(0xFFFEE2E2) else deep
-    fun p(x: Float, y: Float) = Offset(x * k, y * k)
-    translate(boss.pos.x * k, boss.pos.y * k) {
-        // Engine glow at the back (the top, since it flies down the screen).
-        val glow = 0.6f + 0.4f * kotlin.math.abs(kotlin.math.sin(time * 14f))
-        when ((boss.level - 1) % 3) {
-            0 -> {
-                // A wide flying wing with four engines.
-                val wing = Path().apply {
-                    moveTo(0f, 9f * k); lineTo(16f * k, -2f * k); lineTo(16f * k, -5f * k); lineTo(6f * k, -4f * k)
-                    lineTo(0f, -7f * k); lineTo(-6f * k, -4f * k); lineTo(-16f * k, -5f * k); lineTo(-16f * k, -2f * k); close()
-                }
-                drawPath(wing, body)
-                drawPath(wing, shade, style = Stroke(0.6f * k))
-                for (x in listOf(-10f, -4.5f, 4.5f, 10f)) {
-                    drawRoundRect(shade, p(x - 1.3f, -6.5f), Size(2.6f * k, 6f * k), CornerRadius(1.2f * k))
-                    drawCircle(Color(0xFFFDBA74), radius = 1f * k * glow, center = p(x, -7.3f))
-                }
-                drawOval(Color(0xFF38BDF8), p(-1.8f, 1f), Size(3.6f * k, 4.5f * k))
-            }
-            1 -> {
-                // A twin-boom gunship with a central pod.
-                for (x in listOf(-9f, 9f)) {
-                    drawRoundRect(body, p(x - 2.4f, -9f), Size(4.8f * k, 18f * k), CornerRadius(2.4f * k))
-                    drawRoundRect(shade, p(x - 2.4f, -9f), Size(4.8f * k, 18f * k), CornerRadius(2.4f * k), style = Stroke(0.5f * k))
-                    drawCircle(Color(0xFFFDBA74), radius = 1.4f * k * glow, center = p(x, -9.5f))
-                    drawCircle(shade, radius = 1f * k, center = p(x, 8f))
-                }
-                drawRoundRect(shade, p(-15f, -2.5f), Size(30f * k, 5f * k), CornerRadius(2f * k))
-                drawRoundRect(body, p(-4.5f, -6f), Size(9f * k, 14f * k), CornerRadius(4f * k))
-                drawOval(Color(0xFF38BDF8), p(-2f, 2f), Size(4f * k, 4.5f * k))
-            }
-            else -> {
-                // A huge jet with canards and swept wings.
-                val jet = Path().apply {
-                    moveTo(0f, 11f * k); lineTo(3f * k, 4f * k); lineTo(15f * k, -3f * k); lineTo(15f * k, -6f * k); lineTo(4f * k, -3f * k)
-                    lineTo(3.5f * k, -8f * k); lineTo(-3.5f * k, -8f * k); lineTo(-4f * k, -3f * k); lineTo(-15f * k, -6f * k)
-                    lineTo(-15f * k, -3f * k); lineTo(-3f * k, 4f * k); close()
-                }
-                drawPath(jet, body)
-                drawPath(jet, shade, style = Stroke(0.6f * k))
-                drawLine(shade, p(-7f, 6f), p(7f, 6f), 1.4f * k)
-                for (x in listOf(-2f, 2f)) drawCircle(Color(0xFFFDBA74), radius = 1.5f * k * glow, center = p(x, -8.6f))
-                drawOval(Color(0xFF38BDF8), p(-1.5f, 3f), Size(3f * k, 5f * k))
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawPowerUp(p: PowerUp, k: Float) {
-    val c = Offset(p.pos.x * k, p.pos.y * k)
-    val color = if (p.kind == PowerKind.Weapon) Color(0xFFFACC15) else Color(0xFF34D399)
-    drawCircle(color, radius = 3.6f * k, center = c)
-    drawCircle(Color.White, radius = 3.6f * k, center = c, style = Stroke(0.5f * k))
-    val ink = Color(0xFF0B1026)
-    val w = 0.7f * k
-    if (p.kind == PowerKind.Repair) {
-        drawLine(ink, c + Offset(-1.8f * k, 0f), c + Offset(1.8f * k, 0f), w)
-        drawLine(ink, c + Offset(0f, -1.8f * k), c + Offset(0f, 1.8f * k), w)
-    } else {
-        // A "W".
-        val pts = listOf(-2f to -1.6f, -1f to 1.6f, 0f to -0.6f, 1f to 1.6f, 2f to -1.6f)
-        pts.zipWithNext().forEach { (a, b) -> drawLine(ink, c + Offset(a.first * k, a.second * k), c + Offset(b.first * k, b.second * k), w) }
-    }
 }
 
 @Composable

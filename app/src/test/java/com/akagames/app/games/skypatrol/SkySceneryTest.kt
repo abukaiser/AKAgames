@@ -38,10 +38,11 @@ class SkySceneryTest {
 
     @Test fun everyLevelDrawsItsSceneryAndBoss() {
         var game by mutableStateOf(SkyRules.newGame(height = 200f))
+        var plane by mutableStateOf(SkyPlane.Falcon)
         compose.setContent {
             AkaGamesTheme(themeMode = ThemeMode.Light) {
                 Box(Modifier.fillMaxSize()) {
-                    Sky(game, Color(0xFF3B82F6), SkyPlane.Falcon, fullScreen = true, onMove = { _, _ -> }, onFieldHeight = {}, onPrimary = {})
+                    Sky(game, Color(0xFF3B82F6), plane, fullScreen = true, onMove = { _, _ -> }, onFieldHeight = {}, onPrimary = {})
                 }
             }
         }
@@ -59,7 +60,21 @@ class SkySceneryTest {
                 enemyShots = SkyRules.bossVolley(boss.copy(hp = hp / 4), boss.pos, Vec(50f, 180f), 36f).map { Shot(Vec(it.pos.x + it.vel.x * 0.4f, it.pos.y + it.vel.y * 0.4f), it.vel) },
                 enemies = listOf(Enemy(1, EnemyKind.Scout, Vec(18f, 72f), 1, 18f, fireIn = 9f), Enemy(2, EnemyKind.Fighter, Vec(40f, 75f), 3, 40f, fireIn = 9f), Enemy(3, EnemyKind.Bomber, Vec(68f, 78f), 9, 68f, fireIn = 9f)),
             )
-            game = state
+            plane = SkyPlane.entries[(level - 1) % SkyPlane.entries.size]
+            val p = Vec(50f, 170f)
+            game = state.copy(
+                player = p,
+                weapon = 3,
+                shots = (0..3).flatMap { i -> SkyRules.volley(Vec(p.x, p.y - i * 22f), 3) },
+                missiles = listOf(
+                    Missile(Vec(30f, 120f), Vec(-20f, -80f), trail = List(12) { Vec(36f - it * 0.0f + (12 - it) * 0.5f, 132f - (12 - it) * -1.5f + -it * 0f) }.reversed()),
+                    Missile(Vec(72f, 130f), Vec(25f, -80f), trail = List(12) { Vec(68f - (12 - it) * 0.3f, 130f + (12 - it) * 1.4f) }),
+                ),
+                enemyMissiles = listOf(Missile(Vec(80f, 95f), Vec(-8f, 30f), age = 1f, trail = List(12) { Vec(82f + (12 - it) * 0.25f, 95f - (12 - it) * 1.1f) })),
+                explosions = listOf(Explosion(Vec(25f, 95f), 9f, age = 0.12f), Explosion(Vec(62f, 60f), 6f, age = 0.25f)),
+                popups = listOf(Popup(Vec(25f, 95f), 60), Popup(Vec(55f, 45f), 500, age = 0.2f)),
+                powerUps = listOf(PowerUp(Vec(15f, 150f), PowerKind.Missile), PowerUp(Vec(88f, 150f), PowerKind.Weapon)),
+            )
             compose.mainClock.advanceTimeBy(1_500)
             compose.waitForIdle()
             compose.onNodeWithTag("sky_boss_bar").assertIsDisplayed()
