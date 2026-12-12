@@ -14,9 +14,9 @@ enum class SkyControls(val label: String) { Touch("TOUCH"), Tilt("TILT") }
 
 /** How far the plane moves for a given tilt. */
 enum class TiltSpeed(val label: String, val unitsPerTilt: Float) {
-    Low("Low", 6f),
-    Medium("Medium", 9f),
-    High("High", 13f),
+    Low("Low", 16f),
+    Medium("Medium", 25f),
+    High("High", 36f),
 }
 
 /** Sky Patrol's own options, kept in the game's settings popup. */

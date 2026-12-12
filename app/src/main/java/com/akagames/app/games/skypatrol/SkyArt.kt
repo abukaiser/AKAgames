@@ -162,16 +162,38 @@ private fun DrawScope.playerAirframe(plane: SkyPlane, ink: Ink, u: Float, accent
 }
 
 /**
- * A wingman: a small red and white jet with a blue afterburner. When [fading] it blinks, to show
- * that the wingmen are about to leave.
+ * A wingman, a smaller plane that matches the player's: small jets beside the Arrow, propeller
+ * fighters beside the Falcon and Hornet. [boosted] adds a blue glow for double guns.
  */
-fun DrawScope.drawWingman(p: Vec, k: Float, time: Float, fading: Boolean) {
-    if (fading && (time * 8f).toInt() % 2 == 0) return
-    shadowLayer((p.x + 2.5f) * k, (p.y + 5f) * k, 8f * k) { translate((p.x + 2.5f) * k, (p.y + 5f) * k) { wingmanAirframe(Ink(true), k * 0.5f, time) } }
-    translate(p.x * k, p.y * k) { wingmanAirframe(Ink(false), k * 0.58f, time) }
+fun DrawScope.drawWingman(plane: SkyPlane, p: Vec, k: Float, time: Float, boosted: Boolean) {
+    shadowLayer((p.x + 2.5f) * k, (p.y + 5f) * k, 9f * k) { translate((p.x + 2.5f) * k, (p.y + 5f) * k) { wingmanAirframe(plane, Ink(true), k * 0.6f, time) } }
+    if (boosted) drawCircle(Color(0xFF60A5FA).copy(alpha = 0.22f + 0.1f * sin(time * 9f)), radius = 7.5f * k, center = Offset(p.x * k, p.y * k))
+    translate(p.x * k, p.y * k) { wingmanAirframe(plane, Ink(false), k * 0.7f, time) }
 }
 
-private fun DrawScope.wingmanAirframe(ink: Ink, u: Float, time: Float) {
+private fun DrawScope.wingmanAirframe(plane: SkyPlane, ink: Ink, u: Float, time: Float) {
+    if (plane == SkyPlane.Arrow) {
+        jetWingman(ink, u, time)
+        return
+    }
+    // A propeller fighter: orange and silver beside the Falcon, red and yellow beside the Hornet.
+    val (wing, trim) = if (plane == SkyPlane.Falcon) Silver to Color(0xFFF97316) else Color(0xFFFDE047) to Color(0xFFDC2626)
+    val wings = poly(u, -8.5f, -1.4f, 8.5f, -1.4f, 7.8f, 1.8f, -7.8f, 1.8f)
+    drawPath(wings, ink.brush(listOf(wing, if (plane == SkyPlane.Falcon) SilverMid else Color(0xFFEAB308)), horizontal = false, from = -1.4f * u, to = 1.8f * u))
+    drawPath(wings, ink(Outline), style = Stroke(0.35f * u))
+    for (x in listOf(-8.5f, 6.6f)) drawRect(ink(trim), Offset(x * u, -1.4f * u), Size(1.9f * u, 3.2f * u))
+    drawRoundRect(ink(wing), Offset(-3.6f * u, 5f * u), Size(7.2f * u, 1.6f * u), CornerRadius(0.8f * u))
+    drawRoundRect(ink(Outline), Offset(-3.6f * u, 5f * u), Size(7.2f * u, 1.6f * u), CornerRadius(0.8f * u), style = Stroke(0.3f * u))
+    val body = poly(u, -1.6f, -5f, 1.6f, -5f, 1.8f, 2f, 0.8f, 7f, -0.8f, 7f, -1.8f, 2f)
+    drawPath(body, ink.brush(listOf(SilverDark, Silver, SilverDark), from = -1.8f * u, to = 1.8f * u))
+    drawPath(body, ink(Outline), style = Stroke(0.35f * u))
+    drawRoundRect(ink(trim), Offset(-1.6f * u, -6f * u), Size(3.2f * u, 1.6f * u), CornerRadius(0.8f * u))
+    drawOval(ink(Canopy), Offset(-0.8f * u, -2.4f * u), Size(1.6f * u, 3f * u))
+    propeller(ink, u, 0f, -6.4f, 3.2f, time, seed = 1.3f)
+}
+
+/** A small red and white jet with a blue afterburner. */
+private fun DrawScope.jetWingman(ink: Ink, u: Float, time: Float) {
     if (!ink.shadow) {
         val f = 0.8f + 0.2f * abs(sin(time * 30f))
         drawOval(Color(0xFF60A5FA).copy(alpha = 0.6f), Offset(-0.9f * u, 6.6f * u), Size(1.8f * u, 4.4f * u * f))

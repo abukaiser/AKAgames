@@ -21,9 +21,9 @@ import kotlin.math.sign
  */
 object SkyTiltRules {
     /** Small wobbles of the hands are ignored. */
-    const val DEAD_ZONE = 0.35f
-    /** A tilt beyond this (about 25°) doesn't move the plane any faster. */
-    const val MAX_TILT = 4f
+    const val DEAD_ZONE = 0.25f
+    /** A tilt beyond this (about 30°) doesn't move the plane any faster. */
+    const val MAX_TILT = 5f
 
     private fun shape(v: Float): Float {
         val a = abs(v)
