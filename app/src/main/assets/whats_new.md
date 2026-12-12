@@ -1,3 +1,6 @@
+## 1.1.5
+- Spades: the players' faces now sit on light backgrounds, so they are much easier to see. A blue or red ring around each picture still shows which team they are on.
+
 ## 1.1.4
 - Spades: the cards in your hand are about 20% taller and a little larger, so they are easier to tap.
 - The hand fans out more gently, so each card still shows a wide strip to tap.
