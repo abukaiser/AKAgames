@@ -28,11 +28,13 @@ data class Enemy(
     val age: Float = 0f,
     /** Seconds until it fires next. */
     val fireIn: Float,
+    /** Its health when it arrived: tougher on later levels and harder difficulties. */
+    val maxHp: Int = hp,
 )
 
 data class Shot(val pos: Vec, val vel: Vec)
 
-enum class PowerKind { Weapon, Repair, Missile }
+enum class PowerKind { Weapon, Repair, Missile, Wingmen }
 
 /** A homing missile. [trail] holds its recent positions, newest last, for the smoke. */
 data class Missile(val pos: Vec, val vel: Vec, val age: Float = 0f, val trail: List<Vec> = emptyList())
@@ -110,9 +112,9 @@ enum class SkyDifficulty(
     val shieldSeconds: Float,
     val bossHpFactor: Float,
 ) {
-    Easy("Easy", fireFactor = 1.7f, shotFactor = 0.8f, speedFactor = 0.85f, shieldSeconds = 3f, bossHpFactor = 0.7f),
+    Easy("Easy", fireFactor = 1.6f, shotFactor = 0.85f, speedFactor = 0.9f, shieldSeconds = 3f, bossHpFactor = 0.75f),
     Normal("Normal", fireFactor = 1f, shotFactor = 1f, speedFactor = 1f, shieldSeconds = 2.2f, bossHpFactor = 1f),
-    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f, bossHpFactor = 1.3f),
+    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f, bossHpFactor = 1.35f),
 }
 
 data class SkyState(
@@ -130,6 +132,9 @@ data class SkyState(
     val shots: List<Shot> = emptyList(),
     /** 0..[SkyRules.MAX_MISSILE]: homing missiles from the M power-up. */
     val missileLevel: Int = 0,
+    /** Seconds the two wingmen have left; 0 when there are none. */
+    val wingmen: Float = 0f,
+    val wingIn: Float = 0f,
     val missileIn: Float = SkyRules.MISSILE_INTERVAL,
     val missiles: List<Missile> = emptyList(),
     val enemyMissiles: List<Missile> = emptyList(),
@@ -193,8 +198,25 @@ object SkyRules {
     const val BOSS_Y = 27f
     private const val BOSS_ENTRY_SPEED = 16f
     const val MAX_MISSILE = 3
-    const val MISSILE_INTERVAL = 1.1f
-    const val MISSILE_DAMAGE = 4
+    const val MISSILE_INTERVAL = 1.6f
+    const val MISSILE_DAMAGE = 2
+    /** Enemies can't be hit until they are this far onto the field, so you see every plane you shoot. */
+    const val ENTRY_Y = 6f
+    const val WINGMEN_SECONDS = 25f
+    const val MAX_WINGMEN_SECONDS = 40f
+    const val WINGMAN_INTERVAL = 0.32f
+    /** Where the wingmen fly, beside and a little behind the plane. */
+    const val WINGMAN_DX = 14.5f
+    const val WINGMAN_DY = 6f
+
+    /** The wingmen's positions for the plane at [player]. */
+    fun wingmenAt(player: Vec): List<Vec> = listOf(-1f, 1f).map { side ->
+        Vec((player.x + side * WINGMAN_DX).coerceIn(4f, WIDTH - 4f), player.y + WINGMAN_DY)
+    }
+
+    /** An enemy's health on [level]: 40% more each level, and more on Hard. */
+    fun enemyHp(kind: EnemyKind, level: Int, difficulty: SkyDifficulty): Int =
+        kotlin.math.round(kind.hp * (1f + (level - 1) * 0.4f) * difficulty.bossHpFactor).toInt().coerceAtLeast(1)
     private const val MISSILE_SPEED = 95f
     private const val MISSILE_TURN = 4.5f
     private const val ENEMY_MISSILE_SPEED = 30f
@@ -238,7 +260,7 @@ object SkyRules {
     const val PLAYER_RADIUS = 3.6f
     const val SHIELD_SECONDS = 2.2f
     private const val SHOT_SPEED = 130f
-    private const val FIRE_INTERVAL = 0.17f
+    private const val FIRE_INTERVAL = 0.2f
     private const val ENEMY_SHOT_SPEED = 36f
     private const val POWER_SPEED = 18f
     private const val POWER_RADIUS = 4f
@@ -276,7 +298,7 @@ object SkyRules {
     fun shotSpeedFactor(level: Int) = (0.9f + (level - 1) * 0.05f).coerceAtMost(1.3f)
 
     /** The boss's health at [level]: more every level, and more on Hard. */
-    fun bossHp(level: Int, difficulty: SkyDifficulty) = ((90 + (level - 1) * 75) * difficulty.bossHpFactor).toInt()
+    fun bossHp(level: Int, difficulty: SkyDifficulty) = ((160 + (level - 1) * 110) * difficulty.bossHpFactor).toInt()
 
     /** Points for shooting down the boss of [level]. */
     fun bossPoints(level: Int) = 500 * level
@@ -376,6 +398,18 @@ object SkyRules {
             fireIn += FIRE_INTERVAL
             volleys++
         }
+        // Wingmen fly beside the plane, each firing a single gun, until their time runs out.
+        val wingmen = (s.wingmen - dt).coerceAtLeast(0f)
+        var wingIn = s.wingIn
+        if (wingmen > 0f) {
+            wingIn -= dt
+            if (wingIn <= 0f) {
+                shots = shots + wingmenAt(s.player).map { Shot(Vec(it.x, it.y - 4f), Vec(0f, -SHOT_SPEED)) }
+                wingIn += WINGMAN_INTERVAL
+            }
+        } else {
+            wingIn = 0f
+        }
 
         // Spawning.
         var toSpawn = s.toSpawn
@@ -386,7 +420,7 @@ object SkyRules {
             val kind = toSpawn.first()
             toSpawn = toSpawn.drop(1)
             val x = 10f + random.nextFloat() * (WIDTH - 20f)
-            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), kind.hp, baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.level, s.difficulty, random))
+            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), enemyHp(kind, s.level, s.difficulty), baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.level, s.difficulty, random))
             spawnIn += spawnInterval(s.wave)
         }
 
@@ -403,7 +437,7 @@ object SkyRules {
             }
         }
         missiles = missiles.map { m ->
-            val target = (s.enemies.filter { it.pos.y > -4f }.map { it.pos } + listOfNotNull(s.boss?.takeIf { it.pos.y > -4f }?.pos))
+            val target = (s.enemies.filter { it.pos.y > ENTRY_Y }.map { it.pos } + listOfNotNull(s.boss?.takeIf { it.pos.y > -4f }?.pos))
                 .minByOrNull { dist(it, m.pos) }
             steer(m, target, MISSILE_TURN, MISSILE_SPEED, dt)
         }.filter { it.age < MISSILE_LIFE && onField(it.pos, h, 10f) }
@@ -505,6 +539,7 @@ object SkyRules {
             hit == null
         }
         enemies = enemies.mapNotNull { e ->
+            if (e.pos.y < ENTRY_Y) return@mapNotNull e
             var hp = e.hp
             val it = liveShots.iterator()
             while (it.hasNext() && hp > 0) {
@@ -532,12 +567,14 @@ object SkyRules {
                 explosions += Explosion(e.pos, e.kind.radius * 1.8f)
                 popups += Popup(e.pos, e.kind.points)
                 val roll = random.nextFloat()
-                val weaponChance = if (e.kind == EnemyKind.Bomber) 0.32f else 0.06f
-                val missileChance = if (e.kind == EnemyKind.Bomber) 0.22f else 0.03f
+                val weaponChance = if (e.kind == EnemyKind.Bomber) 0.2f else 0.035f
+                val missileChance = if (e.kind == EnemyKind.Bomber) 0.12f else 0.015f
+                val wingChance = if (e.kind == EnemyKind.Bomber) 0.08f else 0.01f
                 when {
                     roll < weaponChance -> powerUps += PowerUp(e.pos, PowerKind.Weapon)
                     roll < weaponChance + missileChance && s.missileLevel < MAX_MISSILE -> powerUps += PowerUp(e.pos, PowerKind.Missile)
-                    roll < weaponChance + missileChance + 0.05f && s.lives < MAX_LIVES -> powerUps += PowerUp(e.pos, PowerKind.Repair)
+                    roll >= weaponChance + missileChance && roll < weaponChance + missileChance + wingChance -> powerUps += PowerUp(e.pos, PowerKind.Wingmen)
+                    roll < weaponChance + missileChance + wingChance + 0.04f && s.lives < MAX_LIVES -> powerUps += PowerUp(e.pos, PowerKind.Repair)
                 }
                 null
             }
@@ -580,7 +617,7 @@ object SkyRules {
                 }
                 popups += Popup(b.pos, bossPoints(b.level))
                 powerUps += PowerUp(Vec(b.pos.x - 9f, b.pos.y), PowerKind.Weapon)
-                powerUps += PowerUp(Vec(b.pos.x, b.pos.y + 4f), PowerKind.Missile)
+                powerUps += PowerUp(Vec(b.pos.x, b.pos.y + 4f), if (b.level % 2 == 1) PowerKind.Wingmen else PowerKind.Missile)
                 powerUps += PowerUp(Vec(b.pos.x + 9f, b.pos.y), PowerKind.Repair)
                 enemyShots.clear()
                 enemyMissiles = emptyList()
@@ -597,12 +634,14 @@ object SkyRules {
         var lives = s.lives
         var pickups = s.pickups
         var missileLevel = s.missileLevel
+        var wingmenLeft = wingmen
         powerUps.removeAll { p ->
             val hit = dist(p.pos, s.player) <= POWER_RADIUS + PLAYER_RADIUS + 1f
             if (hit) when (p.kind) {
                 PowerKind.Weapon -> weapon = (weapon + 1).coerceAtMost(MAX_WEAPON)
                 PowerKind.Repair -> lives = (lives + 1).coerceAtMost(MAX_LIVES)
                 PowerKind.Missile -> missileLevel = (missileLevel + 1).coerceAtMost(MAX_MISSILE)
+                PowerKind.Wingmen -> wingmenLeft = (wingmenLeft + WINGMEN_SECONDS).coerceAtMost(MAX_WINGMEN_SECONDS)
             }
             if (hit) pickups++
             hit
@@ -627,6 +666,9 @@ object SkyRules {
                 }
                 lives--
                 weapon = (weapon - 1).coerceAtLeast(1)
+                // A hit also costs a missile level, and the wingmen leave.
+                missileLevel = (missileLevel - 1).coerceAtLeast(0)
+                wingmenLeft = 0f
                 shielded = s.difficulty.shieldSeconds
                 playerHits++
                 explosions += Explosion(s.player, 7f)
@@ -671,6 +713,8 @@ object SkyRules {
             explosions = explosions,
             score = score,
             missileLevel = missileLevel,
+            wingmen = wingmenLeft,
+            wingIn = wingIn,
             missileIn = missileIn,
             missiles = missiles,
             enemyMissiles = enemyMissiles,
