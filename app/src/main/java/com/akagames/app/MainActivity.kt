@@ -1,5 +1,6 @@
 package com.akagames.app
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The volume keys control the game sounds.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         val settingsFlow = (application as AkaGamesApplication).container.settings.settings
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)

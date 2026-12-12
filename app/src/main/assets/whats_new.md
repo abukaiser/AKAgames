@@ -1,3 +1,9 @@
+## 1.0.7
+- Sound effects in Sky Patrol and Spades, with sound on/off and volume in each game's new settings (gear) button.
+- Sky Patrol settings: Easy, Normal or Hard (each keeps its own best), three planes to choose from, and a full-screen mode with the scores and buttons in one line at the top.
+- Spades settings: game speed, points to play to and the suggested bid, all in one popup.
+- Spades animations: cards fly onto the table and to the trick winner, the leader is marked, and a score sheet counts up after each hand.
+
 ## 1.0.6
 - New game: Spades, the classic card game. You and your partner (North) play against West and East.
 - Bid how many tricks you'll win, or bid Nil. Make your team's bid to score; too many extra tricks (bags) cost points.

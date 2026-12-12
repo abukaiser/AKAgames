@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.akagames.app.sound.SoundPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +30,10 @@ class AppContainer(context: Context) {
 
     val settings = SettingsRepository(settingsStore)
     val records = RecordsRepository(recordsStore)
+    val gamePrefs = GamePrefsRepository(settingsStore)
+
+    /** Sound effects for the games, prepared in the background on first use. */
+    val sounds: SoundPlayer by lazy { SoundPlayer(appContext, ioScope) }
 
     /** Source of randomness for shuffles and spawns. Tests may replace it with a seeded instance. */
     var random: Random = Random.Default

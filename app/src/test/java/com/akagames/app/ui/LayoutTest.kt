@@ -29,6 +29,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -109,7 +111,7 @@ class LayoutTest {
                 // The bid panel and all 13 cards fit on screen, and the panel stays clear of your hand.
                 compose.advance(3_000)
                 compose.waitForTag("spades_bid_confirm")
-                compose.onNodeWithText("To 300").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Game settings").assertIsDisplayed()
                 shot("${prefix}_spades_bidding")
                 val hand = compose.onAllNodes(hasTestTagPrefix("hand_")).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
                 assertEquals("13 cards in hand", 13, hand.size)
@@ -136,6 +138,72 @@ class LayoutTest {
 
     private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("test tag starts with $prefix") {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }
+
+    private val container get() = ApplicationProvider.getApplicationContext<AkaGamesApplication>().container
+
+    /** A screenshot that includes dialogs: every window drawn in order, dimmed behind the top one. */
+    private fun shotWithDialogs(name: String) {
+        compose.waitForIdle()
+        val dir = File("build/screenshots").apply { mkdirs() }
+        val views = android.view.inspector.WindowInspector.getGlobalWindowViews()
+        val base = views.first()
+        val bmp = Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        views.forEachIndexed { i, v ->
+            if (i > 0) canvas.drawColor(android.graphics.Color.argb(140, 0, 0, 0))
+            val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            canvas.save()
+            canvas.translate(at[0].toFloat(), at[1].toFloat())
+            v.draw(canvas)
+            canvas.restore()
+        }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Sky Patrol in full screen: the scores and buttons share one line at the top and the sky fills the rest. */
+    private fun checkSkyFullScreen(prefix: String) {
+        runBlocking { container.gamePrefs.set("skypatrol", "fullscreen", "on") }
+        compose.openGameFromLibrary("skypatrol", grid = true)
+        compose.waitForTag("sky_hud")
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val hud = compose.onNodeWithTag("sky_hud").getUnclippedBoundsInRoot()
+        assertTrue("no regular header in full screen", compose.onAllNodesWithContentDescription("How to play").fetchSemanticsNodes().isEmpty())
+        val parts = listOf("Back to games", "Start", "Game settings").map { compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot() } +
+            listOf("SCORE", "WAVE", "LIVES", "BEST").map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        for (b in parts) {
+            assertTrue("$prefix: HUD item $b outside the HUD line $hud", b.top >= hud.top - 0.5.dp && b.bottom <= hud.bottom + 0.5.dp)
+            assertTrue("$prefix: HUD item $b off screen", b.left >= root.left && b.right <= root.right + 0.5.dp)
+        }
+        val board = compose.onNodeWithTag("sky_board").getUnclippedBoundsInRoot()
+        assertTrue("$prefix: sky below the HUD", board.top >= hud.bottom - 0.5.dp)
+        assertTrue("$prefix: sky fills the screen (${board.height} of ${root.height})", board.height >= (root.height - hud.height) * 0.9f)
+        shot("${prefix}_sky_fullscreen")
+        compose.onNodeWithTag("sky_primary").performClick()
+        compose.advance(2_500)
+        shot("${prefix}_sky_fullscreen_play")
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        shotWithDialogs("${prefix}_sky_settings")
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("Leave").performClick()
+        }
+        compose.waitForTag("game_library")
+        runBlocking { container.gamePrefs.set("skypatrol", "fullscreen", "off") }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
+    fun skyPatrolFullScreenNarrow() {
+        launch(ThemeMode.Dark, 1f)
+        checkSkyFullScreen("narrow")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h720dp-port-xhdpi")
+    fun skyPatrolFullScreenLargestFont() {
+        launch(ThemeMode.Light, 2f)
+        checkSkyFullScreen("font2x")
     }
 
     private fun cardLefts(): Set<Float> = listOf("tictactoe", "memory", "snake", "numberslide").mapNotNull { id ->

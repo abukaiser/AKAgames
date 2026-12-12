@@ -104,7 +104,7 @@ object GameRegistry {
             description = "Fly, dodge and shoot down waves of enemy planes.",
             artwork = R.drawable.art_skypatrol,
             accent = Accents.Sky,
-            record = RecordSpec(ScoreDirection.HigherIsBetter) { "Best score: $it" },
+            record = RecordSpec(ScoreDirection.HigherIsBetter, summary = SkyPatrolGame::bestSummary) { "Best score: $it" },
             content = { onExit -> SkyPatrolGame.Screen(onExit) },
         ),
         GameDefinition(

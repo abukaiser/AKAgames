@@ -40,9 +40,22 @@ data class Explosion(val pos: Vec, val size: Float, val age: Float = 0f)
 
 enum class SkyStatus { Ready, Running, Paused, Over }
 
+/**
+ * How hard a round is. Enemies fire more or less often, their shots and planes are slower or faster,
+ * and the shield after a hit lasts longer on Easy. Each level keeps its own best score.
+ */
+enum class SkyDifficulty(val label: String, val fireFactor: Float, val shotFactor: Float, val speedFactor: Float, val shieldSeconds: Float) {
+    Easy("Easy", fireFactor = 1.7f, shotFactor = 0.8f, speedFactor = 0.85f, shieldSeconds = 3f),
+    Normal("Normal", fireFactor = 1f, shotFactor = 1f, speedFactor = 1f, shieldSeconds = 2.2f),
+    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f),
+}
+
 data class SkyState(
     val status: SkyStatus = SkyStatus.Ready,
-    val player: Vec = Vec(SkyRules.WIDTH / 2, SkyRules.HEIGHT - 18f),
+    val difficulty: SkyDifficulty = SkyDifficulty.Normal,
+    /** The field's height in units; taller than [SkyRules.HEIGHT] when playing full screen on a tall phone. */
+    val height: Float = SkyRules.HEIGHT,
+    val player: Vec = Vec(SkyRules.WIDTH / 2, height - 18f),
     val lives: Int = SkyRules.MAX_LIVES,
     /** 1..[SkyRules.MAX_WEAPON]; more and wider shots. Losing a life drops one level. */
     val weapon: Int = 1,
@@ -63,6 +76,12 @@ data class SkyState(
     val banner: Float = SkyRules.WAVE_GAP,
     val time: Float = 0f,
     val nextId: Int = 0,
+    // Running totals of events, so the screen can play a sound when one goes up.
+    val volleys: Int = 0,
+    val hits: Int = 0,
+    val kills: Int = 0,
+    val pickups: Int = 0,
+    val playerHits: Int = 0,
 ) {
     val isOver: Boolean get() = status == SkyStatus.Over
 }
@@ -74,6 +93,8 @@ data class SkyState(
 object SkyRules {
     const val WIDTH = 100f
     const val HEIGHT = 140f
+    /** The tallest field a full-screen round may use. */
+    const val MAX_HEIGHT = 240f
     const val STEP = 1f / 60f
     const val MAX_LIVES = 3
     const val MAX_WEAPON = 4
@@ -87,7 +108,10 @@ object SkyRules {
     private const val POWER_RADIUS = 4f
     private const val EXPLOSION_SECONDS = 0.5f
 
-    fun newGame(): SkyState = SkyState()
+    fun newGame(difficulty: SkyDifficulty = SkyDifficulty.Normal, height: Float = HEIGHT): SkyState {
+        val h = height.coerceIn(HEIGHT, MAX_HEIGHT)
+        return SkyState(difficulty = difficulty, height = h, player = Vec(WIDTH / 2, h - 18f))
+    }
 
     /** The enemies of [wave], in spawn order: more of them, and tougher kinds, as waves go on. */
     fun waveEnemies(wave: Int): List<EnemyKind> {
@@ -117,7 +141,7 @@ object SkyRules {
         return state.copy(
             player = Vec(
                 (p.x + dx).coerceIn(6f, WIDTH - 6f),
-                (p.y + dy).coerceIn(HEIGHT * 0.35f, HEIGHT - 8f),
+                (p.y + dy).coerceIn(state.height * 0.35f, state.height - 8f),
             ),
         )
     }
@@ -139,31 +163,35 @@ object SkyRules {
 
     private fun Vec.plus(v: Vec, dt: Float) = Vec(x + v.x * dt, y + v.y * dt)
     private fun dist(a: Vec, b: Vec) = hypot(a.x - b.x, a.y - b.y)
-    private fun onField(p: Vec, margin: Float = 12f) = p.x in -margin..WIDTH + margin && p.y in -margin * 2..HEIGHT + margin
+    private fun onField(p: Vec, height: Float, margin: Float = 12f) = p.x in -margin..WIDTH + margin && p.y in -margin * 2..height + margin
 
-    private fun firstFireDelay(kind: EnemyKind, random: Random) = when (kind) {
+    private fun firstFireDelay(kind: EnemyKind, difficulty: SkyDifficulty, random: Random) = when (kind) {
         EnemyKind.Scout -> Float.MAX_VALUE
-        EnemyKind.Fighter -> 0.8f + random.nextFloat() * 0.8f
-        EnemyKind.Bomber -> 1.0f + random.nextFloat() * 0.6f
+        EnemyKind.Fighter -> (0.8f + random.nextFloat() * 0.8f) * difficulty.fireFactor
+        EnemyKind.Bomber -> (1.0f + random.nextFloat() * 0.6f) * difficulty.fireFactor
     }
 
-    private fun fireInterval(kind: EnemyKind, wave: Int, random: Random): Float {
+    private fun fireInterval(kind: EnemyKind, wave: Int, difficulty: SkyDifficulty, random: Random): Float {
         val base = if (kind == EnemyKind.Bomber) 2.4f else 2.1f
-        return (base - wave * 0.07f).coerceAtLeast(1.0f) + random.nextFloat() * 0.5f
+        return ((base - wave * 0.07f).coerceAtLeast(1.0f) + random.nextFloat() * 0.5f) * difficulty.fireFactor
     }
 
     /** Advances a running round by [dt] seconds. Other states are returned unchanged. */
     fun step(state: SkyState, random: Random, dt: Float = STEP): SkyState {
         if (state.status != SkyStatus.Running) return state
         var s = state.copy(time = state.time + dt, shielded = (state.shielded - dt).coerceAtLeast(0f), banner = (state.banner - dt).coerceAtLeast(0f))
-        val speed = speedFactor(s.wave)
+        val speed = speedFactor(s.wave) * s.difficulty.speedFactor
+        val enemyShotSpeed = ENEMY_SHOT_SPEED * s.difficulty.shotFactor
+        val h = s.height
+        var volleys = s.volleys
 
         // The plane fires by itself.
         var fireIn = s.fireIn - dt
-        var shots = s.shots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, 4f) }
+        var shots = s.shots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, h, 4f) }
         if (fireIn <= 0f) {
             shots = shots + volley(s.player, s.weapon)
             fireIn += FIRE_INTERVAL
+            volleys++
         }
 
         // Spawning.
@@ -175,12 +203,12 @@ object SkyRules {
             val kind = toSpawn.first()
             toSpawn = toSpawn.drop(1)
             val x = 10f + random.nextFloat() * (WIDTH - 20f)
-            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), kind.hp, baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, random))
+            enemies = enemies + Enemy(nextId++, kind, Vec(x, -10f), kind.hp, baseX = x.coerceIn(22f, WIDTH - 22f), fireIn = firstFireDelay(kind, s.difficulty, random))
             spawnIn += spawnInterval(s.wave)
         }
 
         // Enemies move and fire.
-        val enemyShots = s.enemyShots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, 4f) }.toMutableList()
+        val enemyShots = s.enemyShots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, h, 4f) }.toMutableList()
         enemies = enemies.map { e ->
             val age = e.age + dt
             val y = e.pos.y + e.kind.speed * speed * dt
@@ -189,27 +217,29 @@ object SkyRules {
                 else -> e.pos.x
             }
             var fire = e.fireIn - dt
-            if (fire <= 0f && y in 0f..HEIGHT * 0.7f) {
+            if (fire <= 0f && y in 0f..h * 0.7f) {
                 val toPlayer = Vec(s.player.x - x, s.player.y - y)
                 val len = hypot(toPlayer.x, toPlayer.y).coerceAtLeast(1f)
-                val aim = Vec(toPlayer.x / len * ENEMY_SHOT_SPEED, toPlayer.y / len * ENEMY_SHOT_SPEED)
+                val aim = Vec(toPlayer.x / len * enemyShotSpeed, toPlayer.y / len * enemyShotSpeed)
                 if (e.kind == EnemyKind.Bomber) {
                     for (deg in listOf(-18f, 0f, 18f)) {
                         val a = deg * PI.toFloat() / 180f
-                        enemyShots += Shot(Vec(x, y + 6f), Vec(sin(a) * ENEMY_SHOT_SPEED * 0.9f, cos(a) * ENEMY_SHOT_SPEED * 0.9f))
+                        enemyShots += Shot(Vec(x, y + 6f), Vec(sin(a) * enemyShotSpeed * 0.9f, cos(a) * enemyShotSpeed * 0.9f))
                     }
                 } else {
                     enemyShots += Shot(Vec(x, y + 4f), aim)
                 }
-                fire = fireInterval(e.kind, s.wave, random)
+                fire = fireInterval(e.kind, s.wave, s.difficulty, random)
             }
             e.copy(pos = Vec(x, y), age = age, fireIn = fire)
-        }.filter { it.pos.y < HEIGHT + 12f }
+        }.filter { it.pos.y < h + 12f }
 
         // Shots hit enemies.
         var score = s.score
         val explosions = s.explosions.map { it.copy(age = it.age + dt) }.filter { it.age < EXPLOSION_SECONDS }.toMutableList()
-        val powerUps = s.powerUps.map { it.copy(pos = Vec(it.pos.x, it.pos.y + POWER_SPEED * dt)) }.filter { it.pos.y < HEIGHT + 6f }.toMutableList()
+        val powerUps = s.powerUps.map { it.copy(pos = Vec(it.pos.x, it.pos.y + POWER_SPEED * dt)) }.filter { it.pos.y < h + 6f }.toMutableList()
+        var hits = s.hits
+        var kills = s.kills
         val liveShots = shots.toMutableList()
         enemies = enemies.mapNotNull { e ->
             var hp = e.hp
@@ -218,12 +248,14 @@ object SkyRules {
                 if (dist(it.next().pos, e.pos) <= e.kind.radius + 1.2f) {
                     it.remove()
                     hp--
+                    hits++
                 }
             }
             if (hp > 0) {
                 e.copy(hp = hp)
             } else {
                 score += e.kind.points
+                kills++
                 explosions += Explosion(e.pos, e.kind.radius * 1.8f)
                 val roll = random.nextFloat()
                 val weaponChance = if (e.kind == EnemyKind.Bomber) 0.5f else 0.07f
@@ -239,17 +271,20 @@ object SkyRules {
         // Power-ups are collected by flying into them.
         var weapon = s.weapon
         var lives = s.lives
+        var pickups = s.pickups
         powerUps.removeAll { p ->
             val hit = dist(p.pos, s.player) <= POWER_RADIUS + PLAYER_RADIUS + 1f
             if (hit) when (p.kind) {
                 PowerKind.Weapon -> weapon = (weapon + 1).coerceAtMost(MAX_WEAPON)
                 PowerKind.Repair -> lives = (lives + 1).coerceAtMost(MAX_LIVES)
             }
+            if (hit) pickups++
             hit
         }
 
         // The plane is hit by enemy fire or by ramming an enemy.
         var shielded = s.shielded
+        var playerHits = s.playerHits
         if (shielded <= 0f) {
             val bullet = enemyShots.indexOfFirst { dist(it.pos, s.player) <= PLAYER_RADIUS + 1f }
             val rammed = enemies.firstOrNull { dist(it.pos, s.player) <= it.kind.radius + PLAYER_RADIUS - 1f }
@@ -261,7 +296,8 @@ object SkyRules {
                 }
                 lives--
                 weapon = (weapon - 1).coerceAtLeast(1)
-                shielded = SHIELD_SECONDS
+                shielded = s.difficulty.shieldSeconds
+                playerHits++
                 explosions += Explosion(s.player, 7f)
             }
         }
@@ -293,6 +329,11 @@ object SkyRules {
             spawnIn = spawnIn,
             banner = banner,
             nextId = nextId,
+            volleys = volleys,
+            hits = hits,
+            kills = kills,
+            pickups = pickups,
+            playerHits = playerHits,
         )
         return s
     }

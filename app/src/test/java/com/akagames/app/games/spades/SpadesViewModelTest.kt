@@ -3,6 +3,7 @@ package com.akagames.app.games.spades
 import com.akagames.app.FakeRecordStore
 import com.akagames.app.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -65,5 +66,52 @@ class SpadesViewModelTest {
         advanceUntilIdle()
         assertEquals(500, vm.state.value.game.target)
         assertEquals(1, vm.state.value.game.handNumber)
+    }
+
+    @Test fun `the target applies at once before you bid, and otherwise from the next game`() = runTest(main.dispatcher) {
+        val vm = SpadesViewModel(FakeRecordStore(), Random(5))
+        advanceUntilIdle()
+        val deal = vm.state.value.deal
+        vm.setTarget(200)
+        advanceUntilIdle()
+        assertEquals(200, vm.state.value.game.target)
+        assertEquals(deal + 1, vm.state.value.deal)
+        vm.bid(SpadesAi.bid(vm.state.value.game, SpadesRules.YOU))
+        advanceUntilIdle()
+        vm.setTarget(500)
+        assertEquals(200, vm.state.value.game.target)
+        vm.restart()
+        advanceUntilIdle()
+        assertEquals(500, vm.state.value.game.target)
+    }
+
+    @Test fun `game speed sets how long the other seats think`() = runTest(main.dispatcher) {
+        val vm = SpadesViewModel(FakeRecordStore(), Random(1))
+        vm.setSpeed(SpadesSpeed.Quick.thinkMillis, SpadesSpeed.Quick.trickMillis)
+        assertEquals(SpadesSpeed.Quick.thinkMillis, vm.thinkMillis)
+        assertEquals(SpadesSpeed.Quick.trickMillis, vm.trickMillis)
+        advanceUntilIdle()
+        assertEquals(SpadesRules.YOU, vm.state.value.game.turn)
+    }
+
+    @Test fun `sounds follow the table`() {
+        val g = SpadesRules.newGame(Random(2))
+        val ui = SpadesUiState(g)
+        // A new deal only shuffles.
+        assertEquals(listOf(com.akagames.app.sound.Sfx.Deal), spadesSounds(ui, ui.copy(deal = 1)))
+        // A bid; then your turn comes round.
+        val bid = SpadesRules.bid(g, g.turn, 3)
+        val sounds = spadesSounds(ui, ui.copy(game = bid))
+        assertTrue(com.akagames.app.sound.Sfx.Bid in sounds)
+        assertEquals(bid.turn == SpadesRules.YOU, com.akagames.app.sound.Sfx.YourTurn in sounds)
+    }
+
+    @Test fun `settings fall back to defaults`() {
+        assertEquals(SpadesSettings(), SpadesSettings.from(emptyMap()))
+        val s = SpadesSettings.from(mapOf("speed" to "Quick", "target" to "500", "bidhint" to "off"))
+        assertEquals(SpadesSpeed.Quick, s.speed)
+        assertEquals(500, s.target)
+        assertEquals(false, s.bidHint)
+        assertEquals(SpadesRules.DEFAULT_TARGET, SpadesSettings.from(mapOf("target" to "250")).target)
     }
 }

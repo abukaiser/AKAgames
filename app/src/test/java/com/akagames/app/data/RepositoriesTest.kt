@@ -112,4 +112,22 @@ class RepositoriesTest {
             )
         }
     }
+
+    @Test fun `game options are kept per game and survive a reopen`() {
+        val file = File(tmp.root, "settings.preferences_pb")
+        withStore(file) { ds ->
+            val prefs = GamePrefsRepository(ds)
+            assertEquals(emptyMap<String, String>(), prefs.prefs("skypatrol").first())
+            prefs.set("skypatrol", "difficulty", "Hard")
+            prefs.set("skypatrol", "sound", "off")
+            prefs.set("spades", "target", "500")
+        }
+        withStore(file) { ds ->
+            val prefs = GamePrefsRepository(ds)
+            assertEquals(mapOf("difficulty" to "Hard", "sound" to "off"), prefs.prefs("skypatrol").first())
+            assertEquals(mapOf("target" to "500"), prefs.prefs("spades").first())
+            // App settings in the same file are unaffected.
+            assertEquals(ThemeMode.System, SettingsRepository(ds).settings.first().themeMode)
+        }
+    }
 }
