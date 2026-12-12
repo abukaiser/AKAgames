@@ -376,7 +376,8 @@ class AppFlowTest {
         assertTrue(compose.onNodeWithTag("sky_board").description().contains("Paused"))
         compose.onNodeWithContentDescription("Full screen: OFF").performScrollTo().performClick()
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
-        compose.onNodeWithTag("sky_hud").assertDoesNotExist()
+        // The option is saved in the background before the screen leaves full screen.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("sky_hud").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.onNodeWithText("Leave").performClick()
         compose.waitForTag("game_library")
