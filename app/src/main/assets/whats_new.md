@@ -1,3 +1,8 @@
+## 1.0.16
+- New map backgrounds for Sky Patrol: you now fly over detailed scenery that scrolls below you.
+- Level 1 Green Valley, 2 Golden Desert, 3 Harbor City, 4 Emerald Islands, 5 River Canyon, 6 Frozen North. Levels 7 and 8 keep Volcano Ridge and Edge of Space.
+- Bosses now match the new scenes: a battleship over Harbor City, a gunship over the islands, bombers over the valley and canyon, fortresses over the desert and snow.
+
 ## 1.0.15
 - Wingmen last much longer: they can now take 15 bullets instead of 6.
 - After each hit they're safe for half a second, so one spray of bullets can't finish them.

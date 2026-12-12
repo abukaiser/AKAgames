@@ -55,9 +55,9 @@ enum class BossType(val halfW: Float, val halfH: Float, val swaySpeed: Float) {
 
     companion object {
         fun forLevel(level: Int): BossType = when (SkyScene.forLevel(level)) {
-            SkyScene.Coast, SkyScene.Space -> Bomber
-            SkyScene.Desert, SkyScene.NightCity, SkyScene.Volcano -> Fortress
-            SkyScene.Sunset, SkyScene.Arctic -> Battleship
+            SkyScene.Valley, SkyScene.Canyon, SkyScene.Space -> Bomber
+            SkyScene.Desert, SkyScene.Arctic, SkyScene.Volcano -> Fortress
+            SkyScene.Harbor -> Battleship
             SkyScene.Islands -> Gunship
         }
     }

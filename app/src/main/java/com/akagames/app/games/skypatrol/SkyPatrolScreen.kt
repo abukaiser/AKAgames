@@ -1,5 +1,8 @@
 package com.akagames.app.games.skypatrol
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import com.akagames.app.R
 import androidx.compose.foundation.BorderStroke
 import com.akagames.app.theme.LocalReducedMotion
 import androidx.compose.foundation.border
@@ -430,8 +433,8 @@ internal fun Sky(
     onFieldHeight: (Float) -> Unit,
     onPrimary: () -> Unit,
 ) {
-    val dark = LocalDarkTheme.current
     val scene = SkyScene.forLevel(game.level)
+    val photo = sceneMap(scene)
     val reduceMotion = LocalReducedMotion.current
     // A new level opens with a bright flash as the scenery changes.
     val flash = remember { Animatable(0f) }
@@ -483,10 +486,10 @@ internal fun Sky(
             val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
             val ox = (size.width - SkyRules.WIDTH * k) / 2
             val oy = (size.height - game.height * k) / 2
-            drawRect(sceneEdge(scene, dark))
+            drawRect(sceneEdge(scene))
             translate(ox, oy) {
                 // The level's scenery scrolls down to give a sense of flying forward.
-                drawScenery(scene, game.time, game.height, k, dark)
+                drawScenery(scene, game.time, game.height, k, photo)
                 game.powerUps.forEach { p -> drawPowerUp(p, k, game.time) }
                 if (boss != null) drawBoss(boss, k, game.time, game.player)
                 game.enemies.forEach { e -> drawEnemy(e, k, game.time) }
@@ -585,14 +588,29 @@ private fun BossBar(boss: Boss, modifier: Modifier) {
     }
 }
 
+/** The map picture a scene scrolls, or null for the drawn scenes. */
+@Composable
+private fun sceneMap(scene: SkyScene): ImageBitmap? {
+    val id = when (scene) {
+        SkyScene.Valley -> R.drawable.sky_bg_valley
+        SkyScene.Desert -> R.drawable.sky_bg_desert
+        SkyScene.Harbor -> R.drawable.sky_bg_harbor
+        SkyScene.Islands -> R.drawable.sky_bg_islands
+        SkyScene.Canyon -> R.drawable.sky_bg_canyon
+        SkyScene.Arctic -> R.drawable.sky_bg_arctic
+        SkyScene.Volcano, SkyScene.Space -> return null
+    }
+    return ImageBitmap.imageResource(id)
+}
+
 /** The colour outside the field, where the screen's shape leaves a sliver on either side. */
-private fun sceneEdge(scene: SkyScene, dark: Boolean): Color = when (scene) {
-    SkyScene.Coast -> if (dark) Color(0xFF0B1A3A) else Color(0xFF7CC4F5)
-    SkyScene.Desert -> Color(0xFFE9A55B)
-    SkyScene.Sunset -> Color(0xFF3B1E5C)
+private fun sceneEdge(scene: SkyScene): Color = when (scene) {
+    SkyScene.Valley -> Color(0xFF2F6B2A)
+    SkyScene.Desert -> Color(0xFF9A5B2A)
+    SkyScene.Harbor -> Color(0xFF1E3A5F)
     SkyScene.Islands -> Color(0xFF0E7490)
-    SkyScene.NightCity -> Color(0xFF050816)
-    SkyScene.Arctic -> Color(0xFF1E3A5F)
+    SkyScene.Canyon -> Color(0xFF3F4F2A)
+    SkyScene.Arctic -> Color(0xFF8FA3B8)
     SkyScene.Volcano -> Color(0xFF2A0F0F)
     SkyScene.Space -> Color(0xFF020617)
 }
