@@ -1,3 +1,7 @@
+## 1.1.4
+- Spades: the cards in your hand are about 20% taller and a little larger, so they are easier to tap.
+- The hand fans out more gently, so each card still shows a wide strip to tap.
+
 ## 1.1.3
 - Spades now seats real-looking players: your partner and both opponents get a name (like Joy, Tom or Priya) and an illustrated face.
 - Every new game brings a new table: different names, faces, hairstyles, skin tones and outfits, always a mix of women and men.
