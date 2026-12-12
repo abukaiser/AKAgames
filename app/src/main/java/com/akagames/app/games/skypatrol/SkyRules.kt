@@ -138,11 +138,14 @@ data class SkyState(
     val missileLevel: Int = 0,
     /**
      * The wingmen's strength, 0..[SkyRules.WINGMEN_STRENGTH]. The blue token brings two wingmen;
-     * bullets wear them down and a crash or a missile shoots them down at once. 0 = no wingmen.
+     * bullets and missiles wear them down and a crash into a big plane shoots them down at once.
+     * 0 = no wingmen.
      */
     val wingmen: Int = 0,
     /** Seconds left of the wingmen flying in from below after the token brings them. */
     val wingArrive: Float = 0f,
+    /** Seconds of safety left for the wingmen after they're hit. */
+    val wingGrace: Float = 0f,
     /** Seconds of double guns for the wingmen, from the blue token. */
     val wingBoost: Float = 0f,
     val wingIn: Float = 0f,
@@ -218,8 +221,11 @@ object SkyRules {
     /** How long the blue token doubles the wingmen's guns, and the most it can stack to. */
     const val WINGMEN_SECONDS = 20f
     const val MAX_WINGMEN_SECONDS = 40f
-    /** Bullets the wingmen can take (a bullet that hits your plane counts double). */
-    const val WINGMEN_STRENGTH = 6
+    /** Bullets the wingmen can take (a bullet that hits your plane counts double, a missile six). */
+    const val WINGMEN_STRENGTH = 15
+    const val WINGMEN_MISSILE_DAMAGE = 6
+    /** After a hit the wingmen are safe this long, so one spray can't finish them. */
+    const val WINGMEN_GRACE = 0.5f
     /** How long the wingmen take to fly in from below. */
     const val WINGMEN_FLY_IN = 1.2f
     /** How close a bullet must come to a wingman to hit it. */
@@ -427,6 +433,7 @@ object SkyRules {
         // Wingmen, once the blue token brings them, fly beside the plane and fire with it.
         var wingmen = s.wingmen
         var wingArrive = (s.wingArrive - dt).coerceAtLeast(0f)
+        var wingGrace = (s.wingGrace - dt).coerceAtLeast(0f)
         var wingBoost = (s.wingBoost - dt).coerceAtLeast(0f)
         var wingIn = s.wingIn
         if (wingmen > 0 && wingArrive <= 0f) {
@@ -690,8 +697,11 @@ object SkyRules {
                 val bullet = enemyShots.indexOfFirst { dist(it.pos, w) <= WINGMAN_RADIUS }
                 if (bullet >= 0 && wingmen > 0) {
                     enemyShots.removeAt(bullet)
-                    wingmen--
-                    if (wingmen == 0) loseWingmen()
+                    if (wingGrace <= 0f) {
+                        wingmen--
+                        wingGrace = WINGMEN_GRACE
+                        if (wingmen == 0) loseWingmen()
+                    }
                 }
             }
         }
@@ -715,12 +725,17 @@ object SkyRules {
                 }
                 lives--
                 weapon = (weapon - 1).coerceAtLeast(1)
-                // A hit also costs a missile level. A crash into a big plane or a missile shoots the
-                // wingmen down; a bullet wears them down.
+                // A hit also costs a missile level. A crash into a big plane shoots the wingmen down;
+                // bullets and missiles wear them down.
                 missileLevel = (missileLevel - 1).coerceAtLeast(0)
                 if (wingmen > 0) {
-                    val heavy = missileHit != null || bossRammed || rammed?.kind == EnemyKind.Bomber
-                    wingmen = if (heavy) 0 else (wingmen - 2).coerceAtLeast(0)
+                    val heavy = bossRammed || rammed?.kind == EnemyKind.Bomber
+                    wingmen = when {
+                        heavy -> 0
+                        missileHit != null -> (wingmen - WINGMEN_MISSILE_DAMAGE).coerceAtLeast(0)
+                        else -> (wingmen - 2).coerceAtLeast(0)
+                    }
+                    wingGrace = WINGMEN_GRACE
                     if (wingmen == 0) loseWingmen()
                 }
                 shielded = s.difficulty.shieldSeconds
@@ -769,6 +784,7 @@ object SkyRules {
             missileLevel = missileLevel,
             wingmen = wingmen,
             wingArrive = wingArrive,
+            wingGrace = wingGrace,
             wingBoost = wingBoost,
             wingIn = wingIn,
             missileIn = missileIn,

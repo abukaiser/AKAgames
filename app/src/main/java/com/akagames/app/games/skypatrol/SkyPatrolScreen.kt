@@ -110,7 +110,7 @@ object SkyPatrolGame {
         "Press Start, then drag anywhere on the sky to fly. Your plane fires by itself.",
         "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
         "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels), the blue token for wingmen, and + to repair a life.",
-        "The blue token brings two wingmen who fly and fire beside you. Bullets wear them down, and they're shot down at once if you crash into a bomber or boss or a missile hits you. Catch another blue token to repair them and double their guns, or to bring them back.",
+        "The blue token brings two wingmen who fly and fire beside you. Bullets and missiles wear them down, and they're shot down at once if you crash into a bomber or boss. Catch another blue token to repair them and double their guns, or to bring them back.",
         "Bombers and bosses fire homing missiles too. Dodge them, or shoot them down for 5 points.",
         "Getting hit or ramming a plane costs a life, a gun level and a missile level; then you're shielded for a moment. Three lives in all.",
         "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
@@ -495,7 +495,7 @@ internal fun Sky(
                 if (!game.isOver && game.wingmenFlying) {
                     // They fly in from below when the token brings them, and blink when badly worn.
                     val back = game.wingArrive / SkyRules.WINGMEN_FLY_IN * (game.height - game.player.y + 20f)
-                    val worn = game.wingmen <= 2 && (game.time * 6f).toInt() % 2 == 0
+                    val worn = game.wingmen <= 4 && (game.time * 6f).toInt() % 2 == 0
                     SkyRules.wingmenAt(game.player).forEach {
                         drawWingman(plane, Vec(it.x, it.y + back), k, game.time, boosted = game.wingBoost > 0f && (game.wingBoost > 3f || (game.time * 8f).toInt() % 2 == 0), alpha = if (worn) 0.45f else 1f)
                     }
