@@ -1,3 +1,9 @@
+## 1.0.8
+- Sky Patrol now has levels: four waves, then a boss with a health bar that changes its attack as it is damaged.
+- Shoot the boss down for a big bonus, a power-up and a repair, and fly on to the next level.
+- Eight levels with their own scenery: Coastal Skies, Golden Desert, Sunset Sea, Emerald Islands, Night City, Frozen North, Volcano Ridge and Edge of Space.
+- New sounds for the boss warning, the boss going down and a new level.
+
 ## 1.0.7
 - Sound effects in Sky Patrol and Spades, with sound on/off and volume in each game's new settings (gear) button.
 - Sky Patrol settings: Easy, Normal or Hard (each keeps its own best), three planes to choose from, and a full-screen mode with the scores and buttons in one line at the top.

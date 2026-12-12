@@ -1,6 +1,10 @@
 package com.akagames.app.games.skypatrol
 
 import androidx.compose.foundation.BorderStroke
+import com.akagames.app.theme.LocalReducedMotion
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -106,7 +110,8 @@ object SkyPatrolGame {
         "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
         "Catch the falling W for stronger guns (up to four levels) and + to repair a life.",
         "Getting hit or ramming a plane costs a life and a gun level, then you're shielded for a moment. Three lives in all.",
-        "Waves get bigger and faster. Pause any time; leaving the app pauses too.",
+        "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
+        "Waves get bigger and faster, and every boss is tougher than the last. Pause any time; leaving the app pauses too.",
         "Tap the gear for settings: difficulty (each keeps its own best), your plane, full screen, sound and vibration.",
     )
 
@@ -184,7 +189,7 @@ object SkyPatrolGame {
                 RoundResult(
                     ResultKind.Loss,
                     if (ui.newBest) "Shot down — new best!" else "Shot down",
-                    "You scored ${game.score} and reached wave ${game.wave} on ${game.difficulty.label}.",
+                    "You scored ${game.score} and reached level ${game.level}, ${if (game.bossFight) "the boss" else "wave ${game.waveInLevel}"}, on ${game.difficulty.label}.",
                 )
             } else null,
             onRestart = vm::restart,
@@ -198,7 +203,7 @@ object SkyPatrolGame {
             },
             stats = {
                 StatChip("Score", game.score.toString(), accent)
-                StatChip("Wave", game.wave.toString(), accent)
+                StatChip("Level", levelLabel(game), accent)
                 StatChip("Lives", "♥".repeat(game.lives).ifEmpty { "0" }, Color(0xFFF43F5E))
                 StatChip("Best", bestShown.toString(), MaterialTheme.colorScheme.secondary)
             },
@@ -227,15 +232,21 @@ object SkyPatrolGame {
     }
 }
 
+/** "2-3" for level 2, wave 3; "2-★" while fighting the level's boss. */
+internal fun levelLabel(game: SkyState) = "${game.level}-" + if (game.bossFight) "★" else game.waveInLevel.toString()
+
 /** The sounds for what happened between two frames. A new round (the totals went down) is silent. */
 internal fun skySounds(before: SkyState, after: SkyState): List<Sfx> = buildList {
     if (after.volleys < before.volleys || after.time < before.time) return@buildList
     if (before.status == SkyStatus.Ready && after.status == SkyStatus.Running) add(Sfx.Wave)
     if (after.volleys > before.volleys) add(Sfx.Shoot)
-    if (after.kills > before.kills) add(Sfx.Explode) else if (after.hits > before.hits) add(Sfx.EnemyHit)
+    if (after.bossKills > before.bossKills) add(Sfx.BossDown)
+    else if (after.kills > before.kills) add(Sfx.Explode)
+    else if (after.hits > before.hits) add(Sfx.EnemyHit)
+    if (after.bossWarning > 0f && before.bossWarning == 0f) add(Sfx.BossAlarm)
     if (after.pickups > before.pickups) add(Sfx.PowerUp)
     if (after.playerHits > before.playerHits) add(Sfx.PlayerHit)
-    if (after.wave > before.wave) add(Sfx.Wave)
+    if (after.level > before.level) add(Sfx.LevelUp) else if (after.wave > before.wave) add(Sfx.Wave)
     if (after.isOver && !before.isOver) add(Sfx.GameOver)
 }
 
@@ -266,7 +277,7 @@ private fun SkyHud(game: SkyState, best: Int, accent: Color, onBack: () -> Unit,
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to games")
             }
             HudBox("Score", game.score.toString(), accent, Modifier.weight(1.25f))
-            HudBox("Wave", game.wave.toString(), accent, Modifier.weight(0.9f))
+            HudBox("Level", levelLabel(game), accent, Modifier.weight(0.9f))
             HudBox("Lives", "♥".repeat(game.lives).ifEmpty { "0" }, Color(0xFFF43F5E), Modifier.weight(1f))
             HudBox("Best", best.toString(), MaterialTheme.colorScheme.secondary, Modifier.weight(1.15f))
             val running = game.status == SkyStatus.Running
@@ -322,7 +333,7 @@ private fun SkySettingsDialog(
             SkyDifficulty.entries.map { it.label },
             settings.difficulty.ordinal,
             { onSave(SkySettings.DIFFICULTY, SkyDifficulty.entries[it].name) },
-            note = if (roundActive) "Applies from your next game" else "Each level keeps its own best",
+            note = if (roundActive) "Applies from your next game" else "Each difficulty keeps its own best",
         )
         PlaneChoice(settings.plane, accent) { onSave(SkySettings.PLANE, it.name) }
         SettingChoiceRow(
@@ -377,7 +388,7 @@ private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) 
 }
 
 @Composable
-private fun Sky(
+internal fun Sky(
     game: SkyState,
     accent: Color,
     plane: SkyPlane,
@@ -387,11 +398,23 @@ private fun Sky(
     onPrimary: () -> Unit,
 ) {
     val dark = LocalDarkTheme.current
-    val top = if (dark) Color(0xFF0B1A3A) else Color(0xFF7CC4F5)
-    val bottom = if (dark) Color(0xFF1E3A6E) else Color(0xFFD8EEFC)
-    val cloud = if (dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.75f)
-    val description = "Sky Patrol. Score ${game.score}, wave ${game.wave}, ${game.lives} lives, gun level ${game.weapon}, " +
-        "${game.enemies.size} enemy planes." + when (game.status) {
+    val scene = SkyScene.forLevel(game.level)
+    val reduceMotion = LocalReducedMotion.current
+    // A new level opens with a bright flash as the scenery changes.
+    val flash = remember { Animatable(0f) }
+    LaunchedEffect(game.level) {
+        if (game.level > 1 && !reduceMotion) {
+            flash.snapTo(0.85f)
+            flash.animateTo(0f, tween(900))
+        } else {
+            flash.snapTo(0f)
+        }
+    }
+    val boss = game.boss
+    val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
+        (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
+        ", ${game.lives} lives, gun level ${game.weapon}, ${game.enemies.size} enemy planes." +
+        (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
             SkyStatus.Ready -> " Press Start to begin."
             SkyStatus.Paused -> " Paused."
             else -> ""
@@ -423,19 +446,13 @@ private fun Sky(
             LaunchedEffect(rounded) { onFieldHeight(rounded) }
         }
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.verticalGradient(listOf(top, bottom)))
             val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
             val ox = (size.width - SkyRules.WIDTH * k) / 2
             val oy = (size.height - game.height * k) / 2
+            drawRect(sceneEdge(scene, dark))
             translate(ox, oy) {
-                // Clouds drift down to give a sense of flying forward.
-                for (i in 0 until 7 + (game.height / 40).toInt()) {
-                    val y = ((i * 23f + game.time * (8f + i % 3 * 4f)) % (game.height + 30f)) - 15f
-                    val x = (i * 37f + 11f) % SkyRules.WIDTH
-                    val w = 14f + (i * 7) % 12
-                    drawOval(cloud, Offset((x - w / 2) * k, y * k), Size(w * k, w * 0.45f * k))
-                    drawOval(cloud, Offset((x - w / 4) * k, (y - w * 0.18f) * k), Size(w * 0.55f * k, w * 0.4f * k))
-                }
+                // The level's scenery scrolls down to give a sense of flying forward.
+                drawScenery(scene, game.time, game.height, k, dark)
                 game.powerUps.forEach { p -> drawPowerUp(p, k) }
                 game.shots.forEach { s ->
                     drawRoundRect(
@@ -446,6 +463,7 @@ private fun Sky(
                     )
                 }
                 game.enemies.forEach { e -> drawEnemy(e, k) }
+                if (boss != null) drawBoss(boss, k, game.time)
                 game.enemyShots.forEach { s ->
                     drawCircle(Color(0xFFFF6B9A), radius = 1.3f * k, center = Offset(s.pos.x * k, s.pos.y * k))
                     drawCircle(Color.White, radius = 0.6f * k, center = Offset(s.pos.x * k, s.pos.y * k))
@@ -461,21 +479,30 @@ private fun Sky(
                     drawCircle(Color(0xFFF97316).copy(alpha = (1f - t)), radius = x.size * (0.2f + t * 0.6f) * k, center = Offset(x.pos.x * k, x.pos.y * k))
                 }
             }
+            if (flash.value > 0f) drawRect(Color.White.copy(alpha = flash.value))
         }
-        val overlay = when {
-            game.status == SkyStatus.Ready -> "Ready?"
-            game.status == SkyStatus.Paused -> "Paused"
-            game.status == SkyStatus.Running && game.banner > 0f -> "Wave ${game.wave}"
-            else -> null
+        if (boss != null && game.status != SkyStatus.Ready) BossBar(boss, Modifier.align(Alignment.TopCenter))
+        val warning = game.status == SkyStatus.Running && game.bannerKind == SkyBanner.Boss && game.bossWarning > 0f
+        val (overlay, subtitle) = when {
+            game.status == SkyStatus.Ready -> "Ready?" to "Level ${game.level} · ${scene.title}"
+            game.status == SkyStatus.Paused -> "Paused" to "Level ${game.level} · ${scene.title}"
+            warning -> "WARNING" to "Boss ahead: ${bossName(game.level)}"
+            game.status == SkyStatus.Running && game.banner > 0f && game.bannerKind == SkyBanner.Level -> "Level ${game.level}" to scene.title
+            game.status == SkyStatus.Running && game.banner > 0f && game.bannerKind == SkyBanner.Wave ->
+                "Wave ${game.waveInLevel}" to "Level ${game.level} · ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}"
+            else -> null to null
         }
         if (overlay != null) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
-                modifier = Modifier.align(Alignment.Center),
+                color = if (warning) Color(0xE6991B1B) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+                contentColor = if (warning) Color.White else MaterialTheme.colorScheme.onSurface,
+                border = if (warning) BorderStroke(2.dp, Color(0xFFFCA5A5)) else null,
+                modifier = Modifier.align(Alignment.Center).testTag("sky_banner"),
             ) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(overlay, style = MaterialTheme.typography.headlineSmall)
+                    Text(overlay, style = MaterialTheme.typography.headlineSmall, fontWeight = if (warning) FontWeight.Black else null)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     // In full screen there is no button row under the sky, so Start and Resume live here.
                     if (fullScreen && game.status != SkyStatus.Running) {
                         Button(
@@ -590,6 +617,115 @@ private fun DrawScope.drawEnemy(e: Enemy, k: Float) {
                     drawRect(Color.Black.copy(alpha = 0.35f), Offset(-w / 2, -11f * k), Size(w, 1.2f * k))
                     drawRect(Color(0xFF4ADE80), Offset(-w / 2, -11f * k), Size(w * e.hp / e.kind.hp, 1.2f * k))
                 }
+            }
+        }
+    }
+}
+
+/** The boss's name and health along the top of the sky. */
+@Composable
+private fun BossBar(boss: Boss, modifier: Modifier) {
+    val fraction = boss.hp.toFloat() / boss.maxHp
+    Column(
+        modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp).fillMaxWidth().testTag("sky_boss_bar"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            bossName(boss.level).uppercase(),
+            color = Color.White,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            maxLines = 1,
+            modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp),
+        )
+        Box(
+            Modifier
+                .padding(top = 3.dp)
+                .fillMaxWidth()
+                .heightIn(min = 8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.Black.copy(alpha = 0.45f))
+                .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)),
+        ) {
+            val color = when (boss.phase) { 1 -> Color(0xFF4ADE80); 2 -> Color(0xFFFBBF24); else -> Color(0xFFEF4444) }
+            Box(Modifier.fillMaxWidth(fraction).heightIn(min = 8.dp).background(color))
+        }
+    }
+}
+
+/** The colour outside the field, where the screen's shape leaves a sliver on either side. */
+private fun sceneEdge(scene: SkyScene, dark: Boolean): Color = when (scene) {
+    SkyScene.Coast -> if (dark) Color(0xFF0B1A3A) else Color(0xFF7CC4F5)
+    SkyScene.Desert -> Color(0xFFE9A55B)
+    SkyScene.Sunset -> Color(0xFF3B1E5C)
+    SkyScene.Islands -> Color(0xFF0E7490)
+    SkyScene.NightCity -> Color(0xFF050816)
+    SkyScene.Arctic -> Color(0xFF1E3A5F)
+    SkyScene.Volcano -> Color(0xFF2A0F0F)
+    SkyScene.Space -> Color(0xFF020617)
+}
+
+/** Each level's boss has its own colours, and one of three airframes, pointing down. */
+private fun DrawScope.drawBoss(boss: Boss, k: Float, time: Float) {
+    val palettes = listOf(
+        Color(0xFF64748B) to Color(0xFF334155), // steel
+        Color(0xFFD97706) to Color(0xFF92400E), // sand
+        Color(0xFFDC2626) to Color(0xFF7F1D1D), // crimson
+        Color(0xFF16A34A) to Color(0xFF14532D), // jungle
+        Color(0xFF4338CA) to Color(0xFF1E1B4B), // night
+        Color(0xFF7DD3FC) to Color(0xFF0369A1), // frost
+        Color(0xFFEA580C) to Color(0xFF431407), // magma
+        Color(0xFFA855F7) to Color(0xFF3B0764), // star
+    )
+    val (main, deep) = palettes[(boss.level - 1).mod(palettes.size)]
+    val hit = boss.flash > 0f
+    val body = if (hit) Color.White else main
+    val shade = if (hit) Color(0xFFFEE2E2) else deep
+    fun p(x: Float, y: Float) = Offset(x * k, y * k)
+    translate(boss.pos.x * k, boss.pos.y * k) {
+        // Engine glow at the back (the top, since it flies down the screen).
+        val glow = 0.6f + 0.4f * kotlin.math.abs(kotlin.math.sin(time * 14f))
+        when ((boss.level - 1) % 3) {
+            0 -> {
+                // A wide flying wing with four engines.
+                val wing = Path().apply {
+                    moveTo(0f, 9f * k); lineTo(16f * k, -2f * k); lineTo(16f * k, -5f * k); lineTo(6f * k, -4f * k)
+                    lineTo(0f, -7f * k); lineTo(-6f * k, -4f * k); lineTo(-16f * k, -5f * k); lineTo(-16f * k, -2f * k); close()
+                }
+                drawPath(wing, body)
+                drawPath(wing, shade, style = Stroke(0.6f * k))
+                for (x in listOf(-10f, -4.5f, 4.5f, 10f)) {
+                    drawRoundRect(shade, p(x - 1.3f, -6.5f), Size(2.6f * k, 6f * k), CornerRadius(1.2f * k))
+                    drawCircle(Color(0xFFFDBA74), radius = 1f * k * glow, center = p(x, -7.3f))
+                }
+                drawOval(Color(0xFF38BDF8), p(-1.8f, 1f), Size(3.6f * k, 4.5f * k))
+            }
+            1 -> {
+                // A twin-boom gunship with a central pod.
+                for (x in listOf(-9f, 9f)) {
+                    drawRoundRect(body, p(x - 2.4f, -9f), Size(4.8f * k, 18f * k), CornerRadius(2.4f * k))
+                    drawRoundRect(shade, p(x - 2.4f, -9f), Size(4.8f * k, 18f * k), CornerRadius(2.4f * k), style = Stroke(0.5f * k))
+                    drawCircle(Color(0xFFFDBA74), radius = 1.4f * k * glow, center = p(x, -9.5f))
+                    drawCircle(shade, radius = 1f * k, center = p(x, 8f))
+                }
+                drawRoundRect(shade, p(-15f, -2.5f), Size(30f * k, 5f * k), CornerRadius(2f * k))
+                drawRoundRect(body, p(-4.5f, -6f), Size(9f * k, 14f * k), CornerRadius(4f * k))
+                drawOval(Color(0xFF38BDF8), p(-2f, 2f), Size(4f * k, 4.5f * k))
+            }
+            else -> {
+                // A huge jet with canards and swept wings.
+                val jet = Path().apply {
+                    moveTo(0f, 11f * k); lineTo(3f * k, 4f * k); lineTo(15f * k, -3f * k); lineTo(15f * k, -6f * k); lineTo(4f * k, -3f * k)
+                    lineTo(3.5f * k, -8f * k); lineTo(-3.5f * k, -8f * k); lineTo(-4f * k, -3f * k); lineTo(-15f * k, -6f * k)
+                    lineTo(-15f * k, -3f * k); lineTo(-3f * k, 4f * k); close()
+                }
+                drawPath(jet, body)
+                drawPath(jet, shade, style = Stroke(0.6f * k))
+                drawLine(shade, p(-7f, 6f), p(7f, 6f), 1.4f * k)
+                for (x in listOf(-2f, 2f)) drawCircle(Color(0xFFFDBA74), radius = 1.5f * k * glow, center = p(x, -8.6f))
+                drawOval(Color(0xFF38BDF8), p(-1.5f, 3f), Size(3f * k, 5f * k))
             }
         }
     }

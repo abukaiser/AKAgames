@@ -116,7 +116,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Style, "Memory Match", "Flip cards and find every pair in as few moves as you can."),
     Feature(Icons.Filled.Timeline, "Snake", "Collect food, grow longer and beat your best score."),
     Feature(Icons.Filled.Apps, "Number Slide", "Slide the tiles back into order in the fewest moves."),
-    Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through waves of enemy planes on Easy, Normal or Hard, pick your plane and play full screen."),
+    Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through eight levels of enemy waves and bosses, each with its own scenery, on Easy, Normal or Hard."),
     Feature(Icons.Filled.Grid4x4, "Sudoku", "Easy, Medium and Hard puzzles with notes, hints and a clock. Every puzzle has one solution."),
     Feature(Icons.Filled.Casino, "Spades", "The classic card game with sounds and animations: bid your tricks, team up with your partner and beat the other pair."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),

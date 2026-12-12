@@ -31,6 +31,11 @@ enum class Sfx(val gain: Float) {
 
     // Settings
     Click(0.45f),
+
+    // Sky Patrol bosses and levels (added last so the other sounds keep their seeds)
+    BossAlarm(0.6f),
+    BossDown(0.95f),
+    LevelUp(0.75f),
 }
 
 /**
@@ -179,6 +184,27 @@ object SfxSynth {
             Sfx.Click -> {
                 b = Buffer(0.05f)
                 b.add(0f, tone(1200f, 1000f, 0.04f, decay = 60f))
+            }
+            Sfx.BossAlarm -> {
+                // A two-tone siren, three times.
+                b = Buffer(1.3f)
+                repeat(3) { i ->
+                    b.add(i * 0.42f, tone(520f, 880f, 0.2f, Wave.Square, decay = 1.5f), 0.55f)
+                    b.add(i * 0.42f + 0.2f, tone(880f, 520f, 0.2f, Wave.Square, decay = 1.5f), 0.55f)
+                }
+            }
+            Sfx.BossDown -> {
+                // A chain of blasts and a long, deep rumble.
+                b = Buffer(1.5f)
+                repeat(4) { i -> b.add(i * 0.16f, noise(0.4f, 0.12f, 7f, random), 0.8f) }
+                b.add(0.1f, noise(1.35f, 0.05f, 2.2f, random))
+                b.add(0f, tone(110f, 30f, 1.2f, decay = 2.5f), 0.8f)
+            }
+            Sfx.LevelUp -> {
+                // A short fanfare.
+                b = Buffer(1.2f)
+                listOf(392f, 523f, 659f, 784f).forEachIndexed { i, f -> b.add(i * 0.1f, tone(f, f, 0.16f, Wave.Square, decay = 10f), 0.5f) }
+                listOf(1047f, 784f, 523f).forEach { f -> b.add(0.42f, tone(f, f, 0.75f, Wave.Triangle, decay = 3f), 0.5f) }
             }
         }
         val peak = b.data.maxOf { abs(it) }.coerceAtLeast(1e-6f)
