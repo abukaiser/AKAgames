@@ -76,9 +76,10 @@ class AppFlowTest {
                 compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag(if (grid) "game_card_${game.id}" else "game_row_${game.id}"))
                 compose.onNodeWithText(game.description).assertExists()
                 compose.openGameFromLibrary(game.id, grid)
-                compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
+                // Spades opens on its player selection, which has no game to restart yet.
+                if (game.id != "spades") compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
                 compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
-                compose.onNodeWithText(game.title).assertIsDisplayed()
+                compose.onNodeWithText(game.title, ignoreCase = true).assertIsDisplayed()
                 backToLibraryViaHeader()
             }
         }
@@ -88,7 +89,7 @@ class AppFlowTest {
         compose.waitForIdle()
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("play_again_entry"))
         compose.onNodeWithTag("play_again_entry").assertIsDisplayed().performClick()
-        compose.onNodeWithText(GameRegistry.all.last().title).assertIsDisplayed()
+        compose.onNodeWithText(GameRegistry.all.last().title, ignoreCase = true).assertIsDisplayed()
     }
 
     @Test fun layoutPreferenceSurvivesRecreation() {
@@ -312,24 +313,37 @@ class AppFlowTest {
 
     @Test fun spadesBidAndPlayAWholeHand() {
         compose.openGameFromLibrary("spades", grid = true)
-        compose.onNodeWithTag("spades_table").assertIsDisplayed()
+        // The player selection comes first: partner, opponents and you, then PLAY.
+        compose.waitForTag("spades_lobby")
+        compose.onNodeWithText("PLAYER SELECTION").assertIsDisplayed()
+        compose.onNodeWithText("Dev").assertIsDisplayed()
+        compose.onNodeWithTag("spades_play").performScrollTo().performClick()
+        compose.waitForTag("spades_table")
         // The computer players bid until it's your turn.
         compose.advance(3_000, stepMs = 100)
         compose.waitForTag("spades_bid_confirm")
-        compose.onNodeWithText("Select your bid").assertIsDisplayed()
+        compose.onNodeWithText("Enter your bid!").assertIsDisplayed()
         compose.onNodeWithText("Suggested:", substring = true).assertIsDisplayed()
-        // Pick a number in the grid, then confirm it.
+        // Pick a number in the grid, then accept it.
         compose.onNodeWithTag("spades_bid_3").performClick()
-        compose.onNodeWithTag("spades_bid_confirm").assertTextContains("Bid 3", substring = true).performClick()
+        compose.onNodeWithTag("spades_bid_confirm").assertTextContains("ACCEPT").performClick()
         compose.advance(3_000, stepMs = 100)
         assertTrue(compose.onNodeWithTag("spades_table").description().contains("You: bid 3"))
+        // Undo takes the bid back; bid again.
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.advance(500)
+        compose.waitForTag("spades_bid_confirm")
+        assertTrue(compose.onNodeWithTag("spades_table").description().contains("You: no bid yet"))
+        compose.onNodeWithTag("spades_bid_3").performClick()
+        compose.onNodeWithTag("spades_bid_confirm").performClick()
+        compose.advance(3_000, stepMs = 100)
         // Play whatever is playable until the hand is scored.
         var guard = 0
         while (compose.onAllNodesWithTag("spades_next").fetchSemanticsNodes().isEmpty()) {
             check(guard++ < 200) { "hand never ended" }
             val playable = compose.onAllNodes(hasContentDescription(", playable", substring = true)).fetchSemanticsNodes()
             if (playable.isNotEmpty()) {
-                // Cards overlap in the fan, so use the card's own click action rather than a tap at its centre.
+                // Cards overlap, so use the card's own click action rather than a tap at its centre.
                 compose.onAllNodes(hasContentDescription(", playable", substring = true))[0].performSemanticsAction(SemanticsActions.OnClick)
             }
             compose.advance(1_000, stepMs = 100)
@@ -342,8 +356,10 @@ class AppFlowTest {
         compose.onNodeWithTag("spades_next").performClick()
         compose.advance(3_000, stepMs = 100)
         compose.onNodeWithTag("spades_next").assertDoesNotExist()
-        // Leaving mid-game asks first.
-        compose.onNodeWithContentDescription("Back to games").performClick()
+        // Leaving mid-game, from the Menu, asks first.
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithText("Back to games").performScrollTo().performClick()
         compose.onNodeWithText("Leave this round?").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         compose.waitForTag("game_library")
@@ -383,29 +399,55 @@ class AppFlowTest {
         compose.waitForTag("game_library")
     }
 
-    @Test fun spadesSettingsChangeTargetSpeedAndHint() {
+    @Test fun spadesLobbyRulesAndSettings() {
         compose.openGameFromLibrary("spades", grid = true)
-        compose.advance(3_000, stepMs = 100)
-        compose.waitForTag("spades_bid_confirm")
-        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("spades_lobby")
+        // Rule settings: the target and the nil bonus.
+        compose.onNodeWithTag("spades_rules").performScrollTo().performClick()
         compose.waitForTag("game_settings")
         compose.onNodeWithContentDescription("Play to: 500").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Nil bonus: 200").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        // Change the partner: the next character who isn't seated.
+        compose.onNodeWithTag("spades_change_north").performScrollTo().performClick()
+        compose.waitForText("Victor")
+        // Settings: speed, the suggested bid, the background and pro mode.
+        compose.onNodeWithContentDescription("Game settings").performScrollTo().performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithContentDescription("Background: WOOD").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Pro mode: ON").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Game speed: Quick").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Suggested bid: HIDE").performScrollTo().performClick()
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
-        compose.advance(3_000, stepMs = 100)
-        compose.waitForTag("spades_bid_confirm")
-        assertTrue(compose.onNodeWithTag("spades_table").description().contains("500"))
-        compose.onNodeWithText("Suggested:", substring = true).assertDoesNotExist()
         // Options are saved in the background; wait for the last one to land.
         compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["bidhint"] == "off" }
         val saved = runBlocking { container.gamePrefs.prefs("spades").first() }
         assertEquals("500", saved["target"])
+        assertEquals("200", saved["nilbonus"])
+        assertEquals("victor", saved["north"])
+        assertEquals("Wood", saved["background"])
+        assertEquals("on", saved["pro"])
         assertEquals("Quick", saved["speed"])
-        assertEquals("off", saved["bidhint"])
+        // Play: the table uses the new target and partner, without the suggestion.
+        compose.onNodeWithTag("spades_play").performScrollTo().performClick()
+        compose.advance(3_000, stepMs = 100)
+        compose.waitForTag("spades_bid_confirm")
+        val table = compose.onNodeWithTag("spades_table").description()
+        assertTrue(table, table.contains("playing to 500") && table.contains("Victor (your partner)"))
+        compose.onNodeWithText("Suggested:", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("(First to 500 pts)", substring = true).assertIsDisplayed()
+        // The Menu leads back to the player selection, and Stats lists the cast.
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithText("Stats").performScrollTo().performClick()
+        compose.waitForTag("spades_stats_table")
+        compose.onNodeWithText("Beat you").assertIsDisplayed()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithText("Player selection").performScrollTo().performClick()
+        compose.waitForTag("spades_lobby")
         compose.onNodeWithContentDescription("Back to games").performClick()
-        compose.waitForIdle()
-        if (compose.onAllNodesWithText("Leave").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Leave").performClick()
         compose.waitForTag("game_library")
     }
 

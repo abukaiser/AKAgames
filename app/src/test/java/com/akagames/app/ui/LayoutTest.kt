@@ -82,7 +82,7 @@ class LayoutTest {
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("skypatrol", "sky_board", "Start"),
-        Triple("spades", "spades_table", null),
+        Triple("spades", "spades_lobby", null),
     )
 
     private fun checkAllGames(prefix: String, grid: Boolean) {
@@ -91,8 +91,9 @@ class LayoutTest {
             compose.openGameFromLibrary(id, grid)
             compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
             compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
-            for (label in listOf("Back to games", "How to play", "Restart")) {
+            // Spades opens on its player selection, which has nothing to restart yet.
+            val buttons = if (id == "spades") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
+            for (label in buttons) {
                 val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
                 val touch = node.touchBoundsInRoot
                 val minPx = 48 * node.layoutInfo.density.density - 0.5f
@@ -116,10 +117,19 @@ class LayoutTest {
                 shot("${prefix}_blocks_board")
             }
             if (id == "spades") {
+                // The player selection: every seat's Change button and PLAY can be reached.
+                shot("${prefix}_spades_lobby")
+                for (tag in listOf("spades_change_north", "spades_change_west", "spades_change_east", "spades_edit_name", "spades_play")) {
+                    val b = compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+                    assertTrue("spades: $tag off screen ($b)", b.left >= root.left && b.right <= root.right && b.bottom <= root.bottom)
+                }
+                compose.onNodeWithTag("spades_play").performClick()
+                compose.waitForTag("spades_table")
                 // The bid panel and all 13 cards fit on screen, and the panel stays clear of your hand.
                 compose.advance(3_000)
                 compose.waitForTag("spades_bid_confirm")
-                compose.onNodeWithContentDescription("Game settings").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Undo").assertIsDisplayed()
                 shot("${prefix}_spades_bidding")
                 val hand = compose.onAllNodes(hasTestTagPrefix("hand_")).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
                 assertEquals("13 cards in hand", 13, hand.size)
@@ -135,7 +145,14 @@ class LayoutTest {
                 shot("${prefix}_spades_playing")
             }
             shot("${prefix}_$id")
-            compose.onNodeWithContentDescription("Back to games").performClick()
+            if (id == "spades") {
+                // The table has no header: Back to games is in the Menu.
+                compose.onNodeWithContentDescription("Menu").performClick()
+                compose.waitForTag("game_settings")
+                compose.onNodeWithText("Back to games").performScrollTo().performClick()
+            } else {
+                compose.onNodeWithContentDescription("Back to games").performClick()
+            }
             // A round in progress (Spades after bidding) asks first.
             if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) {
                 compose.onNodeWithText("Leave").performClick()

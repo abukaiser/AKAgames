@@ -177,4 +177,57 @@ class SpadesRulesTest {
         assertTrue(SpadesAi.estimate(strong) >= 8)
         assertEquals(1, SpadesAi.estimate(weak))
     }
+
+    @Test fun `house rules change the scoring and leading spades`() {
+        fun scored(house: SpadesHouseRules, bags: List<Int> = listOf(0, 0)) = SpadesRules.scoreHand(
+            SpadesState(300, SpadesPhase.Playing, List(4) { emptyList() }, 0, -1, bids = listOf(0, 4, 3, 5), tricksWon = listOf(0, 2, 5, 6), bags = bags, house = house),
+        )
+        // No overtrick points: the 2 extra tricks are bags but score nothing. Nil bonus 50.
+        val plain = scored(SpadesHouseRules(overtricks = false, nilBonus = 50))
+        assertEquals(50 + 30, plain.lastHand!!.points[0])
+        assertEquals(listOf(2, 0), plain.bags)
+        // Without the bag penalty, bags pile up past 10.
+        val noPenalty = scored(SpadesHouseRules(bagPenalty = false), bags = listOf(9, 0))
+        assertEquals(11, noPenalty.bags[0])
+        assertEquals(100 + 32, noPenalty.lastHand!!.points[0])
+        assertFalse(noPenalty.lastHand!!.bagPenalty[0])
+        // Without breaking, spades can be led at once.
+        val hands = listOf(listOf(c("AS"), c("2H")), listOf(c("3H")), listOf(c("4H")), listOf(c("5H")))
+        val s = SpadesState(300, SpadesPhase.Playing, hands, 3, 0, bids = listOf(1, 1, 1, 1), house = SpadesHouseRules(breakSpades = false))
+        assertEquals(setOf(c("AS"), c("2H")), SpadesRules.legalCards(s, 0).toSet())
+    }
+
+    @Test fun `computer bidding follows aggression and nil inclination`() {
+        val middling = listOf("AS", "KS", "5S", "AH", "KH", "4H", "AD", "6D", "3D", "7C", "5C", "3C", "2C").map(::c)
+        val weak = listOf("2S", "3S", "4H", "5H", "6H", "7H", "2D", "3D", "4D", "8D", "3C", "4C", "6C").map(::c)
+        fun table(mine: List<Card>, partnerBid: Int? = null): SpadesState {
+            val g = SpadesRules.newGame(Random(1))
+            val hands = g.hands.toMutableList().also { it[1] = mine }
+            val bids = MutableList<Int?>(4) { null }.also { it[3] = partnerBid }
+            return g.copy(hands = hands, bids = bids, turn = 1, phase = SpadesPhase.Bidding)
+        }
+        val est = SpadesAi.estimate(middling)
+        assertEquals(est, SpadesAi.bid(table(middling), 1, CpuStyle()))
+        assertEquals(est - 1, SpadesAi.bid(table(middling), 1, CpuStyle(aggression = 1)))
+        assertEquals(est + 1, SpadesAi.bid(table(middling), 1, CpuStyle(aggression = 5)))
+        assertEquals(0, SpadesAi.bid(table(weak), 1, CpuStyle(nil = 3)))
+        assertTrue(SpadesAi.bid(table(weak), 1, CpuStyle(nil = 1)) > 0)
+        // Never Nil when the partner already bid Nil, and never past 13 between partners.
+        assertTrue(SpadesAi.bid(table(weak, partnerBid = 0), 1, CpuStyle(nil = 5)) > 0)
+        assertTrue(SpadesAi.bid(table(middling, partnerBid = 11), 1, CpuStyle(aggression = 5)) <= 2)
+    }
+
+    @Test fun `weaker computer players slip now and then, pro mode never does`() {
+        var g = SpadesRules.newGame(Random(3))
+        while (g.phase == SpadesPhase.Bidding) g = SpadesRules.bid(g, g.turn, 3)
+        val seat = g.turn
+        val best = SpadesAi.choose(g, seat)
+        val legal = SpadesRules.legalCards(g, seat)
+        val random = Random(9)
+        val picks = (1..400).map { SpadesAi.choose(g, seat, stars = 1, random = random) }
+        assertTrue(picks.all { it in legal })
+        assertTrue("a 1-star player sometimes picks another card", picks.any { it != best } || legal.size == 1)
+        assertTrue((1..100).all { SpadesAi.choose(g, seat, stars = 1, random = null) == best })
+        assertTrue((1..100).all { SpadesAi.choose(g, seat, stars = 5, random = random) == best })
+    }
 }

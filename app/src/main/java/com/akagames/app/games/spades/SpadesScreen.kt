@@ -1,35 +1,15 @@
 package com.akagames.app.games.spades
 
-import com.akagames.app.theme.NumberStyle
-import androidx.compose.ui.draw.drawBehind
-import com.akagames.app.theme.Inter
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.Path
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,18 +29,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -78,37 +65,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.theme.NumberStyle
 import com.akagames.app.ui.GameControls
-import com.akagames.app.ui.GamePanelColors
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.GameSound
@@ -124,77 +117,127 @@ import com.akagames.app.ui.gameViewModel
 import com.akagames.app.ui.rememberGamePrefs
 import com.akagames.app.ui.rememberGameSound
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 object SpadesGame {
     const val ID = "spades"
 
     val rules = listOf(
-        "You and your partner, sitting opposite you, play against the two players on your left and right. The phone plays the other three seats.",
+        "Pick your partner (North) and your two opponents (West and East) on the player selection screen. More stars mean a stronger player.",
         "Each hand, everyone bids how many of the 13 tricks they expect to win. Bid Nil to try to win none.",
         "Follow the suit that was led if you can. Otherwise play any card; spades are trump and beat every other suit.",
-        "Spades can't be led until one has been played on another suit, unless you hold only spades.",
+        "Spades can't be led until one has been played on another suit, unless you hold only spades (Rule settings can turn this off).",
         "Make your team's bid: 10 points per trick bid, plus 1 per extra trick (a bag). Miss it: lose 10 per trick bid.",
         "Every 10 bags costs 100 points. Nil scores 100 if you win no tricks and loses 100 if you win any.",
         "The first team to reach the target wins; a team at −200 loses.",
-        "Tap the gear for settings: game speed, the target score, the suggested bid, sound and vibration.",
+        "Undo takes back your last bid or card. Menu has the settings (table, cards, computer players), stats and a new game.",
     )
+
+    private enum class Sheet { Menu, Settings, Stats, Rules, Name }
 
     @Composable
     fun Screen(onExit: () -> Unit) {
-        val vm = gameViewModel { SpadesViewModel(it.records, it.random) }
+        val vm = gameViewModel { c ->
+            SpadesViewModel(c.records, c.random, stats = { players, youWon ->
+                val saved = c.gamePrefs.prefs(ID).first()[SpadesSettings.STATS]
+                c.gamePrefs.set(ID, SpadesSettings.STATS, SpadesStats.format(SpadesStats.record(SpadesStats.parse(saved), players, youWon)))
+            })
+        }
         val ui by vm.state.collectAsStateWithLifecycle()
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
         val game = ui.game
 
         val prefs by rememberGamePrefs(ID)
-        val settings = SpadesSettings.from(prefs ?: emptyMap())
+        val map = prefs ?: emptyMap()
+        val settings = SpadesSettings.from(map)
         val container = appContainer()
         val scope = rememberCoroutineScope()
         fun save(key: String, value: String) {
             scope.launch { container.gamePrefs.set(ID, key, value) }
         }
         LaunchedEffect(settings.speed) { vm.setSpeed(settings.speed.thinkMillis, settings.speed.trickMillis) }
-        LaunchedEffect(prefs != null, settings.target) { if (prefs != null) vm.setTarget(settings.target) }
+        LaunchedEffect(settings.cpu) { vm.setCpu(settings.cpu) }
 
         val sound = rememberGameSound(settings.sound.on, settings.sound.volume)
         SpadesSoundEffects(ui, sound)
-        var showSettings by rememberSaveable { mutableStateOf(false) }
+        var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+        var controlsRef by remember { mutableStateOf<GameControls?>(null) }
 
         GameScaffold(
             title = definition.title,
             accent = accent,
             howToPlay = rules,
-            roundActive = game.phase != SpadesPhase.GameOver && (game.handNumber > 1 || game.bids[SpadesRules.YOU] != null),
-            result = result(ui),
+            roundActive = !ui.inLobby && game.phase != SpadesPhase.GameOver && (game.handNumber > 1 || game.bids[SpadesRules.YOU] != null),
+            result = if (ui.inLobby) null else result(ui),
             onRestart = { vm.restart() },
             onExit = onExit,
             fullBleed = true,
-            actions = { controls ->
-                if (showSettings) {
-                    SpadesSettingsDialog(
-                        settings = settings,
-                        fresh = game.handNumber == 1 && game.phase == SpadesPhase.Bidding && game.bids[SpadesRules.YOU] == null,
-                        haptics = LocalAppSettings.current.haptics,
-                        onSave = ::save,
-                        onHaptics = { on -> scope.launch { container.settings.setHaptics(on) } },
-                        onPreview = { volume -> sound.preview(Sfx.TrickWin, volume) },
-                        onHelp = { showSettings = false; controls.showHelp() },
-                        onNewGame = { showSettings = false; controls.requestRestart() },
-                        onDismiss = { showSettings = false },
-                    )
-                }
-            },
+            topBar = { controls -> SideEffect { controlsRef = controls } },
         ) { _ ->
-            // Text on the table follows the system font size up to 1.3×, so a large font can't
-            // push the seats, badges and cards into each other; the table's description reads it all.
+            val controls = controlsRef
+            // Text on the table follows the system font size up to 1.3×, so a large font can't push
+            // the panels and cards into each other; the table's description reads it all.
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(TABLE_FONT_SCALE)),
             ) {
-                Table(ui, settings, vm, onSettings = { showSettings = true })
+                if (ui.inLobby) {
+                    Lobby(
+                        settings = settings,
+                        onBack = { controls?.requestLeave?.invoke() ?: onExit() },
+                        onHelp = { controls?.showHelp?.invoke() },
+                        onChange = { i ->
+                            val players = settings.players
+                            val seated = listOf(players[2], players[1], players[3])
+                            val next = SpadesPlayers.next(seated[i].id, seated.map { it.id })
+                            save(SpadesSettings.SEATS[i], next.id)
+                        },
+                        onEditName = { sheet = Sheet.Name },
+                        onPlay = { vm.start(settings.players, settings.target, settings.house) },
+                        onRules = { sheet = Sheet.Rules },
+                        onStats = { sheet = Sheet.Stats },
+                        onSettings = { sheet = Sheet.Settings },
+                    )
+                } else {
+                    Table(ui, settings, vm, onMenu = { sheet = Sheet.Menu })
+                }
             }
+        }
+
+        when (sheet) {
+            Sheet.Menu -> MenuDialog(
+                onSettings = { sheet = Sheet.Settings },
+                onStats = { sheet = Sheet.Stats },
+                onHelp = { sheet = null; controlsRef?.showHelp?.invoke() },
+                onNewGame = { sheet = null; controlsRef?.requestRestart?.invoke() },
+                onLobby = { sheet = null; vm.toLobby() },
+                onLeave = { sheet = null; controlsRef?.requestLeave?.invoke() },
+                onDismiss = { sheet = null },
+            )
+            Sheet.Settings -> SpadesSettingsDialog(
+                settings = settings,
+                haptics = LocalAppSettings.current.haptics,
+                onSave = ::save,
+                onHaptics = { on -> scope.launch { container.settings.setHaptics(on) } },
+                onPreview = { volume -> sound.preview(Sfx.TrickWin, volume) },
+                onDismiss = { sheet = null },
+            )
+            Sheet.Stats -> StatsDialog(SpadesStats.parse(map[SpadesSettings.STATS]), onDismiss = { sheet = null })
+            Sheet.Rules -> RuleSettingsDialog(
+                settings = settings,
+                inGame = !ui.inLobby,
+                onSave = ::save,
+                onReset = { SpadesSettings.RULE_DEFAULTS.forEach { (k, v) -> save(k, v) } },
+                onDismiss = { sheet = null },
+            )
+            Sheet.Name -> NameDialog(
+                current = settings.yourName,
+                onSave = { save(SpadesSettings.NAME, it.trim().take(SpadesSettings.MAX_NAME)); sheet = null },
+                onDismiss = { sheet = null },
+            )
+            null -> Unit
         }
     }
 
@@ -212,14 +255,14 @@ object SpadesGame {
     internal fun hint(g: SpadesState, names: List<String> = listOf("You", "West", "North", "East")): String? = when {
         g.phase == SpadesPhase.GameOver -> null
         g.phase == SpadesPhase.HandOver -> "Hand ${g.handNumber} is over."
-        g.trickComplete -> "${names[g.trickWinner!!].let { if (it == "You") "You take" else "$it takes" }} the trick."
+        g.trickComplete -> "${if (g.trickWinner == SpadesRules.YOU) "You take" else names[g.trickWinner!!] + " takes"} the trick."
         g.phase == SpadesPhase.Bidding && g.turn == SpadesRules.YOU -> "Your bid. Suggested: ${SpadesAi.estimate(g.hands[SpadesRules.YOU]).let { if (it == 0) "Nil" else it }}"
         g.phase == SpadesPhase.Bidding -> "${names[g.turn]} is bidding…"
         g.turn == SpadesRules.YOU -> {
             val led = g.trick.firstOrNull()?.second?.suit
             when {
                 led != null && g.hands[0].any { it.suit == led } -> "Your turn: follow ${led.label}."
-                led == null && !g.spadesBroken && g.hands[0].any { it.suit != Suit.Spades } -> "Your lead. Spades aren't broken yet."
+                led == null && g.house.breakSpades && !g.spadesBroken && g.hands[0].any { it.suit != Suit.Spades } -> "Your lead. Spades aren't broken yet."
                 else -> "Your turn: tap a card."
             }
         }
@@ -231,6 +274,7 @@ object SpadesGame {
 internal fun spadesSounds(before: SpadesUiState, after: SpadesUiState): List<Sfx> = buildList {
     val b = before.game
     val a = after.game
+    if (after.inLobby) return@buildList
     if (after.deal != before.deal) {
         add(Sfx.Deal)
         return@buildList
@@ -258,76 +302,67 @@ private fun SpadesSoundEffects(ui: SpadesUiState, sound: GameSound) {
     SideEffect {
         val before = last[0]
         last[0] = ui
-        if (before == null) {
-            sound.play(Sfx.Deal)
-        } else if (before !== ui) {
-            spadesSounds(before, ui).forEach(sound::play)
+        if (before != null && before !== ui) spadesSounds(before, ui).forEach(sound::play)
+    }
+}
+
+/** What the computer players say in their speech bubbles. Lines are picked by the state, so they repeat the same way. */
+internal object SpadesChatter {
+    private val bidLines = listOf("I'll say %d.", "%d, I think.", "Let's call it %d.", "Put me down for %d.")
+    private val bigBidLines = listOf("I like these cards. %d!", "Feeling lucky: %d.")
+    private val nilLines = listOf("Going Nil. Wish me luck!", "Nil for me this time.")
+    private val partnerTrick = listOf("That one's ours!", "Got it, partner.", "One more for the team.")
+    private val opponentTrick = listOf("Thank you kindly!", "I'll take that.", "Didn't see that coming?", "Mine, I believe.")
+
+    private fun pick(lines: List<String>, seed: Int) = lines[Math.floorMod(seed, lines.size)]
+
+    /** New speech bubbles, by seat, for the change from [before] to [after]. */
+    fun lines(before: SpadesUiState, after: SpadesUiState): Map<Int, String> {
+        if (after.inLobby || after.deal != before.deal) return emptyMap()
+        val b = before.game
+        val a = after.game
+        val out = mutableMapOf<Int, String>()
+        val seed = a.handNumber * 131 + a.tricksWon.sum() * 17
+        for (seat in 1..3) {
+            val bid = a.bids[seat]
+            if (b.bids[seat] == null && bid != null) {
+                out[seat] = when {
+                    bid == 0 -> pick(nilLines, seed + seat)
+                    bid >= 5 -> pick(bigBidLines, seed + seat).format(bid)
+                    else -> pick(bidLines, seed + seat * 7).format(bid)
+                }
+            }
         }
+        if (b.bids[SpadesRules.YOU] == null && a.bids[SpadesRules.YOU] == 0) out[2] = "Nil? I'll cover you!"
+        if (a.trickComplete && !b.trickComplete) {
+            val w = a.trickWinner ?: 0
+            if (w != SpadesRules.YOU && Math.floorMod(seed + w, 3) == 0) {
+                out[w] = pick(if (w == 2) partnerTrick else opponentTrick, seed / 3 + w)
+            }
+        }
+        if (a.phase == SpadesPhase.HandOver && b.phase != SpadesPhase.HandOver) {
+            val r = a.lastHand
+            if (r != null) {
+                out[2] = if (r.points[0] >= 0) "Nice work, partner!" else "Shake it off. Next hand's ours."
+                out[if (seed % 2 == 0) 1 else 3] = if (r.points[1] < 0) "We'll get you next hand." else "Not bad, not bad at all."
+            }
+        }
+        return out
     }
 }
 
-@Composable
-private fun SpadesSettingsDialog(
-    settings: SpadesSettings,
-    fresh: Boolean,
-    haptics: Boolean,
-    onSave: (String, String) -> Unit,
-    onHaptics: (Boolean) -> Unit,
-    onPreview: (Float) -> Unit,
-    onHelp: () -> Unit,
-    onNewGame: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    // The slider moves freely and is saved when released.
-    var volume by remember { mutableFloatStateOf(settings.sound.volume) }
-    GameSettingsDialog(onDismiss = onDismiss) {
-        SettingChoiceRow(
-            "Game speed",
-            SpadesSpeed.entries.map { it.label },
-            settings.speed.ordinal,
-            { onSave(SpadesSettings.SPEED, SpadesSpeed.entries[it].name) },
-        )
-        SettingChoiceRow(
-            "Play to",
-            SpadesRules.TARGETS.map { "$it" },
-            SpadesRules.TARGETS.indexOf(settings.target).coerceAtLeast(0),
-            { onSave(SpadesSettings.TARGET, SpadesRules.TARGETS[it].toString()) },
-            note = if (fresh) "Points needed to win" else "Applies from your next game",
-        )
-        SettingChoiceRow(
-            "Suggested bid",
-            listOf("SHOW", "HIDE"),
-            if (settings.bidHint) 0 else 1,
-            { onSave(SpadesSettings.BID_HINT, if (it == 0) "on" else "off") },
-        )
-        SoundSettingRows(
-            sound = settings.sound.copy(volume = volume),
-            onSound = { onSave("sound", if (it) "on" else "off") },
-            onVolume = { volume = it },
-            onPreview = { onSave("volume", volume.toString()); onPreview(volume) },
-            haptics = haptics,
-            onHaptics = onHaptics,
-        )
-        SettingSection("How to play")
-        SettingLinkRow("Rules", onHelp)
-        SettingLinkRow("New game", onNewGame)
-    }
-}
-
-private val FeltCenter = Color(0xFF15704A)
-private val FeltEdge = Color(0xFF07301F)
-private val Gold = Color(0xFFE3B341)
+private val Gold = Color(0xFFF2C94C)
 private val Ink = Color(0xFF111827)
-private val UsColors = listOf(Color(0xFF3B6FD8), Color(0xFF223F8A))
-private val ThemColors = listOf(Color(0xFFC2414F), Color(0xFF7C1D2B))
-/** Light backgrounds for the players' portraits, tinted with each team's colour. */
-private val UsPortrait = listOf(Color(0xFFEAF1FD), Color(0xFFC9DAF8))
-private val ThemPortrait = listOf(Color(0xFFFCEDEF), Color(0xFFF4CDD3))
+private val PanelBg = Color(0xFF081329).copy(alpha = 0.84f)
+private val PanelEdge = Color.White.copy(alpha = 0.2f)
+private val UsColor = Color(0xFF4F8EF7)
+private val ThemColor = Color(0xFFE5484D)
+/** Dark blue behind the computer players' portraits, grey behind your silhouette. */
+private val PortraitBg = listOf(Color(0xFF3C64A3), Color(0xFF14264B))
+private val YouBg = listOf(Color(0xFF6B7A93), Color(0xFF2D3748))
+private val GreenButtonColors = listOf(Color(0xFF34C46A), Color(0xFF16843F))
 
 private const val TABLE_FONT_SCALE = 1.3f
-
-/** Height to width of the cards in your hand. */
-private const val HAND_CARD_RATIO = 1.5f
 
 /** A size taken from the table's own scale (the table already caps the system font scale). */
 @Composable
@@ -335,29 +370,216 @@ private fun tableSp(size: Dp): TextUnit = with(LocalDensity.current) { (size * f
 
 private fun bidLabel(bid: Int) = if (bid == 0) "Nil" else bid.toString()
 
+// ---------------------------------------------------------------------------------------------
+// Player selection
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The player selection: your partner at the top, your opponents left and right, and you at the
+ * bottom, each with a portrait, a name, a star rating and a Change button. Difficulty adds up the
+ * opponents' stars. PLAY deals; Rule settings, Stats and Settings sit below it.
+ */
+@Composable
+private fun Lobby(
+    settings: SpadesSettings,
+    onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onChange: (Int) -> Unit,
+    onEditName: () -> Unit,
+    onPlay: () -> Unit,
+    onRules: () -> Unit,
+    onStats: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val players = settings.players
+    val difficulty = players[1].stars + players[3].stars
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("spades_lobby")) {
+        TableBackdrop(settings.background, Modifier.fillMaxSize())
+        val face = (maxWidth * 0.24f).coerceIn(64.dp, 112.dp).coerceAtMost(maxHeight * 0.13f)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back to games", onBack)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("SPADES", color = Color.White, fontWeight = FontWeight.Black, fontSize = tableSp(30.dp), letterSpacing = 4.sp, modifier = Modifier.semantics { heading() })
+                    Text("PLAYER SELECTION", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = tableSp(12.dp), letterSpacing = 2.sp)
+                }
+                RoundIconButton(null, "How to play", onHelp, text = "?")
+            }
+            Spacer(Modifier.height(8.dp))
+            LobbySeat("PARTNER · NORTH", players[2], face, "Change", "spades_change_north") { onChange(0) }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                LobbySeat("WEST", players[1], face, "Change", "spades_change_west") { onChange(1) }
+                LobbySeat("EAST", players[3], face, "Change", "spades_change_east") { onChange(2) }
+            }
+            Spacer(Modifier.height(8.dp))
+            LobbySeat("SOUTH", players[0], face, "Edit name", "spades_edit_name", onEditName)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(PanelBg)
+                    .border(1.dp, PanelEdge, RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = "Difficulty: $difficulty stars" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Difficulty: ", color = Color.White, fontSize = tableSp(15.dp))
+                Text("$difficulty × ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
+                Text("★", color = Gold, fontSize = tableSp(17.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            GreenButton("PLAY", onPlay, Modifier.widthIn(min = 200.dp).testTag("spades_play"), big = true)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DarkButton("Rule settings", onRules, Modifier.testTag("spades_rules"))
+                DarkButton("Stats", onStats, Modifier.testTag("spades_stats"))
+                RoundIconButton(Icons.Filled.Settings, "Game settings", onSettings)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun LobbySeat(label: String, player: Player, face: Dp, button: String, tag: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(face + 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(PanelBg)
+            .border(1.dp, PanelEdge, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, color = Color.White.copy(alpha = 0.6f), fontWeight = FontWeight.SemiBold, fontSize = tableSp(10.dp), letterSpacing = 1.sp, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Portrait(player, face)
+        Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        if (player.face != null) Stars(player.stars, 14.dp) else Text("Your seat", color = Color.White.copy(alpha = 0.6f), fontSize = tableSp(12.dp))
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier
+                .heightIn(min = 40.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))))
+                .clickable(role = Role.Button, onClick = onClick)
+                .testTag(tag)
+                .semantics { contentDescription = "$button: ${player.name}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(button, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(alpha = 0.7f), ringWidth: Dp = 2.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.16f))
+            .border(ringWidth, ring, RoundedCornerShape(size * 0.16f)),
+    ) {
+        PlayerPortrait(player.face, if (player.face == null) YouBg else PortraitBg, Color(0xFFC9D1DE), Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun Stars(count: Int, size: Dp) {
+    Row(Modifier.clearAndSetSemantics { contentDescription = "$count stars" }) {
+        repeat(5) { i ->
+            Text("★", color = if (i < count) Gold else Color.White.copy(alpha = 0.22f), fontSize = tableSp(size), lineHeight = tableSp(size * 1.1f))
+        }
+    }
+}
+
+@Composable
+private fun RoundIconButton(icon: ImageVector?, description: String, onClick: () -> Unit, text: String? = null) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(PanelBg)
+            .border(1.dp, PanelEdge, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = Color.White)
+        else Text(text.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+    }
+}
+
+@Composable
+private fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(PanelBg)
+            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(15.dp), maxLines = 1)
+    }
+}
+
+@Composable
+private fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, big: Boolean = false) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = Color.White.copy(alpha = 0.5f),
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .heightIn(min = if (big) 56.dp else 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.verticalGradient(if (enabled) GreenButtonColors else listOf(Color(0xFF4B5563), Color(0xFF374151))))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = tableSp(if (big) 22.dp else 17.dp), letterSpacing = if (big) 3.sp else 0.sp, maxLines = 1) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The table
+// ---------------------------------------------------------------------------------------------
+
 /** Sizes shared by the parts of the table. */
 private class TableMetrics(val w: Dp, val h: Dp) {
-    // Your cards: large and tall (bridge-card shape), so they are easy to pick.
-    val cardW = minOf((w * 0.22f).coerceIn(56.dp, 104.dp), h * 0.14f)
-    val cardH = cardW * HAND_CARD_RATIO
-    val backW = (w * 0.1f).coerceIn(30.dp, 48.dp)
-    val backH = backW * 1.42f
-    val avatar = (w * 0.13f).coerceIn(40.dp, 60.dp)
-    val seatBlock = avatar + 34.dp
-    val handArea = cardH * 1.26f + 6.dp
-    val topReserved = backH * 0.45f + seatBlock + 6.dp
-    val bottomReserved = handArea + seatBlock + 6.dp
-    val trickW = cardW * 0.85f
-    val trickH = trickW * 1.42f
+    val face = (w * 0.16f).coerceIn(46.dp, 84.dp).coerceAtMost(h * 0.095f)
+    val seatW = face + 30.dp
+    /** A seat panel: the portrait, the name plate and the bid/won box. */
+    val seatH = face + 58.dp
+    val scoreW = (w * 0.26f).coerceIn(90.dp, 132.dp)
+    // Your cards: large, so they are easy to pick.
+    val cardW = minOf((w * 0.2f).coerceIn(58.dp, 112.dp), h * 0.135f)
+    val cardH = cardW * CARD_RATIO
+    val handArea = cardH * 1.16f + 6.dp
+    val youBar = 36.dp
+    val trickW = minOf((w * 0.22f).coerceIn(56.dp, 112.dp), h * 0.13f)
+    /** The top strip: the partner's panel, and the scores with Undo and Menu under them. */
+    val topBlock = maxOf(seatH + 6.dp, 132.dp)
+    val trickH = trickW * CARD_RATIO
 }
 
 /**
- * The whole card table: the other players' card backs peek in from the edges, each seat has an
- * avatar and a speech bubble with its bid, the scores sit in team-coloured badges, the trick is
- * played in the middle and your hand is fanned along the bottom.
+ * The card table: the scores and the Undo and Menu buttons in the top corners, your partner's panel
+ * at the top, West and East at the sides, the trick in a cross in the middle and your hand along
+ * the bottom, under a bar with your bid and tricks.
  */
 @Composable
-private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewModel, onSettings: () -> Unit) {
+private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewModel, onMenu: () -> Unit) {
     val game = ui.game
     val reduced = LocalReducedMotion.current
     val description = buildString {
@@ -373,147 +595,313 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
             append(".")
         }
     }
+    // Speech bubbles: each has a number, so a newer line replaces an older one and each fades on its own.
+    var bubbles by remember { mutableStateOf(mapOf<Int, Pair<Int, String>>()) }
+    var bubbleCount by remember { mutableIntStateOf(0) }
+    val lastUi = remember { arrayOfNulls<SpadesUiState>(1) }
+    SideEffect {
+        val before = lastUi[0]
+        lastUi[0] = ui
+        if (before != null && before !== ui && settings.chatter) {
+            val said = SpadesChatter.lines(before, ui)
+            if (said.isNotEmpty()) {
+                var n = bubbleCount
+                bubbles = bubbles + said.mapValues { (_, line) -> (++n) to line }
+                bubbleCount = n
+            }
+        }
+    }
+    fun dismiss(seat: Int, id: Int) {
+        if (bubbles[seat]?.first == id) bubbles = bubbles - seat
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(Brush.radialGradient(listOf(FeltCenter, FeltEdge)))
             .testTag("spades_table")
             .semantics { contentDescription = description },
     ) {
+        TableBackdrop(settings.background, Modifier.fillMaxSize())
         val m = TableMetrics(maxWidth, maxHeight)
         val bidding = game.phase == SpadesPhase.Bidding && game.turn == SpadesRules.YOU
         val summary = game.lastHand.takeIf { game.phase == SpadesPhase.HandOver || game.phase == SpadesPhase.GameOver }
-        // The seat that led this trick, or is about to lead the next one.
-        val leader = when {
-            game.trick.isNotEmpty() -> game.trick.first().first
-            game.phase == SpadesPhase.Playing -> game.turn
-            else -> null
-        }
-        val celebrating = if (game.trickComplete) game.trickWinner else null
+        val active = if (!game.trickComplete && (game.phase == SpadesPhase.Bidding || game.phase == SpadesPhase.Playing)) game.turn else -1
 
-        // North's cards and seat along the top.
-        CardBackRow(game.hands[2].size, m.backW, Modifier.align(Alignment.TopCenter).offset(y = -m.backH * 0.55f))
-        Row(
-            Modifier.align(Alignment.TopCenter).padding(top = m.backH * 0.45f + 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SeatFigure(ui.players, game, 2, m.avatar, leader == 2, celebrating == 2, reduced)
-            Bubble(game, 2, reduced)
-        }
-        ScoreBadge(game, 1, m.w, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
-
-        // The settings gear, top left as on a card-room table.
-        IconButton(
-            onClick = onSettings,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp)
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF0B1220).copy(alpha = 0.6f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
-        ) {
-            Icon(Icons.Filled.Settings, contentDescription = "Game settings", tint = Color.White.copy(alpha = 0.9f))
-        }
-
-        // The middle: West and East at the sides, the trick in the centre.
-        BoxWithConstraints(Modifier.fillMaxSize().padding(top = m.topReserved, bottom = m.bottomReserved)) {
+        // The trick, in a cross in the middle: each card flies in from its player, the winning card
+        // glows, then they all slide to the winner.
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = m.topBlock + 30.dp, bottom = m.handArea + m.youBar)) {
             val mw = maxWidth
             val mh = maxHeight
-            // Where each seat sits, from the middle of this area: cards fly in from there and back to the trick's winner.
-            val sideX = mw / 2 - m.backH * 0.45f - m.avatar / 2 - 4.dp
             val seatAt = listOf(
-                Offset2(0.dp, mh / 2 + m.seatBlock + m.handArea * 0.4f),
-                Offset2(-sideX, 0.dp),
-                Offset2(0.dp, -mh / 2 - m.seatBlock / 2),
-                Offset2(sideX, 0.dp),
+                Offset2(0.dp, mh / 2 + m.youBar + m.handArea * 0.5f),
+                Offset2(-mw / 2 + m.seatW / 2, -mh * 0.06f),
+                Offset2(0.dp, -mh / 2 - 30.dp - m.topBlock / 2),
+                Offset2(mw / 2 - m.seatW / 2, -mh * 0.06f),
             )
-            CardBackColumn(game.hands[1].size, m.backW, Modifier.align(Alignment.CenterStart).offset(x = -m.backH * 0.55f))
-            CardBackColumn(game.hands[3].size, m.backW, Modifier.align(Alignment.CenterEnd).offset(x = m.backH * 0.55f))
-            Column(Modifier.align(Alignment.CenterStart).padding(start = m.backH * 0.45f + 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Bubble(game, 1, reduced)
-                SeatFigure(ui.players, game, 1, m.avatar, leader == 1, celebrating == 1, reduced)
-            }
-            Column(Modifier.align(Alignment.CenterEnd).padding(end = m.backH * 0.45f + 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Bubble(game, 3, reduced)
-                SeatFigure(ui.players, game, 3, m.avatar, leader == 3, celebrating == 3, reduced)
-            }
-            if (game.trick.isEmpty() && !bidding && summary == null) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("♠", color = Color.White.copy(alpha = 0.14f), fontSize = tableSp(56.dp), lineHeight = tableSp(60.dp))
-                    Text("Goal: ${game.target}", color = Color.White.copy(alpha = 0.22f), fontWeight = FontWeight.Bold, fontSize = tableSp(22.dp))
-                }
-            }
-
-            // The trick: each card flies in from its player, the winning card pulses, then they all
-            // slide to the winner.
             val trickKey = game.trick.firstOrNull()?.second to game.tricksWon.sum()
             var gathering by remember(trickKey) { mutableStateOf(false) }
             LaunchedEffect(trickKey, game.trickComplete) {
                 if (game.trickComplete && !reduced) {
-                    delay(vm.trickMillis * 55 / 100)
+                    delay(vm.trickMillis * 60 / 100)
                     gathering = true
                 }
             }
             val slot = listOf(
-                Offset2(0.dp, m.trickH * 0.5f),
-                Offset2(-m.trickW * 0.8f, 0.dp),
-                Offset2(0.dp, -m.trickH * 0.5f),
-                Offset2(m.trickW * 0.8f, 0.dp),
+                Offset2(0.dp, m.trickH * 0.34f),
+                Offset2(-m.trickW * 0.66f, -m.trickH * 0.04f),
+                Offset2(0.dp, -m.trickH * 0.4f),
+                Offset2(m.trickW * 0.66f, m.trickH * 0.02f),
             )
             for ((seat, card) in game.trick) {
                 key(card) {
                     TrickCard(
                         card = card,
+                        style = settings.cardStyle,
                         from = seatAt[seat],
                         slot = slot[seat],
                         to = seatAt[game.trickWinner ?: seat],
-                        rotation = listOf(-4f, 6f, 3f, -7f)[seat],
+                        rotation = listOf(-3f, 5f, 2f, -6f)[seat],
                         width = m.trickW,
                         height = m.trickH,
-                        winning = game.trickComplete && game.trickWinner == seat,
+                        winning = settings.showWinner && game.trickComplete && game.trickWinner == seat,
                         gathering = gathering,
-                        gatherMillis = (vm.trickMillis * 40 / 100).toInt(),
+                        gatherMillis = (vm.trickMillis * 35 / 100).toInt(),
                         reduced = reduced,
                     )
                 }
             }
-            if (!bidding && summary == null) {
-                SpadesGame.hint(game, ui.players.map { it.name })?.let { StatusPill(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = badgeWidth(m.w) + 10.dp)) }
+        }
+
+        // The partner at the top, West and East at the sides.
+        SeatPanel(ui.players[2], game, 2, m, active == 2, bubbles[2], BubbleSide.Right, ::dismiss, Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+        SeatPanel(ui.players[1], game, 1, m, active == 1, bubbles[1], BubbleSide.Right, ::dismiss, Modifier.align(Alignment.CenterStart).offset(y = -m.h * 0.06f).padding(start = 4.dp))
+        SeatPanel(ui.players[3], game, 3, m, active == 3, bubbles[3], BubbleSide.Left, ::dismiss, Modifier.align(Alignment.CenterEnd).offset(y = -m.h * 0.06f).padding(end = 4.dp))
+
+        // The scores, with Undo under ours and Menu under theirs.
+        Column(Modifier.align(Alignment.TopStart).padding(6.dp).zIndex(3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ScorePanel("Our score", game, 0, m.scoreW)
+            TableButton(Icons.AutoMirrored.Filled.Undo, "Undo", ui.canUndo, m.scoreW, vm::undo)
+        }
+        Column(Modifier.align(Alignment.TopEnd).padding(6.dp).zIndex(3f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+            ScorePanel("Their score", game, 1, m.scoreW)
+            TableButton(Icons.Filled.Menu, "Menu", true, m.scoreW, onMenu)
+        }
+
+        // What's happening, just under the partner's panel.
+        if (!bidding && summary == null) {
+            SpadesGame.hint(game, ui.players.map { it.name })?.let {
+                StatusPill(it, Modifier.align(Alignment.TopCenter).padding(top = m.topBlock + 2.dp, start = 12.dp, end = 12.dp).zIndex(2f))
             }
         }
 
-        // Your seat and your team's score, just above your cards.
-        Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = m.handArea + 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SeatFigure(ui.players, game, 0, m.avatar, leader == 0, celebrating == 0, reduced)
-            Bubble(game, 0, reduced)
-        }
-        ScoreBadge(game, 0, m.w, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = m.handArea + 4.dp))
+        // Your bar, then your hand.
+        YouBar(ui.players[0], game, active == SpadesRules.YOU, Modifier.align(Alignment.BottomCenter).padding(bottom = m.handArea).height(m.youBar).zIndex(3f))
+        Hand(game, ui.deal, m.cardW, settings.cardStyle, reduced, vm::play, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(m.handArea).zIndex(3f))
 
         // Panels over the table: your bid, and the result of each hand.
-        val overlay = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = m.handArea + 4.dp)
+        val overlay = Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = m.handArea + m.youBar + 2.dp).zIndex(5f)
         when {
             bidding -> Box(overlay, contentAlignment = Alignment.Center) { BidPanel(game, settings.bidHint, vm) }
             summary != null -> Box(overlay, contentAlignment = Alignment.Center) {
                 key(game.handNumber, ui.deal) { HandSummary(game, summary, reduced, vm::nextHand) }
             }
         }
-
-        Hand(game, ui.deal, m.cardW, reduced, vm::play, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(m.handArea))
     }
 }
 
 private data class Offset2(val x: Dp, val y: Dp)
 
+private enum class BubbleSide { Left, Right }
+
+/**
+ * A computer player's panel: the portrait (gold-edged on their turn), the name plate, and their
+ * stars until they bid, then their bid and tricks won. A speech bubble can pop out beside it.
+ */
+@Composable
+private fun SeatPanel(
+    player: Player,
+    game: SpadesState,
+    seat: Int,
+    m: TableMetrics,
+    active: Boolean,
+    bubble: Pair<Int, String>?,
+    side: BubbleSide,
+    onBubbleDone: (Int, Int) -> Unit,
+    modifier: Modifier,
+) {
+    val reduced = LocalReducedMotion.current
+    val pop = remember { Animatable(1f) }
+    val won = game.tricksWon[seat]
+    LaunchedEffect(active, won) {
+        if (active && !reduced) {
+            pop.snapTo(1.08f)
+            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+    }
+    val bid = game.bids[seat]
+    Box(modifier.zIndex(if (bubble != null) 4f else 2f)) {
+        Column(
+            Modifier
+                .width(m.seatW)
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                }
+                .clip(RoundedCornerShape(12.dp))
+                .background(PanelBg)
+                .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(12.dp))
+                .padding(5.dp)
+                .semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Portrait(player, m.face, if (active) Gold else Color.White.copy(alpha = 0.55f), if (active) 2.dp else 1.dp)
+            Text(
+                player.name,
+                color = if (active) Gold else Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = tableSp(13.dp),
+                lineHeight = tableSp(15.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+                if (bid == null) {
+                    Stars(player.stars, 11.dp)
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Bid: ${bidLabel(bid)}", color = Color.White, fontSize = tableSp(11.dp), lineHeight = tableSp(13.dp), maxLines = 1, style = NumberStyle)
+                        Text("Won: $won", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = tableSp(11.dp), lineHeight = tableSp(13.dp), maxLines = 1, style = NumberStyle)
+                    }
+                }
+            }
+        }
+        if (bubble != null) {
+            key(bubble.first) {
+                SpeechBubble(bubble.second, side, Modifier.align(if (side == BubbleSide.Right) Alignment.TopEnd else Alignment.TopStart))
+                LaunchedEffect(Unit) {
+                    delay(BUBBLE_MS)
+                    onBubbleDone(seat, bubble.first)
+                }
+            }
+        }
+    }
+}
+
+private const val BUBBLE_MS = 2_600L
+
+/** A white speech bubble that pops out beside a seat without changing the seat's size. */
+@Composable
+private fun SpeechBubble(text: String, side: BubbleSide, modifier: Modifier) {
+    val reduced = LocalReducedMotion.current
+    val pop = remember { Animatable(if (reduced) 1f else 0.3f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 500f)) }
+    val maxW = 150.dp
+    Box(
+        modifier
+            .layout { measurable, _ ->
+                val p = measurable.measure(Constraints(maxWidth = maxW.roundToPx()))
+                val gap = 4.dp.roundToPx()
+                layout(0, 0) { p.place(if (side == BubbleSide.Right) gap else -p.width - gap, 6.dp.roundToPx()) }
+            }
+            .graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+                transformOrigin = TransformOrigin(if (side == BubbleSide.Right) 0f else 1f, 0.3f)
+            }
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color.White,
+            contentColor = Ink,
+            border = BorderStroke(1.dp, Color(0xFF94A3B8)),
+            shadowElevation = 4.dp,
+        ) {
+            Text(text, fontSize = tableSp(12.dp), lineHeight = tableSp(15.dp), fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+        }
+    }
+}
+
+/** A team's score as "points/bags", with the team's bid and tricks under it. */
+@Composable
+private fun ScorePanel(title: String, game: SpadesState, team: Int, width: Dp) {
+    val score by animateIntAsState(game.scores[team], tween(700), label = "score")
+    val color = if (team == 0) UsColor else ThemColor
+    Column(
+        Modifier
+            .width(width)
+            .clip(RoundedCornerShape(10.dp))
+            .background(PanelBg)
+            .drawBehind { drawRect(color, size = Size(size.width, 3.dp.toPx())) }
+            .border(1.dp, PanelEdge, RoundedCornerShape(10.dp))
+            .padding(horizontal = 6.dp, vertical = 5.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$title $score, ${game.bags[team]} bags" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold, fontSize = tableSp(11.dp), maxLines = 1)
+        Text("$score/${game.bags[team]}", color = Color.White, style = NumberStyle, fontWeight = FontWeight.Bold, fontSize = tableSp(20.dp), lineHeight = tableSp(24.dp), maxLines = 1)
+        Text(teamStatus(game, team), color = color.copy(alpha = 0.95f), fontWeight = FontWeight.Medium, fontSize = tableSp(10.dp), maxLines = 1)
+    }
+}
+
+private fun teamStatus(game: SpadesState, team: Int): String {
+    val seats = listOf(team, team + 2)
+    val bids = seats.map { game.bids[it] }
+    return when (game.phase) {
+        SpadesPhase.Bidding -> if (bids.all { it != null }) "Bid ${bids.sumOf { it!! }}" else "Bidding"
+        SpadesPhase.GameOver -> if (game.winner == team) "Winner" else "Final"
+        else -> "Won ${seats.sumOf { game.tricksWon[it] }} of ${bids.sumOf { it ?: 0 }}"
+    }
+}
+
+@Composable
+private fun TableButton(icon: ImageVector, label: String, enabled: Boolean, width: Dp, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .width(width)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF2B4A80), Color(0xFF13274D))))
+            .border(1.dp, PanelEdge, RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp), maxLines = 1)
+    }
+}
+
+/** Your bar over your cards: your name, then your bid and tricks won. */
+@Composable
+private fun YouBar(you: Player, game: SpadesState, active: Boolean, modifier: Modifier) {
+    val bid = game.bids[SpadesRules.YOU]
+    Row(
+        modifier
+            .padding(bottom = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(PanelBg)
+            .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(you.name, color = if (active) Gold else Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(14.dp), maxLines = 1)
+        Text("Bid: ${bid?.let { bidLabel(it) } ?: "–"}", color = Color.White, fontSize = tableSp(14.dp), maxLines = 1, style = NumberStyle)
+        Text("Won: ${game.tricksWon[SpadesRules.YOU]}", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp), maxLines = 1, style = NumberStyle)
+    }
+}
+
 @Composable
 private fun BoxScope.TrickCard(
     card: Card,
+    style: CardStyle,
     from: Offset2,
     slot: Offset2,
     to: Offset2,
@@ -531,11 +919,7 @@ private fun BoxScope.TrickCard(
     LaunchedEffect(gathering) {
         if (gathering) gather.animateTo(1f, tween(gatherMillis.coerceAtLeast(120), easing = FastOutLinearInEasing))
     }
-    val pulse by animateFloatAsState(
-        if (winning && !reduced) 1.12f else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "win",
-    )
+    val pulse by animateFloatAsState(if (winning && !reduced) 1.08f else 1f, spring(dampingRatio = 0.5f, stiffness = 300f), label = "win")
     val f = fly.value
     val g = gather.value
     val x = lerp(lerp(from.x, slot.x, f), to.x, g)
@@ -546,242 +930,78 @@ private fun BoxScope.TrickCard(
             .align(Alignment.Center)
             .offset(x, y)
             .size(width, height)
+            .zIndex(if (winning) 1f else 0f)
             .graphicsLayer {
                 rotationZ = rotation + (1f - f) * 25f
-                val s = pulse * (0.75f + 0.25f * f) * (1f - 0.45f * g)
+                val s = pulse * (0.75f + 0.25f * f) * (1f - 0.5f * g)
                 scaleX = s
                 scaleY = s
-                alpha = 1f - 0.85f * g
+                alpha = 1f - 0.9f * g
             },
+        style = style,
         highlight = winning,
     )
-}
-
-/**
- * An avatar in the team's colour with the seat's name. A gold ring shows whose turn it is (it pops
- * when the turn arrives), a "LEAD" tag marks who led the trick, and "+1" rises when the seat wins one.
- */
-@Composable
-private fun SeatFigure(players: List<Player>, game: SpadesState, seat: Int, size: Dp, leads: Boolean, wonTrick: Boolean, reduced: Boolean) {
-    val active = game.turn == seat && !game.trickComplete &&
-        (game.phase == SpadesPhase.Bidding || game.phase == SpadesPhase.Playing)
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(active, wonTrick) {
-        if ((active || wonTrick) && !reduced) {
-            pop.snapTo(1.18f)
-            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
-        }
-    }
-    Box(contentAlignment = Alignment.TopCenter) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box {
-                Box(
-                    Modifier
-                        .size(size)
-                        .graphicsLayer {
-                            scaleX = pop.value
-                            scaleY = pop.value
-                        }
-                        .border(if (active || wonTrick) 3.dp else 2.dp, if (active || wonTrick) Gold else (if (SpadesRules.team(seat) == 0) UsColors else ThemColors)[0], CircleShape)
-                        .padding(3.dp)
-                        .clip(CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val us = SpadesRules.team(seat) == 0
-                    PlayerPortrait(players[seat].face, if (us) UsPortrait else ThemPortrait, (if (us) UsColors else ThemColors)[0], Modifier.fillMaxSize())
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = leads,
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp),
-                ) {
-                    Text(
-                        "LEAD",
-                        color = Ink,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = tableSp(8.dp),
-                        lineHeight = tableSp(9.dp),
-                        letterSpacing = 0.6.sp,
-                        modifier = Modifier.background(Gold, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
-                    )
-                }
-            }
-            Box(
-                Modifier
-                    .padding(top = 3.dp)
-                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 1.dp),
-            ) {
-                Text(
-                    players[seat].name,
-                    color = if (active) Gold else Color.White.copy(alpha = 0.9f),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = tableSp(11.dp),
-                    maxLines = 1,
-                )
-            }
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = wonTrick && !reduced,
-            enter = fadeIn(tween(150)) + slideInVertically(tween(450)) { it },
-            exit = fadeOut(tween(250)) + slideOutVertically(tween(250)) { -it },
-            modifier = Modifier.offset(y = -size * 0.55f),
-        ) {
-            Text("+1", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = tableSp(20.dp))
-        }
-    }
-}
-
-/** A speech bubble with the seat's bid, then its tricks won ("won/bid"); it pops when it changes. */
-@Composable
-private fun Bubble(game: SpadesState, seat: Int, reduced: Boolean) {
-    val bid = game.bids[seat] ?: return
-    val text = if (game.phase == SpadesPhase.Bidding) "Bid ${bidLabel(bid)}" else "${game.tricksWon[seat]}/${bidLabel(bid)}"
-    key(text) {
-        val pop = remember { Animatable(if (reduced) 1f else 0.4f) }
-        LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 600f)) }
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = Color(0xFF0B1220).copy(alpha = 0.78f),
-            contentColor = Color.White,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-            modifier = Modifier.graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            },
-        ) {
-            Text(
-                text,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = tableSp(12.dp),
-                maxLines = 1,
-                style = NumberStyle,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-    }
-}
-
-private fun teamStatus(game: SpadesState, team: Int): String {
-    val seats = listOf(team, team + 2)
-    val bids = seats.map { game.bids[it] }
-    return when (game.phase) {
-        SpadesPhase.Bidding -> if (bids.all { it != null }) "Bid ${bids.sumOf { it!! }}" else "Bidding"
-        SpadesPhase.GameOver -> if (game.winner == team) "Winner" else "Final"
-        else -> "Won ${seats.sumOf { game.tricksWon[it] }}/${bids.sumOf { it ?: 0 }}"
-    }
-}
-
-private fun badgeWidth(tableWidth: Dp) = (tableWidth * 0.22f).coerceIn(76.dp, 110.dp)
-
-/** The team's score in its colour: blue for you and North, red for West and East. The score counts up. */
-@Composable
-private fun ScoreBadge(game: SpadesState, team: Int, tableWidth: Dp, modifier: Modifier) {
-    val width = badgeWidth(tableWidth)
-    val shape = RoundedCornerShape(8.dp)
-    val score by animateIntAsState(game.scores[team], tween(700), label = "score")
-    Column(
-        modifier
-            .width(width)
-            .clip(shape)
-            .background(Color(0xFF0B1220).copy(alpha = 0.72f))
-            .drawBehind { drawRect((if (team == 0) UsColors else ThemColors)[0], size = Size(size.width, 3.dp.toPx())) }
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(if (team == 0) "US" else "THEM", color = Color.White.copy(alpha = 0.6f), fontWeight = FontWeight.SemiBold, fontSize = tableSp(10.dp), letterSpacing = 1.2.sp, maxLines = 1)
-        Text(score.toString(), color = Color.White, style = NumberStyle, fontWeight = FontWeight.SemiBold, fontSize = tableSp(width * 0.22f), maxLines = 1)
-        Box(Modifier.padding(vertical = 3.dp).fillMaxWidth(0.7f).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
-        Text(teamStatus(game, team), color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.Medium, fontSize = tableSp(11.dp), maxLines = 1, textAlign = TextAlign.Center)
-        Text("Bags ${game.bags[team]}", color = Color.White.copy(alpha = 0.55f), fontSize = tableSp(10.dp), maxLines = 1)
-    }
 }
 
 @Composable
 private fun StatusPill(text: String, modifier: Modifier) {
     Box(
         modifier
-            .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 5.dp)
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        val size = tableSp(14.dp)
-        Text(text, color = Color.White, fontSize = size, lineHeight = size * 1.25f, textAlign = TextAlign.Center, maxLines = 3)
+        val size = tableSp(13.dp)
+        Text(text, color = Color.White, fontSize = size, lineHeight = size * 1.25f, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
-/** A dark panel with a gold edge and a gold title, used for the bid picker and the hand results. */
+/** A dark panel with a gold edge and a gold title, used for the bid grid and the hand results. */
 @Composable
 private fun Panel(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
         contentColor = Color.White,
-        border = BorderStroke(1.dp, GamePanelColors.Edge),
-        shadowElevation = 8.dp,
+        border = BorderStroke(1.5.dp, Gold.copy(alpha = 0.7f)),
+        shadowElevation = 10.dp,
     ) {
-        Column(Modifier.background(Brush.verticalGradient(listOf(GamePanelColors.Top, GamePanelColors.Bottom))), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(19.dp), maxLines = 1, modifier = Modifier.padding(top = 12.dp, bottom = 10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(GamePanelColors.Edge))
+        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B3462), Color(0xFF0A1630)))), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(21.dp), maxLines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp).semantics { heading() })
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Gold.copy(alpha = 0.4f)))
             content()
         }
     }
 }
 
-@Composable
-private fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = Color.White.copy(alpha = 0.5f),
-        ),
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(if (enabled) GamePanelColors.Green else listOf(Color(0xFF4B5563), Color(0xFF374151)))),
-    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = tableSp(17.dp), maxLines = 1) }
-}
-
-/** "Select your bid": a grid of Nil and 1–13 (starting on the suggested bid when shown) and a Bid button. */
+/** "Enter your bid!": Nil and 1–13 in a grid with ACCEPT in the last place, and the game's target under it. */
 @Composable
 private fun BidPanel(game: SpadesState, showHint: Boolean, vm: SpadesViewModel) {
     val hand = game.hands[SpadesRules.YOU]
     val suggested = remember(hand) { SpadesAi.estimate(hand) }
     var selected by remember(hand, showHint) { mutableIntStateOf(if (showHint) suggested else -1) }
     BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val panelW = minOf(maxWidth, 320.dp)
-        val gap = 8.dp
-        val tileW = (panelW - 32.dp - gap * 3) / 4
-        val fixed = 50.dp + 22.dp + 52.dp + 32.dp + gap * 6
-        val tileH = minOf(tileW * 0.66f, (maxHeight - fixed) / 4).coerceAtLeast(34.dp)
-        Panel("Select your bid", Modifier.width(panelW)) {
-            Column(
-                Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                listOf(0..3, 4..7, 8..11, 12..13).forEach { range ->
+        val panelW = minOf(maxWidth, 360.dp)
+        val gap = 6.dp
+        val tileW = (panelW - 24.dp - gap * 4) / 5
+        val fixed = 46.dp + 24.dp + 40.dp + gap * 2
+        val tileH = minOf(tileW * 0.78f, (maxHeight - fixed) / 3).coerceAtLeast(36.dp)
+        Panel("Enter your bid!", Modifier.width(panelW)) {
+            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+                listOf(listOf(0, 1, 2, 3, 4), listOf(5, 6, 7, 8, 9), listOf(10, 11, 12, 13, -1)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        range.forEach { b -> BidTile(b, selected == b, tileW, tileH) { selected = b } }
+                        row.forEach { b ->
+                            if (b >= 0) {
+                                BidTile(b, selected == b, tileW, tileH) { selected = b }
+                            } else {
+                                AcceptTile(selected >= 0, tileW, tileH) { if (selected >= 0) vm.bid(selected) }
+                            }
+                        }
                     }
                 }
-                if (showHint) {
-                    Text("Suggested: ${bidLabel(suggested)}", color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(14.dp), maxLines = 1)
-                }
-                GreenButton(
-                    if (selected >= 0) "Bid ${bidLabel(selected)}" else "Bid",
-                    { if (selected >= 0) vm.bid(selected) },
-                    Modifier.width(tileW * 2 + gap).testTag("spades_bid_confirm"),
-                    enabled = selected >= 0,
-                )
+                val note = (if (showHint) "Suggested: ${bidLabel(suggested)}   " else "") + "(First to ${game.target} pts)"
+                Text(note, color = Color.White.copy(alpha = 0.8f), fontSize = tableSp(13.dp), maxLines = 1)
             }
         }
     }
@@ -790,7 +1010,7 @@ private fun BidPanel(game: SpadesState, showHint: Boolean, vm: SpadesViewModel) 
 @Composable
 private fun BidTile(bid: Int, selected: Boolean, width: Dp, height: Dp, onSelect: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val scale by animateFloatAsState(if (selected) 1.04f else 1f, spring(dampingRatio = 0.6f), label = "tile")
+    val scale by animateFloatAsState(if (selected) 1.06f else 1f, spring(dampingRatio = 0.6f), label = "tile")
     Box(
         Modifier
             .size(width, height)
@@ -799,19 +1019,32 @@ private fun BidTile(bid: Int, selected: Boolean, width: Dp, height: Dp, onSelect
                 scaleY = scale
             }
             .clip(shape)
-            .background(if (selected) Gold else Color.White.copy(alpha = 0.06f))
-            .border(1.dp, if (selected) Gold else Color.White.copy(alpha = 0.14f), shape)
+            .background(if (selected) Brush.verticalGradient(listOf(Color(0xFFFFE08A), Gold)) else Brush.verticalGradient(listOf(Color(0xFF2E4D85), Color(0xFF1A3260))))
+            .border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.25f), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .testTag("spades_bid_$bid"),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            bidLabel(bid),
-            color = if (selected) Ink else Color.White,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = tableSp(minOf(height * 0.38f, 20.dp)),
-            maxLines = 1,
-        )
+        Text(bidLabel(bid), color = if (selected) Ink else Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(minOf(height * 0.4f, 22.dp)), maxLines = 1)
+    }
+}
+
+@Composable
+private fun AcceptTile(enabled: Boolean, width: Dp, height: Dp, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .size(width, height)
+            .clip(shape)
+            .background(Brush.verticalGradient(if (enabled) GreenButtonColors else listOf(Color(0xFF4B5563), Color(0xFF374151))))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .testTag("spades_bid_confirm"),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Sized to the tile, not the font scale, so the word always fits.
+        val size = with(LocalDensity.current) { minOf(height * 0.26f, width * 0.19f, 15.dp).toSp() }
+        Text("ACCEPT", color = Color.White.copy(alpha = if (enabled) 1f else 0.5f), fontWeight = FontWeight.Bold, fontSize = size, maxLines = 1, softWrap = false)
     }
 }
 
@@ -840,10 +1073,10 @@ private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNe
                 alpha = enter.value.coerceIn(0f, 1f)
             },
     ) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                listOf("Team" to 1.3f, "Won" to 0.9f, "Hand" to 1f, "Total" to 1.1f).forEach { (label, weight) ->
-                    Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(13.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(weight))
+                listOf("Team" to 1.2f, "Won/Bid" to 1f, "Hand" to 1f, "Total" to 1.1f).forEach { (label, weight) ->
+                    Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(12.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(weight), maxLines = 1)
                 }
             }
             for (t in 0..1) {
@@ -852,38 +1085,24 @@ private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNe
                 val shownPoints = (points * count.value).toInt()
                 val shownTotal = before + shownPoints
                 val gold = t == leader
+                val textColor = if (gold) Ink else Color.White
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(
-                            if (gold) Brush.horizontalGradient(listOf(Color(0xFFF5B82E), Color(0xFFE08A0B)))
-                            else Brush.horizontalGradient(listOf(Color(0xFF26201A), Color(0xFF15110D))),
+                            if (gold) Brush.horizontalGradient(listOf(Color(0xFFF5C84C), Color(0xFFE09A1B)))
+                            else Brush.horizontalGradient(listOf(Color(0xFF233B66), Color(0xFF14264A))),
                         )
                         .border(1.dp, Gold.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
                         .padding(vertical = 8.dp, horizontal = 4.dp)
                         .testTag("spades_result_$t"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.weight(1.3f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        MiniAvatar(t)
-                        Spacer(Modifier.width(2.dp))
-                        MiniAvatar(t)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (t == 0) "Us" else "Them", fontWeight = FontWeight.Bold, fontSize = tableSp(13.dp), color = if (gold) Ink else Color.White, maxLines = 1)
-                    }
-                    val textColor = if (gold) Ink else Color.White
-                    Text("${r.tricks[t]}/${r.bids[t]}", color = textColor, fontSize = tableSp(15.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(0.9f), maxLines = 1)
-                    Text(
-                        (if (shownPoints >= 0) "+" else "") + shownPoints,
-                        color = textColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = tableSp(18.dp),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                    )
-                    Text(shownTotal.toString(), color = textColor, fontWeight = FontWeight.ExtraBold, fontSize = tableSp(20.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(1.1f), maxLines = 1)
+                    Text(if (t == 0) "Us" else "Them", fontWeight = FontWeight.Bold, fontSize = tableSp(14.dp), color = textColor, textAlign = TextAlign.Center, modifier = Modifier.weight(1.2f), maxLines = 1)
+                    Text("${r.tricks[t]}/${r.bids[t]}", color = textColor, fontSize = tableSp(15.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text((if (shownPoints >= 0) "+" else "") + shownPoints, color = textColor, fontWeight = FontWeight.Bold, fontSize = tableSp(17.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(shownTotal.toString(), color = textColor, fontWeight = FontWeight.ExtraBold, fontSize = tableSp(19.dp), textAlign = TextAlign.Center, modifier = Modifier.weight(1.1f), maxLines = 1)
                 }
             }
             val bagNote = buildList {
@@ -903,26 +1122,12 @@ private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNe
     }
 }
 
-@Composable
-private fun MiniAvatar(team: Int) {
-    Box(
-        Modifier
-            .size(22.dp)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(if (team == 0) UsColors else ThemColors))
-            .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-    }
-}
-
 /**
- * Your 13 cards fanned in an arc. Each deal flies them in one by one; on your turn the cards you can
- * play rise and the rest are greyed, and the fan closes up as cards are played.
+ * Your 13 cards, large and overlapping along the bottom. Each deal flies them in one by one; on your
+ * turn the cards you can play rise and the rest are greyed, and the row closes up as cards are played.
  */
 @Composable
-private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPlay: (Card) -> Unit, modifier: Modifier) {
+private fun Hand(game: SpadesState, deal: Int, cardW: Dp, style: CardStyle, reduced: Boolean, onPlay: (Card) -> Unit, modifier: Modifier) {
     val hand = game.hands[SpadesRules.YOU]
     val dealing = remember(deal) { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(deal) { dealing.animateTo(1f, tween(900, easing = LinearEasing)) }
@@ -931,12 +1136,12 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
     val myTurn = legal.isNotEmpty()
     BoxWithConstraints(modifier) {
         val n = hand.size
-        val cardH = cardW * HAND_CARD_RATIO
-        // The fan tilts only slightly, so each card shows a wide strip and the edge cards stay on screen.
-        val margin = cardH * 0.11f + 6.dp
-        val step = if (n > 1) minOf(cardW * 0.62f, (maxWidth - margin * 2 - cardW) / (n - 1)) else 0.dp
+        val cardH = cardW * CARD_RATIO
+        // Room at the edges for the outer cards' slight tilt.
+        val margin = cardH * 0.06f + 6.dp
+        val step = if (n > 1) minOf(cardW * 0.7f, (maxWidth - margin * 2 - cardW) / (n - 1)) else 0.dp
         val start = (maxWidth - (cardW + step * (n - 1))) / 2
-        val lift = cardH * 0.14f
+        val lift = cardH * 0.13f
         val center = (maxWidth - cardW) / 2
         hand.forEachIndexed { i, card ->
             key(card) {
@@ -950,11 +1155,11 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
                     Modifier
                         .offset(
                             x = lerp(center, x, d),
-                            y = lerp(-cardH * 2.2f, lift + cardH * 0.06f * t * t - raise, d),
+                            y = lerp(-cardH * 2.2f, lift + cardH * 0.03f * t * t - raise, d),
                         )
                         .size(cardW, cardH)
                         .graphicsLayer {
-                            rotationZ = 6f * t * d
+                            rotationZ = 3f * t * d
                             transformOrigin = TransformOrigin(0.5f, 1f)
                             alpha = d
                         }
@@ -968,175 +1173,170 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
                         }
                         .clickable(enabled = playable, role = Role.Button) { onPlay(card) },
                 ) {
-                    CardFace(card, Modifier.fillMaxSize(), dimmed = myTurn && !playable)
+                    CardFace(card, Modifier.fillMaxSize(), style = style, dimmed = myTurn && !playable)
                 }
             }
         }
     }
 }
 
-private val CardPaper = Color(0xFFFCFBF7)
-private val CardEdge = Color(0xFFCBD0D8)
-private val CardBlack = Color(0xFF1A1F2B)
-private val CardRed = Color(0xFFC81E2B)
+// ---------------------------------------------------------------------------------------------
+// Menus
+// ---------------------------------------------------------------------------------------------
 
-/**
- * A playing card in the classic layout: the rank with a small suit under it in the top-left corner
- * (the part a fanned card shows), the same index upside down in the bottom-right, and a large pip in
- * the middle. Suits are drawn as shapes rather than text, so they look the same on every phone.
- */
 @Composable
-private fun CardFace(card: Card, modifier: Modifier, highlight: Boolean = false, dimmed: Boolean = false) {
-    val measurer = rememberTextMeasurer()
-    val ink = if (card.suit.red) CardRed else CardBlack
-    val shape = RoundedCornerShape(9)
-    Canvas(modifier.shadow(if (dimmed) 1.dp else 3.dp, shape, clip = false)) {
-        val w = size.width
-        val h = size.height
-        val r = CornerRadius(minOf(w, h) * 0.09f)
-        drawRoundRect(CardPaper, cornerRadius = r)
-        drawRoundRect(CardEdge, cornerRadius = r, style = Stroke(1.dp.toPx()))
-
-        val ten = card.rank == 10
-        val rankStyle = TextStyle(
-            fontFamily = Inter,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (w * (if (ten) 0.21f else 0.28f)).toSp(),
-            letterSpacing = (if (ten) -0.1f else 0f).em,
-            color = ink,
-            fontFeatureSettings = "tnum",
-        )
-        val label = measurer.measure(card.rankLabel, rankStyle)
-        val indexCenter = w * 0.17f
-        fun drawIndex() {
-            val top = h * 0.035f
-            drawText(label, topLeft = Offset(indexCenter - label.size.width / 2f, top))
-            drawSuit(card.suit, Offset(indexCenter, top + label.size.height * 0.98f + w * 0.075f), w * 0.15f, ink)
-        }
-        drawIndex()
-        rotate(180f) { drawIndex() }
-
-        // The middle: a large pip, a larger one for an ace, and a framed letter for the court cards.
-        val c = Offset(w * 0.54f, h * 0.52f)
-        if (card.rank in 11..13) {
-            val frame = Size(w * 0.5f, h * 0.56f)
-            val tl = Offset(c.x - frame.width / 2, c.y - frame.height / 2)
-            drawRoundRect(ink.copy(alpha = 0.07f), tl, frame, CornerRadius(w * 0.05f))
-            drawRoundRect(ink.copy(alpha = 0.35f), tl, frame, CornerRadius(w * 0.05f), style = Stroke(1.dp.toPx()))
-            val court = measurer.measure(card.rankLabel, rankStyle.copy(fontSize = (w * 0.3f).toSp(), fontWeight = FontWeight.Bold))
-            drawText(court, topLeft = Offset(c.x - court.size.width / 2f, c.y - frame.height * 0.36f))
-            drawSuit(card.suit, Offset(c.x, c.y + frame.height * 0.2f), w * 0.2f, ink)
-        } else {
-            drawSuit(card.suit, c, w * if (card.rank == 14) 0.5f else 0.36f, ink)
-        }
-
-        if (highlight) drawRoundRect(Gold, cornerRadius = r, style = Stroke(2.dp.toPx()))
-        if (dimmed) drawRoundRect(Color(0xFF0B1220).copy(alpha = 0.42f), cornerRadius = r)
+private fun MenuDialog(
+    onSettings: () -> Unit,
+    onStats: () -> Unit,
+    onHelp: () -> Unit,
+    onNewGame: () -> Unit,
+    onLobby: () -> Unit,
+    onLeave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GameSettingsDialog(onDismiss = onDismiss, title = "Menu") {
+        SettingLinkRow("Settings", onSettings)
+        SettingLinkRow("Stats", onStats)
+        SettingLinkRow("How to play", onHelp)
+        SettingLinkRow("New game", onNewGame)
+        SettingLinkRow("Player selection", onLobby)
+        SettingLinkRow("Back to games", onLeave)
     }
 }
 
-/** Draws a suit symbol of the given height, centred on [c]. */
-private fun DrawScope.drawSuit(suit: Suit, c: Offset, size: Float, color: Color) {
-    val s = size
-    val x = c.x
-    val y = c.y
-    when (suit) {
-        Suit.Diamonds -> {
-            val p = Path().apply {
-                moveTo(x, y - s / 2)
-                quadraticTo(x + s * 0.16f, y - s * 0.16f, x + s * 0.38f, y)
-                quadraticTo(x + s * 0.16f, y + s * 0.16f, x, y + s / 2)
-                quadraticTo(x - s * 0.16f, y + s * 0.16f, x - s * 0.38f, y)
-                quadraticTo(x - s * 0.16f, y - s * 0.16f, x, y - s / 2)
-                close()
+private val onOff = listOf("ON", "OFF")
+private val showHide = listOf("SHOW", "HIDE")
+private val levels = (1..5).map { it.toString() }
+
+@Composable
+private fun SpadesSettingsDialog(
+    settings: SpadesSettings,
+    haptics: Boolean,
+    onSave: (String, String) -> Unit,
+    onHaptics: (Boolean) -> Unit,
+    onPreview: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The slider moves freely and is saved when released.
+    var volume by remember { mutableFloatStateOf(settings.sound.volume) }
+    fun flag(key: String, on: Boolean) = onSave(key, if (on) "on" else "off")
+    GameSettingsDialog(onDismiss = onDismiss) {
+        SettingSection("Table")
+        SettingChoiceRow("Background", TableBackground.entries.map { it.label }, settings.background.ordinal, { onSave(SpadesSettings.BACKGROUND, TableBackground.entries[it].name) })
+        BackdropPreview(settings)
+        SettingChoiceRow("Card style", CardStyle.entries.map { it.label }, settings.cardStyle.ordinal, { onSave(SpadesSettings.CARD_STYLE, CardStyle.entries[it].name) })
+        SettingChoiceRow("Card back", CardBackColor.entries.map { it.label }, settings.cardBack.ordinal, { onSave(SpadesSettings.CARD_BACK, CardBackColor.entries[it].name) })
+
+        SettingSection("Computer players")
+        SettingChoiceRow("Pro mode", onOff, if (settings.cpu.pro) 0 else 1, { flag(SpadesSettings.PRO, it == 0) }, note = "Every player at full strength, whatever their stars")
+        SettingChoiceRow("Bid aggression", levels, settings.cpu.aggression - 1, { onSave(SpadesSettings.AGGRESSION, (it + 1).toString()) }, note = "1 bids carefully, 5 bids high")
+        SettingChoiceRow("Nil inclination", levels, settings.cpu.nil - 1, { onSave(SpadesSettings.NIL, (it + 1).toString()) }, note = "1 never bids Nil, 5 often does")
+
+        SettingSection("Gameplay")
+        SettingChoiceRow("Game speed", SpadesSpeed.entries.map { it.label }, settings.speed.ordinal, { onSave(SpadesSettings.SPEED, SpadesSpeed.entries[it].name) })
+        SettingChoiceRow("Winning card", showHide, if (settings.showWinner) 0 else 1, { flag(SpadesSettings.SHOW_WINNER, it == 0) }, note = "Glows when the trick is complete")
+        SettingChoiceRow("Suggested bid", showHide, if (settings.bidHint) 0 else 1, { flag(SpadesSettings.BID_HINT, it == 0) })
+        SettingChoiceRow("Speech bubbles", onOff, if (settings.chatter) 0 else 1, { flag(SpadesSettings.CHATTER, it == 0) })
+        SoundSettingRows(
+            sound = settings.sound.copy(volume = volume),
+            onSound = { onSave("sound", if (it) "on" else "off") },
+            onVolume = { volume = it },
+            onPreview = { onSave("volume", volume.toString()); onPreview(volume) },
+            haptics = haptics,
+            onHaptics = onHaptics,
+        )
+    }
+}
+
+/** A small look at the chosen background, card face and card back. */
+@Composable
+private fun BackdropPreview(settings: SpadesSettings) {
+    Box(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .height(92.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        TableBackdrop(settings.background, Modifier.fillMaxSize())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CardFace(Card(Suit.Spades, 14), Modifier.size(52.dp, 52.dp * CARD_RATIO), style = settings.cardStyle)
+            CardFace(Card(Suit.Hearts, 13), Modifier.size(52.dp, 52.dp * CARD_RATIO), style = settings.cardStyle)
+            CardBack(settings.cardBack, Modifier.size(52.dp, 52.dp * CARD_RATIO))
+        }
+    }
+}
+
+@Composable
+private fun RuleSettingsDialog(settings: SpadesSettings, inGame: Boolean, onSave: (String, String) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+    val h = settings.house
+    fun flag(key: String, on: Boolean) = onSave(key, if (on) "on" else "off")
+    val note = if (inGame) "Applies from your next game" else null
+    GameSettingsDialog(onDismiss = onDismiss, title = "Rule settings") {
+        SettingChoiceRow("Play to", SpadesRules.TARGETS.map { "$it" }, SpadesRules.TARGETS.indexOf(settings.target).coerceAtLeast(0), { onSave(SpadesSettings.TARGET, SpadesRules.TARGETS[it].toString()) }, note = note ?: "Points needed to win")
+        SettingChoiceRow("10 bag penalty", onOff, if (h.bagPenalty) 0 else 1, { flag(SpadesSettings.BAGS, it == 0) }, note = "Every 10 extra tricks cost 100 points")
+        SettingChoiceRow("Overtrick points", onOff, if (h.overtricks) 0 else 1, { flag(SpadesSettings.OVERTRICKS, it == 0) }, note = "1 point for each extra trick")
+        SettingChoiceRow("Nil bonus", SpadesRules.NIL_BONUSES.map { "$it" }, SpadesRules.NIL_BONUSES.indexOf(h.nilBonus).coerceAtLeast(0), { onSave(SpadesSettings.NIL_BONUS, SpadesRules.NIL_BONUSES[it].toString()) })
+        SettingChoiceRow("Break spades", onOff, if (h.breakSpades) 0 else 1, { flag(SpadesSettings.BREAKING, it == 0) }, note = "Spades can't be led until one is played")
+        SettingLinkRow("Reset to defaults", onReset)
+    }
+}
+
+/** Each computer player's record with and against you. */
+@Composable
+private fun StatsDialog(stats: Map<String, HeadToHead>, onDismiss: () -> Unit) {
+    GameSettingsDialog(onDismiss = onDismiss, title = "Stats") {
+        Column(Modifier.fillMaxWidth().padding(8.dp).testTag("spades_stats_table")) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+                Text("Player", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1.7f))
+                for (label in listOf("Beat you", "Lost to you", "Won with you", "Lost with you")) {
+                    Text(label, color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                }
             }
-            drawPath(p, color)
-        }
-        Suit.Hearts -> drawPath(heart(x, y, s, upsideDown = false), color)
-        Suit.Spades -> {
-            drawPath(heart(x, y - s * 0.08f, s * 0.84f, upsideDown = true), color)
-            drawPath(stem(x, y, s), color)
-        }
-        Suit.Clubs -> {
-            val r = s * 0.2f
-            drawCircle(color, r, Offset(x, y - s * 0.24f))
-            drawCircle(color, r, Offset(x - s * 0.22f, y + s * 0.04f))
-            drawCircle(color, r, Offset(x + s * 0.22f, y + s * 0.04f))
-            drawCircle(color, r * 0.6f, Offset(x, y - s * 0.02f))
-            drawPath(stem(x, y, s), color)
-        }
-    }
-}
-
-/** A heart filling a box of height [s] centred on (x, y); upside down it is the body of a spade. */
-private fun heart(x: Float, y: Float, s: Float, upsideDown: Boolean): Path {
-    val k = if (upsideDown) -1f else 1f
-    fun py(v: Float) = y + k * v
-    return Path().apply {
-        moveTo(x, py(s * 0.5f))
-        cubicTo(x - s * 0.18f, py(s * 0.32f), x - s * 0.5f, py(s * 0.12f), x - s * 0.5f, py(-s * 0.16f))
-        cubicTo(x - s * 0.5f, py(-s * 0.4f), x - s * 0.3f, py(-s * 0.5f), x - s * 0.22f, py(-s * 0.5f))
-        cubicTo(x - s * 0.1f, py(-s * 0.5f), x - s * 0.02f, py(-s * 0.42f), x, py(-s * 0.32f))
-        cubicTo(x + s * 0.02f, py(-s * 0.42f), x + s * 0.1f, py(-s * 0.5f), x + s * 0.22f, py(-s * 0.5f))
-        cubicTo(x + s * 0.3f, py(-s * 0.5f), x + s * 0.5f, py(-s * 0.4f), x + s * 0.5f, py(-s * 0.16f))
-        cubicTo(x + s * 0.5f, py(s * 0.12f), x + s * 0.18f, py(s * 0.32f), x, py(s * 0.5f))
-        close()
-    }
-}
-
-/** The flared stem under a spade or club. */
-private fun stem(x: Float, y: Float, s: Float) = Path().apply {
-    moveTo(x - s * 0.05f, y + s * 0.08f)
-    quadraticTo(x - s * 0.06f, y + s * 0.4f, x - s * 0.22f, y + s * 0.5f)
-    lineTo(x + s * 0.22f, y + s * 0.5f)
-    quadraticTo(x + s * 0.06f, y + s * 0.4f, x + s * 0.05f, y + s * 0.08f)
-    close()
-}
-
-/** The back of a card: a white edge around a green diamond lattice. */
-@Composable
-private fun CardBack(modifier: Modifier) {
-    Canvas(modifier) {
-        val r = CornerRadius(size.minDimension * 0.12f)
-        drawRoundRect(Color.White, cornerRadius = r)
-        drawRoundRect(Color(0xFF9CA3AF), cornerRadius = r, style = Stroke(1.dp.toPx()))
-        val inset = size.minDimension * 0.1f
-        drawRoundRect(
-            Color(0xFF1F7A54),
-            topLeft = Offset(inset, inset),
-            size = Size(size.width - inset * 2, size.height - inset * 2),
-            cornerRadius = CornerRadius(r.x * 0.6f),
-        )
-        clipRect(inset, inset, size.width - inset, size.height - inset) {
-            val step = size.minDimension * 0.22f
-            val line = Color.White.copy(alpha = 0.28f)
-            var x = -size.height
-            while (x < size.width + size.height) {
-                drawLine(line, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1.dp.toPx())
-                drawLine(line, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.dp.toPx())
-                x += step
+            val rows = SpadesPlayers.cast.sortedWith(compareByDescending<Player> { stats[it.id]?.games ?: 0 }.thenBy { it.name })
+            for (p in rows) {
+                val s = stats[p.id] ?: HeadToHead()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "${p.name}: beat you ${s.beatYou}, lost to you ${s.lostToYou}, won with you ${s.wonWithYou}, lost with you ${s.lostWithYou}"
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.weight(1.7f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))) { PlayerPortrait(p.face, PortraitBg, Color.White, Modifier.fillMaxSize()) }
+                        Text(p.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    for (v in listOf(s.beatYou, s.lostToYou, s.wonWithYou, s.lostWithYou)) {
+                        Text("$v", color = Color.White.copy(alpha = if (v == 0) 0.45f else 1f), fontSize = 15.sp, style = NumberStyle, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CardBackRow(count: Int, backW: Dp, modifier: Modifier) {
-    if (count == 0) return
-    val backH = backW * 1.42f
-    val step = backW * 0.25f
-    Box(modifier.size(backW + step * (count - 1), backH)) {
-        repeat(count) { i -> CardBack(Modifier.offset(x = step * i).size(backW, backH)) }
-    }
+private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(if (current == "You") "" else current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your name") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(SpadesSettings.MAX_NAME) },
+                singleLine = true,
+                placeholder = { Text("You") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                modifier = Modifier.testTag("spades_name_field"),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }, modifier = Modifier.testTag("spades_name_save")) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
-
-@Composable
-private fun CardBackColumn(count: Int, backW: Dp, modifier: Modifier) {
-    if (count == 0) return
-    val backH = backW * 1.42f
-    val step = backW * 0.25f
-    Box(modifier.size(backH, backW + step * (count - 1))) {
-        repeat(count) { i -> CardBack(Modifier.offset(y = step * i).size(backH, backW)) }
-    }
-}
-
