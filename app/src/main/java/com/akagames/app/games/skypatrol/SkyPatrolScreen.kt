@@ -163,6 +163,9 @@ object SkyPatrolGame {
             vm.pause()
             showSettings = true
         }
+        // The popup lives outside the header, which full screen swaps for the one-line bar, so
+        // switching full screen on or off doesn't close and reopen it.
+        var controlsRef by remember { mutableStateOf<GameControls?>(null) }
         val settingsDialog: @Composable (GameControls) -> Unit = { controls ->
             if (showSettings) {
                 SkySettingsDialog(
@@ -209,12 +212,12 @@ object SkyPatrolGame {
             },
             actions = { controls ->
                 IconButton(onClick = openSettings) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
-                settingsDialog(controls)
+                SideEffect { controlsRef = controls }
             },
             topBar = if (full) {
                 { controls ->
                     SkyHud(game, bestShown, accent, controls.requestLeave, primary, openSettings)
-                    settingsDialog(controls)
+                    SideEffect { controlsRef = controls }
                 }
             } else null,
             controls = { if (!full) Controls(game.status, accent, vm::start, vm::pause) },
@@ -229,6 +232,7 @@ object SkyPatrolGame {
                 onPrimary = primary,
             )
         }
+        controlsRef?.let { settingsDialog(it) }
     }
 }
 
