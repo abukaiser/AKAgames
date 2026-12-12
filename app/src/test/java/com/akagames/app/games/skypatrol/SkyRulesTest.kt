@@ -462,12 +462,18 @@ class SkyRulesTest {
         s = SkyRules.step(s.copy(enemyShots = listOf(Shot(w[0], Vec(0f, 0f)))), Random(1))
         assertEquals(SkyRules.WINGMEN_STRENGTH - 1, s.wingmen)
         assertEquals(SkyRules.MAX_LIVES, s.lives)
+        // Right after a hit they're safe for a moment: a second bullet does nothing.
+        assertTrue(s.wingGrace > 0f)
+        s = SkyRules.step(s.copy(enemyShots = listOf(Shot(w[1], Vec(0f, 0f)))), Random(1))
+        assertEquals(SkyRules.WINGMEN_STRENGTH - 1, s.wingmen)
         // A bullet on your plane takes two.
-        s = SkyRules.step(s.copy(enemyShots = listOf(Shot(s.player, Vec(0f, 0f)))), Random(1))
+        s = SkyRules.step(s.copy(wingGrace = 0f, enemyShots = listOf(Shot(s.player, Vec(0f, 0f)))), Random(1))
         assertEquals(SkyRules.WINGMEN_STRENGTH - 3, s.wingmen)
         // Enough bullets shoot them down, with an explosion at each.
         s = s.copy(shielded = 0f)
-        while (s.wingmen > 0) s = SkyRules.step(s.copy(enemyShots = listOf(Shot(w[1], Vec(0f, 0f)))), Random(1))
+        var bullets = 0
+        while (s.wingmen > 0) { s = SkyRules.step(s.copy(wingGrace = 0f, enemyShots = listOf(Shot(w[1], Vec(0f, 0f)))), Random(1)); bullets++ }
+        assertEquals(SkyRules.WINGMEN_STRENGTH - 3, bullets)
         assertTrue(!s.wingmenFlying)
         assertTrue(s.explosions.count { e -> w.any { it == e.pos } } >= 2)
         // Without wingmen nothing fires beside the plane.
@@ -475,9 +481,9 @@ class SkyRulesTest {
         assertTrue(after.shots.isEmpty())
     }
 
-    @Test fun `a missile or crashing into a bomber shoots the wingmen down at once`() {
+    @Test fun `a missile wears the wingmen down and crashing into a bomber shoots them down`() {
         val missile = SkyRules.step(withWingmen().copy(enemyMissiles = listOf(Missile(Vec(50f, 122f), Vec(0f, 10f)))), Random(1))
-        assertEquals(0, missile.wingmen)
+        assertEquals(SkyRules.WINGMEN_STRENGTH - SkyRules.WINGMEN_MISSILE_DAMAGE, missile.wingmen)
         val bomber = Enemy(1, EnemyKind.Bomber, Vec(50f, 120f), 9, 50f, fireIn = 9f)
         val crash = SkyRules.step(withWingmen().copy(enemies = listOf(bomber)), Random(1))
         assertEquals(0, crash.wingmen)

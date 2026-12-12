@@ -1,3 +1,8 @@
+## 1.0.15
+- Wingmen last much longer: they can now take 15 bullets instead of 6.
+- After each hit they're safe for half a second, so one spray of bullets can't finish them.
+- A missile now wears them down instead of shooting them down at once. Crashing into a bomber or boss still does.
+
 ## 1.0.14
 - You start each game alone. Catch the blue token and two wingmen fly in and stay with you.
 - Bullets wear your wingmen down: a bullet on a wingman counts once, a bullet on your plane twice, and after six they're shot down. They blink when badly worn.
