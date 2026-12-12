@@ -173,4 +173,114 @@ class SkyRulesTest {
         assertEquals(0.3f, s.sound.volume)
         assertEquals(SkyDifficulty.Normal, SkySettings.from(mapOf("difficulty" to "Impossible")).difficulty)
     }
+
+    /** A running round at the end of [level]'s last wave, with nothing left on the field. */
+    private fun lastWaveCleared(level: Int = 1, difficulty: SkyDifficulty = SkyDifficulty.Normal) =
+        SkyRules.start(SkyRules.newGame(difficulty)).copy(level = level, wave = level * SkyRules.WAVES_PER_LEVEL, toSpawn = emptyList(), enemies = emptyList(), banner = 0f)
+
+    private fun stepFor(start: SkyState, seconds: Float, random: Random = Random(1), each: (SkyState) -> SkyState = { it }): SkyState {
+        var s = start
+        repeat((seconds / SkyRules.STEP).toInt()) { s = each(SkyRules.step(s, random)) }
+        return s
+    }
+
+    @Test fun `a level's last wave brings a warning and then the boss`() {
+        val warned = SkyRules.step(lastWaveCleared(), Random(1))
+        assertTrue(warned.bossFight)
+        assertEquals(SkyBanner.Boss, warned.bannerKind)
+        assertEquals(null, warned.boss)
+        assertEquals(1, warned.level)
+        // No new wave and no boss until the warning ends; then it flies in once.
+        val arrived = stepFor(warned, SkyRules.BOSS_WARNING + 0.1f) { it.copy(shielded = 5f) }
+        val boss = arrived.boss!!
+        assertEquals(1, arrived.bossArrivals)
+        assertEquals(SkyRules.bossHp(1, SkyDifficulty.Normal), boss.maxHp)
+        assertTrue(arrived.toSpawn.isEmpty())
+        assertEquals(4, arrived.wave)
+        assertEquals("1-★", levelLabel(arrived))
+        // It reaches its place and starts firing.
+        val fighting = stepFor(arrived, 5f) { it.copy(shielded = 5f) }
+        assertTrue(fighting.boss!!.arrived)
+        assertTrue(fighting.boss!!.volleys > 0)
+        assertTrue(fighting.enemyShots.isNotEmpty())
+    }
+
+    @Test fun `the boss changes its attack as it is damaged`() {
+        val b = Boss(level = 2, pos = Vec(50f, SkyRules.BOSS_Y), hp = 100, maxHp = 100)
+        val target = Vec(50f, 120f)
+        assertEquals(1, b.phase)
+        assertEquals(3, SkyRules.bossVolley(b, b.pos, target, 36f).size)
+        val two = b.copy(hp = 60)
+        assertEquals(2, two.phase)
+        assertEquals(5, SkyRules.bossVolley(two, two.pos, target, 36f).size)
+        val three = b.copy(hp = 20)
+        assertEquals(3, three.phase)
+        val ring = SkyRules.bossVolley(three, three.pos, target, 36f)
+        assertTrue(ring.size >= 12)
+        // The ring goes all the way round.
+        assertTrue(ring.any { it.vel.y < 0f } && ring.any { it.vel.y > 0f })
+        assertTrue(SkyRules.bossFireInterval(2, 3, SkyDifficulty.Normal) < SkyRules.bossFireInterval(2, 1, SkyDifficulty.Normal))
+    }
+
+    @Test fun `bosses get tougher every level and on harder difficulties`() {
+        assertTrue(SkyRules.bossHp(2, SkyDifficulty.Normal) > SkyRules.bossHp(1, SkyDifficulty.Normal))
+        assertTrue(SkyRules.bossHp(1, SkyDifficulty.Easy) < SkyRules.bossHp(1, SkyDifficulty.Normal))
+        assertTrue(SkyRules.bossHp(1, SkyDifficulty.Hard) > SkyRules.bossHp(1, SkyDifficulty.Normal))
+        assertTrue(SkyRules.bossPoints(3) > SkyRules.bossPoints(1))
+    }
+
+    @Test fun `shooting the boss down scores a bonus and starts the next level`() {
+        val boss = Boss(level = 1, pos = Vec(50f, SkyRules.BOSS_Y), hp = 1, maxHp = 110, fireIn = 9f)
+        val start = lastWaveCleared().copy(boss = boss, player = Vec(50f, 100f), shots = listOf(Shot(Vec(50f, SkyRules.BOSS_Y + 2f), Vec(0f, -130f))), enemyShots = listOf(Shot(Vec(10f, 60f), Vec(0f, 30f))), fireIn = 1f)
+        val after = SkyRules.step(start, Random(1))
+        assertEquals(null, after.boss)
+        assertEquals(2, after.level)
+        assertEquals(5, after.wave)
+        assertEquals(1, after.waveInLevel)
+        assertEquals(1, after.bossKills)
+        assertEquals(SkyRules.bossPoints(1), after.score - start.score)
+        assertEquals(SkyBanner.Level, after.bannerKind)
+        assertTrue(after.enemyShots.isEmpty())
+        assertEquals(setOf(PowerKind.Weapon, PowerKind.Repair), after.powerUps.map { it.kind }.toSet())
+        assertEquals(SkyRules.waveEnemies(5), after.toSpawn)
+        assertEquals("2-1", levelLabel(after))
+        assertEquals(listOf(com.akagames.app.sound.Sfx.BossDown, com.akagames.app.sound.Sfx.LevelUp), skySounds(start, after))
+    }
+
+    @Test fun `hits on the boss count until it falls and ramming it costs a life`() {
+        val boss = Boss(level = 1, pos = Vec(50f, SkyRules.BOSS_Y), hp = 50, maxHp = 50, fireIn = 9f)
+        val shots = List(3) { Shot(Vec(45f + it * 5f, SkyRules.BOSS_Y), Vec(0f, -130f)) }
+        val hit = SkyRules.step(lastWaveCleared().copy(boss = boss, shots = shots, fireIn = 1f), Random(1))
+        assertEquals(47, hit.boss!!.hp)
+        assertTrue(hit.boss!!.flash > 0f)
+        assertEquals(1, hit.level)
+        val rammed = SkyRules.step(lastWaveCleared().copy(boss = boss, player = Vec(50f, SkyRules.BOSS_Y + 4f)), Random(1))
+        assertEquals(SkyRules.MAX_LIVES - 1, rammed.lives)
+    }
+
+    @Test fun `an auto-pilot can beat the first boss on easy`() {
+        var s = SkyRules.start(SkyRules.newGame(SkyDifficulty.Easy))
+        val random = Random(3)
+        // Stay shielded and keep the strongest gun, and track whatever is nearest above.
+        s = stepFor(s, 240f, random) { st ->
+            if (st.level > 1) return@stepFor st
+            val targetX = st.boss?.pos?.x ?: st.enemies.minByOrNull { kotlin.math.abs(it.pos.x - st.player.x) }?.pos?.x ?: 50f
+            SkyRules.moveBy(st.copy(shielded = 5f, weapon = SkyRules.MAX_WEAPON, lives = SkyRules.MAX_LIVES), (targetX - st.player.x).coerceIn(-1.5f, 1.5f), 0f)
+        }
+        assertTrue("level ${s.level} wave ${s.wave}", s.level >= 2)
+        assertEquals(s.level - 1, s.bossKills)
+    }
+
+    @Test fun `every level has scenery and a boss name, and they come round again`() {
+        assertEquals(SkyScene.Coast, SkyScene.forLevel(1))
+        assertEquals(SkyScene.Desert, SkyScene.forLevel(2))
+        assertEquals(SkyScene.Coast, SkyScene.forLevel(SkyScene.entries.size + 1))
+        assertEquals(SkyScene.entries.size, (1..SkyScene.entries.size).map { bossName(it) }.toSet().size)
+    }
+
+    @Test fun `the boss warning sounds an alarm`() {
+        val before = lastWaveCleared()
+        val after = SkyRules.step(before, Random(1))
+        assertTrue(com.akagames.app.sound.Sfx.BossAlarm in skySounds(before, after))
+    }
 }

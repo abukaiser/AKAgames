@@ -41,13 +41,49 @@ data class Explosion(val pos: Vec, val size: Float, val age: Float = 0f)
 enum class SkyStatus { Ready, Running, Paused, Over }
 
 /**
+ * The big plane at the end of each level. It flies in from the top, sweeps from side to side and
+ * changes its attack as it is damaged: aimed bursts, then wide spreads, then rings of bullets.
+ */
+data class Boss(
+    val level: Int,
+    val pos: Vec,
+    val hp: Int,
+    val maxHp: Int,
+    val age: Float = 0f,
+    /** Seconds until it fires next. */
+    val fireIn: Float = 1.8f,
+    /** Volleys fired, so the attacks can alternate. */
+    val volleys: Int = 0,
+    /** Seconds the hit flash still shows. */
+    val flash: Float = 0f,
+) {
+    /** 1 while above two thirds health, 2 down to a third, then 3. */
+    val phase: Int get() = when {
+        hp * 3 > maxHp * 2 -> 1
+        hp * 3 > maxHp -> 2
+        else -> 3
+    }
+    val arrived: Boolean get() = pos.y >= SkyRules.BOSS_Y - 0.5f
+}
+
+/** What the banner over the sky announces. */
+enum class SkyBanner { Wave, Boss, Level }
+
+/**
  * How hard a round is. Enemies fire more or less often, their shots and planes are slower or faster,
  * and the shield after a hit lasts longer on Easy. Each level keeps its own best score.
  */
-enum class SkyDifficulty(val label: String, val fireFactor: Float, val shotFactor: Float, val speedFactor: Float, val shieldSeconds: Float) {
-    Easy("Easy", fireFactor = 1.7f, shotFactor = 0.8f, speedFactor = 0.85f, shieldSeconds = 3f),
-    Normal("Normal", fireFactor = 1f, shotFactor = 1f, speedFactor = 1f, shieldSeconds = 2.2f),
-    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f),
+enum class SkyDifficulty(
+    val label: String,
+    val fireFactor: Float,
+    val shotFactor: Float,
+    val speedFactor: Float,
+    val shieldSeconds: Float,
+    val bossHpFactor: Float,
+) {
+    Easy("Easy", fireFactor = 1.7f, shotFactor = 0.8f, speedFactor = 0.85f, shieldSeconds = 3f, bossHpFactor = 0.7f),
+    Normal("Normal", fireFactor = 1f, shotFactor = 1f, speedFactor = 1f, shieldSeconds = 2.2f, bossHpFactor = 1f),
+    Hard("Hard", fireFactor = 0.7f, shotFactor = 1.2f, speedFactor = 1.15f, shieldSeconds = 1.6f, bossHpFactor = 1.3f),
 }
 
 data class SkyState(
@@ -68,12 +104,19 @@ data class SkyState(
     val powerUps: List<PowerUp> = emptyList(),
     val explosions: List<Explosion> = emptyList(),
     val score: Int = 0,
+    /** The level: [SkyRules.WAVES_PER_LEVEL] waves and then a boss. Each level has its own scenery. */
+    val level: Int = 1,
+    /** Waves are counted across the whole round; see [waveInLevel]. */
     val wave: Int = 1,
+    val boss: Boss? = null,
+    /** Seconds of "Warning" before the boss flies in. */
+    val bossWarning: Float = 0f,
     /** Enemies of the current wave still to appear. */
     val toSpawn: List<EnemyKind> = SkyRules.waveEnemies(1),
     val spawnIn: Float = SkyRules.WAVE_GAP,
     /** Seconds the "Wave n" banner stays up. */
     val banner: Float = SkyRules.WAVE_GAP,
+    val bannerKind: SkyBanner = SkyBanner.Wave,
     val time: Float = 0f,
     val nextId: Int = 0,
     // Running totals of events, so the screen can play a sound when one goes up.
@@ -82,8 +125,14 @@ data class SkyState(
     val kills: Int = 0,
     val pickups: Int = 0,
     val playerHits: Int = 0,
+    val bossArrivals: Int = 0,
+    val bossKills: Int = 0,
 ) {
     val isOver: Boolean get() = status == SkyStatus.Over
+    /** 1..[SkyRules.WAVES_PER_LEVEL] within the current level. */
+    val waveInLevel: Int get() = (wave - 1) % SkyRules.WAVES_PER_LEVEL + 1
+    /** True from the boss warning until the boss is shot down. */
+    val bossFight: Boolean get() = boss != null || bossWarning > 0f
 }
 
 /**
@@ -99,6 +148,15 @@ object SkyRules {
     const val MAX_LIVES = 3
     const val MAX_WEAPON = 4
     const val WAVE_GAP = 1.6f
+    const val WAVES_PER_LEVEL = 4
+    /** How long the boss warning and the new level's banner stay up. */
+    const val BOSS_WARNING = 2.4f
+    const val LEVEL_GAP = 3f
+    /** Where the boss hovers, and the half-size of the box that shots must hit. */
+    const val BOSS_Y = 27f
+    const val BOSS_HALF_W = 15f
+    const val BOSS_HALF_H = 8f
+    private const val BOSS_ENTRY_SPEED = 16f
     const val PLAYER_RADIUS = 3.6f
     const val SHIELD_SECONDS = 2.2f
     private const val SHOT_SPEED = 130f
@@ -115,12 +173,43 @@ object SkyRules {
 
     /** The enemies of [wave], in spawn order: more of them, and tougher kinds, as waves go on. */
     fun waveEnemies(wave: Int): List<EnemyKind> {
-        val count = 6 + wave * 2
+        val count = (6 + wave * 2).coerceAtMost(34)
         return List(count) { i ->
             when {
                 wave >= 3 && i % 7 == 6 -> EnemyKind.Bomber
                 wave >= 2 && i % 3 == 2 -> EnemyKind.Fighter
                 else -> EnemyKind.Scout
+            }
+        }
+    }
+
+    /** The boss's health at [level]: more every level, and more on Hard. */
+    fun bossHp(level: Int, difficulty: SkyDifficulty) = ((110 + (level - 1) * 70) * difficulty.bossHpFactor).toInt()
+
+    /** Points for shooting down the boss of [level]. */
+    fun bossPoints(level: Int) = 500 * level
+
+    /** Seconds between the boss's volleys: quicker in later phases and levels. */
+    fun bossFireInterval(level: Int, phase: Int, difficulty: SkyDifficulty): Float {
+        val base = when (phase) { 1 -> 1.25f; 2 -> 1.1f; else -> 0.95f }
+        return (base - (level - 1) * 0.06f).coerceAtLeast(0.6f) * difficulty.fireFactor
+    }
+
+    /** One boss volley, aimed from [from] towards [target]. */
+    fun bossVolley(boss: Boss, from: Vec, target: Vec, shotSpeed: Float): List<Shot> {
+        val aim = kotlin.math.atan2(target.x - from.x, target.y - from.y)
+        fun at(angle: Float, speed: Float = shotSpeed, dx: Float = 0f) = Shot(Vec(from.x + dx, from.y + 6f), Vec(sin(angle) * speed, cos(angle) * speed))
+        val deg = PI.toFloat() / 180f
+        return when (boss.phase) {
+            // Aimed three-shot bursts from the wing guns.
+            1 -> listOf(-9f, 0f, 9f).map { at(aim + it * deg, dx = it * 0.6f) }
+            // A wide fan, every other volley aimed at you.
+            2 -> if (boss.volleys % 2 == 0) (-2..2).map { at(it * 20f * deg, shotSpeed * 0.85f) } else listOf(-6f, 0f, 6f).map { at(aim + it * deg) }
+            // A ring of bullets, plus an aimed pair; the ring turns a little each time.
+            else -> {
+                val count = 10 + (boss.level - 1).coerceAtMost(4)
+                val turn = boss.volleys * 11f * deg
+                List(count) { at(turn + it * 2f * PI.toFloat() / count, shotSpeed * 0.62f) } + listOf(-4f, 4f).map { at(aim + it * deg) }
             }
         }
     }
@@ -234,6 +323,36 @@ object SkyRules {
             e.copy(pos = Vec(x, y), age = age, fireIn = fire)
         }.filter { it.pos.y < h + 12f }
 
+        // The boss flies in after its warning, then sweeps and fires.
+        var bossWarning = s.bossWarning
+        var boss = s.boss
+        var bossArrivals = s.bossArrivals
+        if (bossWarning > 0f) {
+            bossWarning = (bossWarning - dt).coerceAtLeast(0f)
+            if (bossWarning == 0f) {
+                val hp = bossHp(s.level, s.difficulty)
+                boss = Boss(s.level, Vec(WIDTH / 2, -18f), hp, hp)
+                bossArrivals++
+            }
+        }
+        boss = boss?.let { b ->
+            val age = b.age + dt
+            if (!b.arrived) {
+                b.copy(pos = Vec(b.pos.x, (b.pos.y + BOSS_ENTRY_SPEED * dt).coerceAtMost(BOSS_Y)), age = 0f, flash = (b.flash - dt).coerceAtLeast(0f))
+            } else {
+                val sway = 0.5f + (b.level - 1).coerceAtMost(5) * 0.05f
+                val pos = Vec(WIDTH / 2 + sin(age * sway) * 30f, BOSS_Y + sin(age * 1.3f) * 3.5f)
+                var fire = b.fireIn - dt
+                var volleysFired = b.volleys
+                if (fire <= 0f) {
+                    enemyShots += bossVolley(b, pos, s.player, enemyShotSpeed)
+                    volleysFired++
+                    fire = bossFireInterval(b.level, b.phase, s.difficulty)
+                }
+                b.copy(pos = pos, age = age, fireIn = fire, volleys = volleysFired, flash = (b.flash - dt).coerceAtLeast(0f))
+            }
+        }
+
         // Shots hit enemies.
         var score = s.score
         val explosions = s.explosions.map { it.copy(age = it.age + dt) }.filter { it.age < EXPLOSION_SECONDS }.toMutableList()
@@ -266,6 +385,39 @@ object SkyRules {
                 null
             }
         }
+        // Shots hit the boss once it is on the field.
+        var bossKills = s.bossKills
+        var level = s.level
+        var levelUp = false
+        boss?.let { b ->
+            if (b.pos.y < -4f) return@let
+            var hp = b.hp
+            val it = liveShots.iterator()
+            while (it.hasNext() && hp > 0) {
+                val p = it.next().pos
+                if (kotlin.math.abs(p.x - b.pos.x) <= BOSS_HALF_W && kotlin.math.abs(p.y - b.pos.y) <= BOSS_HALF_H) {
+                    it.remove()
+                    hp--
+                    hits++
+                }
+            }
+            boss = if (hp > 0) {
+                b.copy(hp = hp, flash = if (hp < b.hp) 0.08f else b.flash)
+            } else {
+                score += bossPoints(b.level)
+                kills++
+                bossKills++
+                for ((dx, dy, size) in listOf(Triple(0f, 0f, 16f), Triple(-10f, 3f, 9f), Triple(10f, -2f, 9f), Triple(-4f, -6f, 7f), Triple(6f, 6f, 7f))) {
+                    explosions += Explosion(Vec(b.pos.x + dx, b.pos.y + dy), size)
+                }
+                powerUps += PowerUp(Vec(b.pos.x - 7f, b.pos.y), PowerKind.Weapon)
+                powerUps += PowerUp(Vec(b.pos.x + 7f, b.pos.y), PowerKind.Repair)
+                enemyShots.clear()
+                level++
+                levelUp = true
+                null
+            }
+        }
         shots = liveShots
 
         // Power-ups are collected by flying into them.
@@ -288,7 +440,10 @@ object SkyRules {
         if (shielded <= 0f) {
             val bullet = enemyShots.indexOfFirst { dist(it.pos, s.player) <= PLAYER_RADIUS + 1f }
             val rammed = enemies.firstOrNull { dist(it.pos, s.player) <= it.kind.radius + PLAYER_RADIUS - 1f }
-            if (bullet >= 0 || rammed != null) {
+            val bossRammed = boss?.let { b ->
+                kotlin.math.abs(b.pos.x - s.player.x) <= BOSS_HALF_W + PLAYER_RADIUS - 2f && kotlin.math.abs(b.pos.y - s.player.y) <= BOSS_HALF_H + PLAYER_RADIUS - 2f
+            } == true
+            if (bullet >= 0 || rammed != null || bossRammed) {
                 if (bullet >= 0) enemyShots.removeAt(bullet)
                 if (rammed != null) {
                     enemies = enemies - rammed
@@ -302,14 +457,29 @@ object SkyRules {
             }
         }
 
-        // Next wave once this one is spawned and cleared.
+        // Once a wave is spawned and cleared: the next wave, or after the level's last wave, the boss.
+        // Shooting the boss down starts the next level.
         var wave = s.wave
         var banner = s.banner
-        if (toSpawn.isEmpty() && enemies.isEmpty()) {
+        var bannerKind = s.bannerKind
+        if (levelUp) {
             wave++
             toSpawn = waveEnemies(wave)
-            spawnIn = WAVE_GAP
-            banner = WAVE_GAP
+            spawnIn = LEVEL_GAP
+            banner = LEVEL_GAP
+            bannerKind = SkyBanner.Level
+        } else if (toSpawn.isEmpty() && enemies.isEmpty() && boss == null && bossWarning == 0f) {
+            if (wave % WAVES_PER_LEVEL == 0) {
+                bossWarning = BOSS_WARNING
+                banner = BOSS_WARNING
+                bannerKind = SkyBanner.Boss
+            } else {
+                wave++
+                toSpawn = waveEnemies(wave)
+                spawnIn = WAVE_GAP
+                banner = WAVE_GAP
+                bannerKind = SkyBanner.Wave
+            }
         }
 
         s = s.copy(
@@ -324,7 +494,11 @@ object SkyRules {
             powerUps = powerUps,
             explosions = explosions,
             score = score,
+            level = level,
             wave = wave,
+            boss = boss,
+            bossWarning = bossWarning,
+            bannerKind = bannerKind,
             toSpawn = toSpawn,
             spawnIn = spawnIn,
             banner = banner,
@@ -334,6 +508,8 @@ object SkyRules {
             kills = kills,
             pickups = pickups,
             playerHits = playerHits,
+            bossArrivals = bossArrivals,
+            bossKills = bossKills,
         )
         return s
     }

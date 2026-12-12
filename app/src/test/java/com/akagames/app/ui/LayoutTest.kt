@@ -170,7 +170,7 @@ class LayoutTest {
         val hud = compose.onNodeWithTag("sky_hud").getUnclippedBoundsInRoot()
         assertTrue("no regular header in full screen", compose.onAllNodesWithContentDescription("How to play").fetchSemanticsNodes().isEmpty())
         val parts = listOf("Back to games", "Start", "Game settings").map { compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot() } +
-            listOf("SCORE", "WAVE", "LIVES", "BEST").map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+            listOf("SCORE", "LEVEL", "LIVES", "BEST").map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
         for (b in parts) {
             assertTrue("$prefix: HUD item $b outside the HUD line $hud", b.top >= hud.top - 0.5.dp && b.bottom <= hud.bottom + 0.5.dp)
             assertTrue("$prefix: HUD item $b off screen", b.left >= root.left && b.right <= root.right + 0.5.dp)
