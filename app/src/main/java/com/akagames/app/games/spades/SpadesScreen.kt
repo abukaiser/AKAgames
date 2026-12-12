@@ -323,6 +323,9 @@ private val ThemColors = listOf(Color(0xFFC2414F), Color(0xFF7C1D2B))
 
 private const val TABLE_FONT_SCALE = 1.3f
 
+/** Height to width of the cards in your hand. */
+private const val HAND_CARD_RATIO = 1.5f
+
 /** A size taken from the table's own scale (the table already caps the system font scale). */
 @Composable
 private fun tableSp(size: Dp): TextUnit = with(LocalDensity.current) { (size * fontScale).toSp() }
@@ -331,8 +334,9 @@ private fun bidLabel(bid: Int) = if (bid == 0) "Nil" else bid.toString()
 
 /** Sizes shared by the parts of the table. */
 private class TableMetrics(val w: Dp, val h: Dp) {
-    val cardW = minOf((w * 0.19f).coerceIn(52.dp, 92.dp), h * 0.13f)
-    val cardH = cardW * 1.42f
+    // Your cards: large and tall (bridge-card shape), so they are easy to pick.
+    val cardW = minOf((w * 0.22f).coerceIn(56.dp, 104.dp), h * 0.14f)
+    val cardH = cardW * HAND_CARD_RATIO
     val backW = (w * 0.1f).coerceIn(30.dp, 48.dp)
     val backH = backW * 1.42f
     val avatar = (w * 0.13f).coerceIn(40.dp, 60.dp)
@@ -923,8 +927,9 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
     val myTurn = legal.isNotEmpty()
     BoxWithConstraints(modifier) {
         val n = hand.size
-        val cardH = cardW * 1.42f
-        val margin = cardH * 0.16f + 6.dp
+        val cardH = cardW * HAND_CARD_RATIO
+        // The fan tilts only slightly, so each card shows a wide strip and the edge cards stay on screen.
+        val margin = cardH * 0.11f + 6.dp
         val step = if (n > 1) minOf(cardW * 0.62f, (maxWidth - margin * 2 - cardW) / (n - 1)) else 0.dp
         val start = (maxWidth - (cardW + step * (n - 1))) / 2
         val lift = cardH * 0.14f
@@ -945,7 +950,7 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
                         )
                         .size(cardW, cardH)
                         .graphicsLayer {
-                            rotationZ = 9f * t * d
+                            rotationZ = 6f * t * d
                             transformOrigin = TransformOrigin(0.5f, 1f)
                             alpha = d
                         }
@@ -992,8 +997,8 @@ private fun CardFace(card: Card, modifier: Modifier, highlight: Boolean = false,
         val rankStyle = TextStyle(
             fontFamily = Inter,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (w * (if (ten) 0.24f else 0.28f)).toSp(),
-            letterSpacing = (if (ten) -0.08f else 0f).em,
+            fontSize = (w * (if (ten) 0.21f else 0.28f)).toSp(),
+            letterSpacing = (if (ten) -0.1f else 0f).em,
             color = ink,
             fontFeatureSettings = "tnum",
         )
