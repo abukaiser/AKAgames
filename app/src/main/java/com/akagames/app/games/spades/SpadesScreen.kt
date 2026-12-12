@@ -1,5 +1,16 @@
 package com.akagames.app.games.spades
 
+import com.akagames.app.theme.NumberStyle
+import androidx.compose.ui.draw.drawBehind
+import com.akagames.app.theme.Inter
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -209,7 +220,7 @@ object SpadesGame {
         g.turn == SpadesRules.YOU -> {
             val led = g.trick.firstOrNull()?.second?.suit
             when {
-                led != null && g.hands[0].any { it.suit == led } -> "Your turn: follow ${led.label} ${led.symbol}."
+                led != null && g.hands[0].any { it.suit == led } -> "Your turn: follow ${led.label}."
                 led == null && !g.spadesBroken && g.hands[0].any { it.suit != Suit.Spades } -> "Your lead. Spades aren't broken yet."
                 else -> "Your turn: tap a card."
             }
@@ -305,13 +316,12 @@ private fun SpadesSettingsDialog(
     }
 }
 
-private val FeltCenter = Color(0xFF1C8A55)
-private val FeltEdge = Color(0xFF0B4A2E)
-private val Gold = Color(0xFFF2C94C)
+private val FeltCenter = Color(0xFF15704A)
+private val FeltEdge = Color(0xFF07301F)
+private val Gold = Color(0xFFE3B341)
 private val Ink = Color(0xFF111827)
-private val UsColors = listOf(Color(0xFF2F6BF0), Color(0xFF1B3A93))
-private val ThemColors = listOf(Color(0xFFE23B57), Color(0xFF9A1734))
-private val TileColors = listOf(Color(0xFF3CA9AC), Color(0xFF15646A))
+private val UsColors = listOf(Color(0xFF3B6FD8), Color(0xFF223F8A))
+private val ThemColors = listOf(Color(0xFFC2414F), Color(0xFF7C1D2B))
 
 private const val TABLE_FONT_SCALE = 1.3f
 
@@ -397,10 +407,10 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
                 .padding(6.dp)
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF5B4526), Color(0xFF2E2213))))
-                .border(1.5.dp, Gold.copy(alpha = 0.8f), CircleShape),
+                .background(Color(0xFF0B1220).copy(alpha = 0.6f))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
         ) {
-            Icon(Icons.Filled.Settings, contentDescription = "Game settings", tint = Gold)
+            Icon(Icons.Filled.Settings, contentDescription = "Game settings", tint = Color.White.copy(alpha = 0.9f))
         }
 
         // The middle: West and East at the sides, the trick in the centre.
@@ -567,13 +577,19 @@ private fun SeatFigure(game: SpadesState, seat: Int, size: Dp, leads: Boolean, w
                             scaleX = pop.value
                             scaleY = pop.value
                         }
-                        .border(if (active || wonTrick) 3.dp else 2.dp, if (active || wonTrick) Gold else Color.White.copy(alpha = 0.7f), CircleShape)
+                        .border(if (active || wonTrick) 2.5.dp else 1.5.dp, if (active || wonTrick) Gold else Color.White.copy(alpha = 0.35f), CircleShape)
                         .padding(3.dp)
                         .clip(CircleShape)
                         .background(Brush.verticalGradient(if (SpadesRules.team(seat) == 0) UsColors else ThemColors)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(size * 0.62f))
+                    Text(
+                        SpadesGame.SEAT_NAMES[seat].take(1),
+                        color = Color.White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() },
+                    )
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = leads,
@@ -584,24 +600,25 @@ private fun SeatFigure(game: SpadesState, seat: Int, size: Dp, leads: Boolean, w
                     Text(
                         "LEAD",
                         color = Ink,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = tableSp(9.dp),
-                        lineHeight = tableSp(10.dp),
-                        modifier = Modifier.background(Gold, RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = tableSp(8.dp),
+                        lineHeight = tableSp(9.dp),
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.background(Gold, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
                     )
                 }
             }
             Box(
                 Modifier
                     .padding(top = 3.dp)
-                    .background(if (active) Gold else Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .padding(horizontal = 8.dp, vertical = 1.dp),
             ) {
                 Text(
                     SpadesGame.SEAT_NAMES[seat],
-                    color = if (active) Ink else Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = tableSp(12.dp),
+                    color = if (active) Gold else Color.White.copy(alpha = 0.9f),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = tableSp(11.dp),
                     maxLines = 1,
                 )
             }
@@ -626,10 +643,10 @@ private fun Bubble(game: SpadesState, seat: Int, reduced: Boolean) {
         val pop = remember { Animatable(if (reduced) 1f else 0.4f) }
         LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 600f)) }
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = Color.White,
-            contentColor = Ink,
-            shadowElevation = 2.dp,
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xFF0B1220).copy(alpha = 0.78f),
+            contentColor = Color.White,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
             modifier = Modifier.graphicsLayer {
                 scaleX = pop.value
                 scaleY = pop.value
@@ -637,9 +654,10 @@ private fun Bubble(game: SpadesState, seat: Int, reduced: Boolean) {
         ) {
             Text(
                 text,
-                fontWeight = FontWeight.Bold,
-                fontSize = tableSp(13.dp),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = tableSp(12.dp),
                 maxLines = 1,
+                style = NumberStyle,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
@@ -668,16 +686,17 @@ private fun ScoreBadge(game: SpadesState, team: Int, tableWidth: Dp, modifier: M
         modifier
             .width(width)
             .clip(shape)
-            .background(Brush.verticalGradient(if (team == 0) UsColors else ThemColors))
-            .border(1.5.dp, Color.White.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 4.dp, vertical = 5.dp),
+            .background(Color(0xFF0B1220).copy(alpha = 0.72f))
+            .drawBehind { drawRect((if (team == 0) UsColors else ThemColors)[0], size = Size(size.width, 3.dp.toPx())) }
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(if (team == 0) "US" else "THEM", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold, fontSize = tableSp(11.dp), maxLines = 1)
-        Text(score.toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(width * 0.24f), maxLines = 1)
-        Box(Modifier.padding(vertical = 2.dp).fillMaxWidth(0.8f).height(1.dp).background(Color.White.copy(alpha = 0.3f)))
-        Text(teamStatus(game, team), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(12.dp), maxLines = 1, textAlign = TextAlign.Center)
-        Text("Bags ${game.bags[team]}", color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(10.dp), maxLines = 1)
+        Text(if (team == 0) "US" else "THEM", color = Color.White.copy(alpha = 0.6f), fontWeight = FontWeight.SemiBold, fontSize = tableSp(10.dp), letterSpacing = 1.2.sp, maxLines = 1)
+        Text(score.toString(), color = Color.White, style = NumberStyle, fontWeight = FontWeight.SemiBold, fontSize = tableSp(width * 0.22f), maxLines = 1)
+        Box(Modifier.padding(vertical = 3.dp).fillMaxWidth(0.7f).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+        Text(teamStatus(game, team), color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.Medium, fontSize = tableSp(11.dp), maxLines = 1, textAlign = TextAlign.Center)
+        Text("Bags ${game.bags[team]}", color = Color.White.copy(alpha = 0.55f), fontSize = tableSp(10.dp), maxLines = 1)
     }
 }
 
@@ -702,12 +721,12 @@ private fun Panel(title: String, modifier: Modifier, content: @Composable () -> 
         shape = RoundedCornerShape(14.dp),
         color = Color.Transparent,
         contentColor = Color.White,
-        border = BorderStroke(1.5.dp, Gold.copy(alpha = 0.8f)),
+        border = BorderStroke(1.dp, GamePanelColors.Edge),
         shadowElevation = 8.dp,
     ) {
         Column(Modifier.background(Brush.verticalGradient(listOf(GamePanelColors.Top, GamePanelColors.Bottom))), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = tableSp(24.dp), maxLines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
-            Box(Modifier.fillMaxWidth().height(1.5.dp).background(Gold.copy(alpha = 0.5f)))
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(19.dp), maxLines = 1, modifier = Modifier.padding(top = 12.dp, bottom = 10.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(GamePanelColors.Edge))
             content()
         }
     }
@@ -728,9 +747,8 @@ private fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, e
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(if (enabled) GamePanelColors.Green else listOf(Color(0xFF6B7280), Color(0xFF4B5563))))
-            .border(1.5.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-    ) { Text(text, fontWeight = FontWeight.ExtraBold, fontSize = tableSp(18.dp), maxLines = 1) }
+            .background(Brush.verticalGradient(if (enabled) GamePanelColors.Green else listOf(Color(0xFF4B5563), Color(0xFF374151)))),
+    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = tableSp(17.dp), maxLines = 1) }
 }
 
 /** "Select your bid": a grid of Nil and 1–13 (starting on the suggested bid when shown) and a Bid button. */
@@ -773,7 +791,7 @@ private fun BidPanel(game: SpadesState, showHint: Boolean, vm: SpadesViewModel) 
 @Composable
 private fun BidTile(bid: Int, selected: Boolean, width: Dp, height: Dp, onSelect: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val scale by animateFloatAsState(if (selected) 1.06f else 1f, spring(dampingRatio = 0.5f), label = "tile")
+    val scale by animateFloatAsState(if (selected) 1.04f else 1f, spring(dampingRatio = 0.6f), label = "tile")
     Box(
         Modifier
             .size(width, height)
@@ -782,8 +800,8 @@ private fun BidTile(bid: Int, selected: Boolean, width: Dp, height: Dp, onSelect
                 scaleY = scale
             }
             .clip(shape)
-            .background(Brush.verticalGradient(if (selected) listOf(Gold, Color(0xFFC99A1E)) else TileColors))
-            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Gold.copy(alpha = 0.55f), shape)
+            .background(if (selected) Gold else Color.White.copy(alpha = 0.06f))
+            .border(1.dp, if (selected) Gold else Color.White.copy(alpha = 0.14f), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .testTag("spades_bid_$bid"),
         contentAlignment = Alignment.Center,
@@ -791,8 +809,8 @@ private fun BidTile(bid: Int, selected: Boolean, width: Dp, height: Dp, onSelect
         Text(
             bidLabel(bid),
             color = if (selected) Ink else Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = tableSp(minOf(height * 0.42f, 24.dp)),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = tableSp(minOf(height * 0.38f, 20.dp)),
             maxLines = 1,
         )
     }
@@ -950,49 +968,129 @@ private fun Hand(game: SpadesState, deal: Int, cardW: Dp, reduced: Boolean, onPl
                         }
                         .clickable(enabled = playable, role = Role.Button) { onPlay(card) },
                 ) {
-                    CardFace(card, Modifier.fillMaxSize(), highlight = playable, dimmed = myTurn && !playable)
+                    CardFace(card, Modifier.fillMaxSize(), dimmed = myTurn && !playable)
                 }
             }
         }
     }
 }
 
+private val CardPaper = Color(0xFFFCFBF7)
+private val CardEdge = Color(0xFFCBD0D8)
+private val CardBlack = Color(0xFF1A1F2B)
+private val CardRed = Color(0xFFC81E2B)
+
+/**
+ * A playing card in the classic layout: the rank with a small suit under it in the top-left corner
+ * (the part a fanned card shows), the same index upside down in the bottom-right, and a large pip in
+ * the middle. Suits are drawn as shapes rather than text, so they look the same on every phone.
+ */
 @Composable
 private fun CardFace(card: Card, modifier: Modifier, highlight: Boolean = false, dimmed: Boolean = false) {
-    val ink = if (card.suit.red) Color(0xFFDC2626) else Ink
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = if (dimmed) Color(0xFFC9CDD3) else Color.White,
-        border = if (highlight) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color(0xFF9CA3AF)),
-        shadowElevation = 3.dp,
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = maxWidth
-            val density = LocalDensity.current
-            Column(Modifier.padding(start = w * 0.06f, top = w * 0.03f), horizontalAlignment = Alignment.CenterHorizontally) {
-                // "10" is drawn a little smaller and tighter so it fits the strip a fanned card shows.
-                val ten = card.rank == 10
-                Text(
-                    card.rankLabel,
-                    color = ink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = with(density) { (w * if (ten) 0.22f else 0.28f).toSp() },
-                    lineHeight = with(density) { (w * 0.3f).toSp() },
-                    letterSpacing = if (ten) (-1).sp else TextUnit.Unspecified,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Text(card.suit.symbol, color = ink, fontSize = with(density) { (w * 0.24f).toSp() }, lineHeight = with(density) { (w * 0.26f).toSp() })
+    val measurer = rememberTextMeasurer()
+    val ink = if (card.suit.red) CardRed else CardBlack
+    val shape = RoundedCornerShape(9)
+    Canvas(modifier.shadow(if (dimmed) 1.dp else 3.dp, shape, clip = false)) {
+        val w = size.width
+        val h = size.height
+        val r = CornerRadius(minOf(w, h) * 0.09f)
+        drawRoundRect(CardPaper, cornerRadius = r)
+        drawRoundRect(CardEdge, cornerRadius = r, style = Stroke(1.dp.toPx()))
+
+        val ten = card.rank == 10
+        val rankStyle = TextStyle(
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (w * (if (ten) 0.24f else 0.28f)).toSp(),
+            letterSpacing = (if (ten) -0.08f else 0f).em,
+            color = ink,
+            fontFeatureSettings = "tnum",
+        )
+        val label = measurer.measure(card.rankLabel, rankStyle)
+        val indexCenter = w * 0.17f
+        fun drawIndex() {
+            val top = h * 0.035f
+            drawText(label, topLeft = Offset(indexCenter - label.size.width / 2f, top))
+            drawSuit(card.suit, Offset(indexCenter, top + label.size.height * 0.98f + w * 0.075f), w * 0.15f, ink)
+        }
+        drawIndex()
+        rotate(180f) { drawIndex() }
+
+        // The middle: a large pip, a larger one for an ace, and a framed letter for the court cards.
+        val c = Offset(w * 0.54f, h * 0.52f)
+        if (card.rank in 11..13) {
+            val frame = Size(w * 0.5f, h * 0.56f)
+            val tl = Offset(c.x - frame.width / 2, c.y - frame.height / 2)
+            drawRoundRect(ink.copy(alpha = 0.07f), tl, frame, CornerRadius(w * 0.05f))
+            drawRoundRect(ink.copy(alpha = 0.35f), tl, frame, CornerRadius(w * 0.05f), style = Stroke(1.dp.toPx()))
+            val court = measurer.measure(card.rankLabel, rankStyle.copy(fontSize = (w * 0.3f).toSp(), fontWeight = FontWeight.Bold))
+            drawText(court, topLeft = Offset(c.x - court.size.width / 2f, c.y - frame.height * 0.36f))
+            drawSuit(card.suit, Offset(c.x, c.y + frame.height * 0.2f), w * 0.2f, ink)
+        } else {
+            drawSuit(card.suit, c, w * if (card.rank == 14) 0.5f else 0.36f, ink)
+        }
+
+        if (highlight) drawRoundRect(Gold, cornerRadius = r, style = Stroke(2.dp.toPx()))
+        if (dimmed) drawRoundRect(Color(0xFF0B1220).copy(alpha = 0.42f), cornerRadius = r)
+    }
+}
+
+/** Draws a suit symbol of the given height, centred on [c]. */
+private fun DrawScope.drawSuit(suit: Suit, c: Offset, size: Float, color: Color) {
+    val s = size
+    val x = c.x
+    val y = c.y
+    when (suit) {
+        Suit.Diamonds -> {
+            val p = Path().apply {
+                moveTo(x, y - s / 2)
+                quadraticTo(x + s * 0.16f, y - s * 0.16f, x + s * 0.38f, y)
+                quadraticTo(x + s * 0.16f, y + s * 0.16f, x, y + s / 2)
+                quadraticTo(x - s * 0.16f, y + s * 0.16f, x - s * 0.38f, y)
+                quadraticTo(x - s * 0.16f, y - s * 0.16f, x, y - s / 2)
+                close()
             }
-            Text(
-                card.suit.symbol,
-                color = ink,
-                fontSize = with(density) { (w * 0.55f).toSp() },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = w * 0.08f),
-            )
+            drawPath(p, color)
+        }
+        Suit.Hearts -> drawPath(heart(x, y, s, upsideDown = false), color)
+        Suit.Spades -> {
+            drawPath(heart(x, y - s * 0.08f, s * 0.84f, upsideDown = true), color)
+            drawPath(stem(x, y, s), color)
+        }
+        Suit.Clubs -> {
+            val r = s * 0.2f
+            drawCircle(color, r, Offset(x, y - s * 0.24f))
+            drawCircle(color, r, Offset(x - s * 0.22f, y + s * 0.04f))
+            drawCircle(color, r, Offset(x + s * 0.22f, y + s * 0.04f))
+            drawCircle(color, r * 0.6f, Offset(x, y - s * 0.02f))
+            drawPath(stem(x, y, s), color)
         }
     }
+}
+
+/** A heart filling a box of height [s] centred on (x, y); upside down it is the body of a spade. */
+private fun heart(x: Float, y: Float, s: Float, upsideDown: Boolean): Path {
+    val k = if (upsideDown) -1f else 1f
+    fun py(v: Float) = y + k * v
+    return Path().apply {
+        moveTo(x, py(s * 0.5f))
+        cubicTo(x - s * 0.18f, py(s * 0.32f), x - s * 0.5f, py(s * 0.12f), x - s * 0.5f, py(-s * 0.16f))
+        cubicTo(x - s * 0.5f, py(-s * 0.4f), x - s * 0.3f, py(-s * 0.5f), x - s * 0.22f, py(-s * 0.5f))
+        cubicTo(x - s * 0.1f, py(-s * 0.5f), x - s * 0.02f, py(-s * 0.42f), x, py(-s * 0.32f))
+        cubicTo(x + s * 0.02f, py(-s * 0.42f), x + s * 0.1f, py(-s * 0.5f), x + s * 0.22f, py(-s * 0.5f))
+        cubicTo(x + s * 0.3f, py(-s * 0.5f), x + s * 0.5f, py(-s * 0.4f), x + s * 0.5f, py(-s * 0.16f))
+        cubicTo(x + s * 0.5f, py(s * 0.12f), x + s * 0.18f, py(s * 0.32f), x, py(s * 0.5f))
+        close()
+    }
+}
+
+/** The flared stem under a spade or club. */
+private fun stem(x: Float, y: Float, s: Float) = Path().apply {
+    moveTo(x - s * 0.05f, y + s * 0.08f)
+    quadraticTo(x - s * 0.06f, y + s * 0.4f, x - s * 0.22f, y + s * 0.5f)
+    lineTo(x + s * 0.22f, y + s * 0.5f)
+    quadraticTo(x + s * 0.06f, y + s * 0.4f, x + s * 0.05f, y + s * 0.08f)
+    close()
 }
 
 /** The back of a card: a white edge around a green diamond lattice. */

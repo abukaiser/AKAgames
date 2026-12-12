@@ -1,5 +1,6 @@
 package com.akagames.app.games.skypatrol
 
+import com.akagames.app.theme.Inter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 import com.akagames.app.R
@@ -320,7 +321,7 @@ private fun HudBox(label: String, value: String, color: Color, modifier: Modifie
         Text(label.uppercase(), fontSize = 9.sp, lineHeight = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         BasicText(
             value,
-            style = TextStyle(color = color, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = Inter, color = color, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 17.sp),
             modifier = Modifier.fillMaxWidth(),
@@ -535,7 +536,7 @@ internal fun Sky(
                 modifier = Modifier.align(Alignment.Center).testTag("sky_banner"),
             ) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(overlay, style = MaterialTheme.typography.headlineSmall, fontWeight = if (warning) FontWeight.Black else null)
+                    Text(overlay, style = MaterialTheme.typography.headlineSmall, fontWeight = if (warning) FontWeight.ExtraBold else null)
                     if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     // In full screen there is no button row under the sky, so Start and Resume live here.
                     if (fullScreen && game.status != SkyStatus.Running) {

@@ -52,13 +52,14 @@ import androidx.compose.ui.window.DialogProperties
 
 /** Colours of the in-game settings panel: dark wood with gold, like a card-room menu. */
 object GamePanelColors {
-    val Gold = Color(0xFFF2C94C)
-    val GoldDeep = Color(0xFFC99A1E)
+    val Gold = Color(0xFFE3B341)
+    val GoldDeep = Color(0xFFB8892A)
     val Ink = Color(0xFF111827)
-    val Top = Color(0xFF3A2C1E)
-    val Bottom = Color(0xFF17110C)
-    val Inset = Color(0xFF0F0B08)
-    val Green = listOf(Color(0xFF7BD63B), Color(0xFF3E9A1A))
+    val Top = Color(0xFF1B2333)
+    val Bottom = Color(0xFF0F1521)
+    val Inset = Color(0xFF0A0F19)
+    val Edge = Color.White.copy(alpha = 0.12f)
+    val Green = listOf(Color(0xFF2FB463), Color(0xFF22924E))
 }
 
 /**
@@ -76,7 +77,7 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
             shape = RoundedCornerShape(18.dp),
             color = Color.Transparent,
             contentColor = Color.White,
-            border = BorderStroke(2.dp, GamePanelColors.Gold.copy(alpha = 0.85f)),
+            border = BorderStroke(1.dp, GamePanelColors.Edge),
         ) {
             Column(
                 Modifier
@@ -87,12 +88,12 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
             ) {
                 Text(
                     title,
-                    color = GamePanelColors.Gold,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).semantics { heading() },
                 )
-                Box(Modifier.fillMaxWidth().height(1.5.dp).background(GamePanelColors.Gold.copy(alpha = 0.5f)))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(GamePanelColors.Edge))
                 Column(
                     Modifier
                         .padding(12.dp)
@@ -111,9 +112,8 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
                         .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Brush.verticalGradient(GamePanelColors.Green))
-                        .border(1.5.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         .testTag("settings_done"),
-                ) { Text("DONE", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold) }
+                ) { Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
         }
@@ -123,7 +123,7 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
 @Composable
 private fun RowLabel(label: String, note: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, fontSize = 18.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.92f))
+        Text(label, fontSize = 16.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.92f))
         if (note != null) Text(note, fontSize = 12.sp, lineHeight = 16.sp, color = Color.White.copy(alpha = 0.6f))
     }
 }
@@ -136,7 +136,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
             modifier
                 .clip(RoundedCornerShape(50))
                 .background(Color.Black.copy(alpha = 0.45f))
-                .border(1.dp, GamePanelColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(50))
+                .border(1.dp, GamePanelColors.Edge, RoundedCornerShape(50))
                 .padding(3.dp)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -150,7 +150,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                         .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            if (on) Brush.verticalGradient(listOf(GamePanelColors.Gold, GamePanelColors.GoldDeep))
+                            if (on) Brush.verticalGradient(listOf(GamePanelColors.Gold, GamePanelColors.Gold))
                             else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)),
                         )
                         .selectable(selected = on, role = Role.RadioButton) { onSelect(i) }
@@ -160,8 +160,8 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                 ) {
                     Text(
                         option,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
                         maxLines = 1,
                         color = if (on) GamePanelColors.Ink else Color.White.copy(alpha = 0.8f),
                     )
@@ -216,8 +216,8 @@ fun SettingLinkRow(label: String, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 18.sp, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GamePanelColors.Gold)
+        Text(label, fontSize = 16.sp, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
     }
     SettingDivider()
 }
@@ -226,10 +226,10 @@ fun SettingLinkRow(label: String, onClick: () -> Unit) {
 @Composable
 fun SettingSection(title: String) {
     Box(
-        Modifier.fillMaxWidth().background(GamePanelColors.Top.copy(alpha = 0.8f)).padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Text(title, color = GamePanelColors.Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(title.uppercase(), color = Color.White.copy(alpha = 0.55f), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 1.2.sp, modifier = Modifier.semantics { heading() })
     }
 }
 

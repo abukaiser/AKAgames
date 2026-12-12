@@ -1,5 +1,6 @@
 package com.akagames.app.games.skypatrol
 
+import com.akagames.app.theme.Inter
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -499,9 +500,10 @@ fun DrawScope.drawPopup(p: Popup, k: Float, measurer: TextMeasurer) {
     val t = p.age / 0.9f
     val big = p.points >= 100
     val style = TextStyle(
+        fontFamily = Inter,
         color = Color.White.copy(alpha = 1f - t * t),
         fontSize = if (big) 15.sp else 11.sp,
-        fontWeight = FontWeight.Black,
+        fontWeight = FontWeight.ExtraBold,
         textAlign = TextAlign.Center,
         shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF7F1D1D).copy(alpha = 1f - t * t), Offset(1.5f, 1.5f), 2f),
     )
