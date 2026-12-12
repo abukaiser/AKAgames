@@ -36,6 +36,7 @@ enum class Sfx(val gain: Float) {
     BossAlarm(0.6f),
     BossDown(0.95f),
     LevelUp(0.75f),
+    Missile(0.32f),
 }
 
 /**
@@ -199,6 +200,12 @@ object SfxSynth {
                 repeat(4) { i -> b.add(i * 0.16f, noise(0.4f, 0.12f, 7f, random), 0.8f) }
                 b.add(0.1f, noise(1.35f, 0.05f, 2.2f, random))
                 b.add(0f, tone(110f, 30f, 1.2f, decay = 2.5f), 0.8f)
+            }
+            Sfx.Missile -> {
+                // A rising whoosh.
+                b = Buffer(0.35f)
+                b.add(0f, noise(0.34f, 0.25f, 5f, random), 0.8f)
+                b.add(0f, tone(180f, 520f, 0.3f, Wave.Triangle, decay = 6f), 0.35f)
             }
             Sfx.LevelUp -> {
                 // A short fanfare.

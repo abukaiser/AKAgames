@@ -32,7 +32,34 @@ data class Enemy(
 
 data class Shot(val pos: Vec, val vel: Vec)
 
-enum class PowerKind { Weapon, Repair }
+enum class PowerKind { Weapon, Repair, Missile }
+
+/** A homing missile. [trail] holds its recent positions, newest last, for the smoke. */
+data class Missile(val pos: Vec, val vel: Vec, val age: Float = 0f, val trail: List<Vec> = emptyList())
+
+/** Points floating up from where a plane went down. */
+data class Popup(val pos: Vec, val points: Int, val age: Float = 0f)
+
+/**
+ * The boss's airframe, which follows the level's scenery: heavy bombers in the sky, an armoured
+ * fortress over land and a battleship at sea. [halfW] and [halfH] are the box that shots must hit.
+ */
+enum class BossType(val halfW: Float, val halfH: Float, val swaySpeed: Float) {
+    Bomber(halfW = 20f, halfH = 8f, swaySpeed = 1f),
+    Fortress(halfW = 14f, halfH = 13f, swaySpeed = 0.6f),
+    Battleship(halfW = 9f, halfH = 21f, swaySpeed = 0.55f),
+    Gunship(halfW = 18f, halfH = 10f, swaySpeed = 0.9f),
+    ;
+
+    companion object {
+        fun forLevel(level: Int): BossType = when (SkyScene.forLevel(level)) {
+            SkyScene.Coast, SkyScene.Space -> Bomber
+            SkyScene.Desert, SkyScene.NightCity, SkyScene.Volcano -> Fortress
+            SkyScene.Sunset, SkyScene.Arctic -> Battleship
+            SkyScene.Islands -> Gunship
+        }
+    }
+}
 
 data class PowerUp(val pos: Vec, val kind: PowerKind)
 
@@ -57,6 +84,8 @@ data class Boss(
     /** Seconds the hit flash still shows. */
     val flash: Float = 0f,
 ) {
+    val type: BossType get() = BossType.forLevel(level)
+
     /** 1 while above two thirds health, 2 down to a third, then 3. */
     val phase: Int get() = when {
         hp * 3 > maxHp * 2 -> 1
@@ -99,6 +128,12 @@ data class SkyState(
     val shielded: Float = 0f,
     val fireIn: Float = 0f,
     val shots: List<Shot> = emptyList(),
+    /** 0..[SkyRules.MAX_MISSILE]: homing missiles from the M power-up. */
+    val missileLevel: Int = 0,
+    val missileIn: Float = SkyRules.MISSILE_INTERVAL,
+    val missiles: List<Missile> = emptyList(),
+    val enemyMissiles: List<Missile> = emptyList(),
+    val popups: List<Popup> = emptyList(),
     val enemies: List<Enemy> = emptyList(),
     val enemyShots: List<Shot> = emptyList(),
     val powerUps: List<PowerUp> = emptyList(),
@@ -127,6 +162,8 @@ data class SkyState(
     val playerHits: Int = 0,
     val bossArrivals: Int = 0,
     val bossKills: Int = 0,
+    val missileLaunches: Int = 0,
+    val enemyMissileLaunches: Int = 0,
 ) {
     val isOver: Boolean get() = status == SkyStatus.Over
     /** 1..[SkyRules.WAVES_PER_LEVEL] within the current level. */
@@ -152,11 +189,52 @@ object SkyRules {
     /** How long the boss warning and the new level's banner stay up. */
     const val BOSS_WARNING = 2.4f
     const val LEVEL_GAP = 3f
-    /** Where the boss hovers, and the half-size of the box that shots must hit. */
+    /** Where the boss hovers. */
     const val BOSS_Y = 27f
-    const val BOSS_HALF_W = 15f
-    const val BOSS_HALF_H = 8f
     private const val BOSS_ENTRY_SPEED = 16f
+    const val MAX_MISSILE = 3
+    const val MISSILE_INTERVAL = 1.1f
+    const val MISSILE_DAMAGE = 4
+    private const val MISSILE_SPEED = 95f
+    private const val MISSILE_TURN = 4.5f
+    private const val ENEMY_MISSILE_SPEED = 30f
+    private const val ENEMY_MISSILE_TURN = 1.5f
+    /** Enemy missiles home in for this long, then fly straight. */
+    private const val ENEMY_MISSILE_HOMING = 2.2f
+    private const val MISSILE_LIFE = 4f
+    private const val TRAIL = 12
+    private const val POPUP_SECONDS = 0.9f
+    /** From this level bombers sometimes launch a missile instead of a spread. */
+    const val BOMBER_MISSILE_LEVEL = 3
+    /** From this level the boss adds missiles to its attacks once damaged. */
+    const val BOSS_MISSILE_LEVEL = 2
+
+    /** Turns [vel] towards [target] by at most [turn] radians per second, speeding up towards [speed]. */
+    fun steer(m: Missile, target: Vec?, turn: Float, speed: Float, dt: Float): Missile {
+        val current = kotlin.math.atan2(m.vel.x, m.vel.y)
+        var angle = current
+        if (target != null) {
+            val wanted = kotlin.math.atan2(target.x - m.pos.x, target.y - m.pos.y)
+            var diff = wanted - current
+            while (diff > PI) diff -= (2 * PI).toFloat()
+            while (diff < -PI) diff += (2 * PI).toFloat()
+            angle = current + diff.coerceIn(-turn * dt, turn * dt)
+        }
+        val v = (hypot(m.vel.x, m.vel.y) + speed * 1.5f * dt).coerceAtMost(speed)
+        val vel = Vec(sin(angle) * v, cos(angle) * v)
+        val pos = Vec(m.pos.x + vel.x * dt, m.pos.y + vel.y * dt)
+        return Missile(pos, vel, m.age + dt, (m.trail + m.pos).takeLast(TRAIL))
+    }
+
+    /** The player's missiles for one launch at [level]: one from alternating wings, then pairs. */
+    fun missileVolley(player: Vec, level: Int, launches: Int): List<Missile> {
+        fun from(side: Float) = Missile(Vec(player.x + side * 5f, player.y), Vec(side * 14f, -30f))
+        return when (level) {
+            0 -> emptyList()
+            1 -> listOf(from(if (launches % 2 == 0) -1f else 1f))
+            else -> listOf(from(-1f), from(1f))
+        }
+    }
     const val PLAYER_RADIUS = 3.6f
     const val SHIELD_SECONDS = 2.2f
     private const val SHOT_SPEED = 130f
@@ -312,6 +390,31 @@ object SkyRules {
             spawnIn += spawnInterval(s.wave)
         }
 
+        // The plane's homing missiles, from the M power-up.
+        var missileIn = s.missileIn
+        var missileLaunches = s.missileLaunches
+        var missiles = s.missiles
+        if (s.missileLevel > 0) {
+            missileIn -= dt
+            if (missileIn <= 0f) {
+                missiles = missiles + missileVolley(s.player, s.missileLevel, missileLaunches)
+                missileIn += if (s.missileLevel >= 3) MISSILE_INTERVAL * 0.6f else MISSILE_INTERVAL
+                missileLaunches++
+            }
+        }
+        missiles = missiles.map { m ->
+            val target = (s.enemies.filter { it.pos.y > -4f }.map { it.pos } + listOfNotNull(s.boss?.takeIf { it.pos.y > -4f }?.pos))
+                .minByOrNull { dist(it, m.pos) }
+            steer(m, target, MISSILE_TURN, MISSILE_SPEED, dt)
+        }.filter { it.age < MISSILE_LIFE && onField(it.pos, h, 10f) }
+
+        // Enemy missiles chase the plane for a while, then fly straight on.
+        val newEnemyMissiles = mutableListOf<Missile>()
+        val missileSpeed = ENEMY_MISSILE_SPEED * s.difficulty.shotFactor * shotSpeedFactor(s.level)
+        var enemyMissiles = s.enemyMissiles.map { m ->
+            steer(m, if (m.age < ENEMY_MISSILE_HOMING) s.player else null, ENEMY_MISSILE_TURN, missileSpeed, dt)
+        }.filter { it.age < MISSILE_LIFE * 1.5f && onField(it.pos, h, 10f) }
+
         // Enemies move and fire.
         val enemyShots = s.enemyShots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, h, 4f) }.toMutableList()
         enemies = enemies.map { e ->
@@ -329,7 +432,9 @@ object SkyRules {
                 val toPlayer = Vec(s.player.x - x, s.player.y - y)
                 val len = hypot(toPlayer.x, toPlayer.y).coerceAtLeast(1f)
                 val aim = Vec(toPlayer.x / len * enemyShotSpeed, toPlayer.y / len * enemyShotSpeed)
-                if (e.kind == EnemyKind.Bomber) {
+                if (e.kind == EnemyKind.Bomber && s.level >= BOMBER_MISSILE_LEVEL && random.nextFloat() < 0.35f) {
+                    newEnemyMissiles += Missile(Vec(x, y + 6f), Vec(0f, ENEMY_MISSILE_SPEED * 0.6f))
+                } else if (e.kind == EnemyKind.Bomber) {
                     val spread = if (s.level >= BOMBERS_DIVE_LEVEL) listOf(-30f, -15f, 0f, 15f, 30f) else listOf(-18f, 0f, 18f)
                     for (deg in spread) {
                         val a = deg * PI.toFloat() / 180f
@@ -351,7 +456,7 @@ object SkyRules {
             bossWarning = (bossWarning - dt).coerceAtLeast(0f)
             if (bossWarning == 0f) {
                 val hp = bossHp(s.level, s.difficulty)
-                boss = Boss(s.level, Vec(WIDTH / 2, -18f), hp, hp)
+                boss = Boss(s.level, Vec(WIDTH / 2, -BossType.forLevel(s.level).halfH - 10f), hp, hp)
                 bossArrivals++
             }
         }
@@ -360,12 +465,16 @@ object SkyRules {
             if (!b.arrived) {
                 b.copy(pos = Vec(b.pos.x, (b.pos.y + BOSS_ENTRY_SPEED * dt).coerceAtMost(BOSS_Y)), age = 0f, flash = (b.flash - dt).coerceAtLeast(0f))
             } else {
-                val sway = 0.5f + (b.level - 1).coerceAtMost(5) * 0.05f
-                val pos = Vec(WIDTH / 2 + sin(age * sway) * 30f, BOSS_Y + sin(age * 1.3f) * 3.5f)
+                val sway = (0.5f + (b.level - 1).coerceAtMost(5) * 0.05f) * b.type.swaySpeed
+                val reach = WIDTH / 2 - b.type.halfW - 3f
+                val pos = Vec(WIDTH / 2 + sin(age * sway) * reach, BOSS_Y + sin(age * 1.3f) * 3.5f)
                 var fire = b.fireIn - dt
                 var volleysFired = b.volleys
                 if (fire <= 0f) {
                     enemyShots += bossVolley(b, pos, s.player, enemyShotSpeed)
+                    if (b.level >= BOSS_MISSILE_LEVEL && b.phase >= 2 && b.volleys % 3 == 2) {
+                        for (side in listOf(-1f, 1f)) newEnemyMissiles += Missile(Vec(pos.x + side * b.type.halfW * 0.7f, pos.y), Vec(side * 10f, ENEMY_MISSILE_SPEED * 0.6f))
+                    }
                     volleysFired++
                     fire = bossFireInterval(b.level, b.phase, s.difficulty)
                 }
@@ -380,6 +489,21 @@ object SkyRules {
         var hits = s.hits
         var kills = s.kills
         val liveShots = shots.toMutableList()
+        val liveMissiles = missiles.toMutableList()
+        val popups = s.popups.map { it.copy(age = it.age + dt) }.filter { it.age < POPUP_SECONDS }.toMutableList()
+        enemyMissiles += newEnemyMissiles
+        var enemyMissileLaunches = s.enemyMissileLaunches + newEnemyMissiles.size
+        // Enemy missiles can be shot down.
+        enemyMissiles = enemyMissiles.filter { m ->
+            val hit = liveShots.firstOrNull { dist(it.pos, m.pos) <= 2.4f }
+            if (hit != null) {
+                liveShots.remove(hit)
+                score += 5
+                explosions += Explosion(m.pos, 4f)
+                popups += Popup(m.pos, 5)
+            }
+            hit == null
+        }
         enemies = enemies.mapNotNull { e ->
             var hp = e.hp
             val it = liveShots.iterator()
@@ -390,17 +514,30 @@ object SkyRules {
                     hits++
                 }
             }
+            val mi = liveMissiles.iterator()
+            while (mi.hasNext() && hp > 0) {
+                val m = mi.next()
+                if (dist(m.pos, e.pos) <= e.kind.radius + 1.5f) {
+                    mi.remove()
+                    hp -= MISSILE_DAMAGE
+                    hits++
+                    explosions += Explosion(m.pos, 4f)
+                }
+            }
             if (hp > 0) {
                 e.copy(hp = hp)
             } else {
                 score += e.kind.points
                 kills++
                 explosions += Explosion(e.pos, e.kind.radius * 1.8f)
+                popups += Popup(e.pos, e.kind.points)
                 val roll = random.nextFloat()
-                val weaponChance = if (e.kind == EnemyKind.Bomber) 0.5f else 0.07f
+                val weaponChance = if (e.kind == EnemyKind.Bomber) 0.32f else 0.06f
+                val missileChance = if (e.kind == EnemyKind.Bomber) 0.22f else 0.03f
                 when {
                     roll < weaponChance -> powerUps += PowerUp(e.pos, PowerKind.Weapon)
-                    roll < weaponChance + 0.05f && s.lives < MAX_LIVES -> powerUps += PowerUp(e.pos, PowerKind.Repair)
+                    roll < weaponChance + missileChance && s.missileLevel < MAX_MISSILE -> powerUps += PowerUp(e.pos, PowerKind.Missile)
+                    roll < weaponChance + missileChance + 0.05f && s.lives < MAX_LIVES -> powerUps += PowerUp(e.pos, PowerKind.Repair)
                 }
                 null
             }
@@ -412,15 +549,26 @@ object SkyRules {
         boss?.let { b ->
             if (b.pos.y < -4f) return@let
             var hp = b.hp
+            fun inBox(p: Vec, margin: Float = 0f) = kotlin.math.abs(p.x - b.pos.x) <= b.type.halfW + margin && kotlin.math.abs(p.y - b.pos.y) <= b.type.halfH + margin
             val it = liveShots.iterator()
             while (it.hasNext() && hp > 0) {
-                val p = it.next().pos
-                if (kotlin.math.abs(p.x - b.pos.x) <= BOSS_HALF_W && kotlin.math.abs(p.y - b.pos.y) <= BOSS_HALF_H) {
+                if (inBox(it.next().pos)) {
                     it.remove()
                     hp--
                     hits++
                 }
             }
+            val mi = liveMissiles.iterator()
+            while (mi.hasNext() && hp > 0) {
+                val m = mi.next()
+                if (inBox(m.pos, 1f)) {
+                    mi.remove()
+                    hp -= MISSILE_DAMAGE
+                    hits++
+                    explosions += Explosion(m.pos, 5f)
+                }
+            }
+            hp = hp.coerceAtLeast(0)
             boss = if (hp > 0) {
                 b.copy(hp = hp, flash = if (hp < b.hp) 0.08f else b.flash)
             } else {
@@ -430,25 +578,31 @@ object SkyRules {
                 for ((dx, dy, size) in listOf(Triple(0f, 0f, 16f), Triple(-10f, 3f, 9f), Triple(10f, -2f, 9f), Triple(-4f, -6f, 7f), Triple(6f, 6f, 7f))) {
                     explosions += Explosion(Vec(b.pos.x + dx, b.pos.y + dy), size)
                 }
-                powerUps += PowerUp(Vec(b.pos.x - 7f, b.pos.y), PowerKind.Weapon)
-                powerUps += PowerUp(Vec(b.pos.x + 7f, b.pos.y), PowerKind.Repair)
+                popups += Popup(b.pos, bossPoints(b.level))
+                powerUps += PowerUp(Vec(b.pos.x - 9f, b.pos.y), PowerKind.Weapon)
+                powerUps += PowerUp(Vec(b.pos.x, b.pos.y + 4f), PowerKind.Missile)
+                powerUps += PowerUp(Vec(b.pos.x + 9f, b.pos.y), PowerKind.Repair)
                 enemyShots.clear()
+                enemyMissiles = emptyList()
                 level++
                 levelUp = true
                 null
             }
         }
         shots = liveShots
+        missiles = liveMissiles
 
         // Power-ups are collected by flying into them.
         var weapon = s.weapon
         var lives = s.lives
         var pickups = s.pickups
+        var missileLevel = s.missileLevel
         powerUps.removeAll { p ->
             val hit = dist(p.pos, s.player) <= POWER_RADIUS + PLAYER_RADIUS + 1f
             if (hit) when (p.kind) {
                 PowerKind.Weapon -> weapon = (weapon + 1).coerceAtMost(MAX_WEAPON)
                 PowerKind.Repair -> lives = (lives + 1).coerceAtMost(MAX_LIVES)
+                PowerKind.Missile -> missileLevel = (missileLevel + 1).coerceAtMost(MAX_MISSILE)
             }
             if (hit) pickups++
             hit
@@ -459,12 +613,14 @@ object SkyRules {
         var playerHits = s.playerHits
         if (shielded <= 0f) {
             val bullet = enemyShots.indexOfFirst { dist(it.pos, s.player) <= PLAYER_RADIUS + 1f }
+            val missileHit = enemyMissiles.firstOrNull { dist(it.pos, s.player) <= PLAYER_RADIUS + 1.6f }
             val rammed = enemies.firstOrNull { dist(it.pos, s.player) <= it.kind.radius + PLAYER_RADIUS - 1f }
             val bossRammed = boss?.let { b ->
-                kotlin.math.abs(b.pos.x - s.player.x) <= BOSS_HALF_W + PLAYER_RADIUS - 2f && kotlin.math.abs(b.pos.y - s.player.y) <= BOSS_HALF_H + PLAYER_RADIUS - 2f
+                kotlin.math.abs(b.pos.x - s.player.x) <= b.type.halfW + PLAYER_RADIUS - 2f && kotlin.math.abs(b.pos.y - s.player.y) <= b.type.halfH + PLAYER_RADIUS - 2f
             } == true
-            if (bullet >= 0 || rammed != null || bossRammed) {
+            if (bullet >= 0 || rammed != null || bossRammed || missileHit != null) {
                 if (bullet >= 0) enemyShots.removeAt(bullet)
+                if (missileHit != null) enemyMissiles = enemyMissiles - missileHit
                 if (rammed != null) {
                     enemies = enemies - rammed
                     explosions += Explosion(rammed.pos, rammed.kind.radius * 1.8f)
@@ -514,6 +670,13 @@ object SkyRules {
             powerUps = powerUps,
             explosions = explosions,
             score = score,
+            missileLevel = missileLevel,
+            missileIn = missileIn,
+            missiles = missiles,
+            enemyMissiles = enemyMissiles,
+            popups = popups,
+            missileLaunches = missileLaunches,
+            enemyMissileLaunches = enemyMissileLaunches,
             level = level,
             wave = wave,
             boss = boss,

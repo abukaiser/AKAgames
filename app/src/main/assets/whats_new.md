@@ -1,3 +1,10 @@
+## 1.0.10
+- Sky Patrol has a new look. Your planes: Falcon, a twin-boom propeller fighter; Arrow, a jet with afterburners; and Hornet, a single-propeller fighter. Propellers spin, and every plane casts a shadow on the ground.
+- New enemy propeller fighters and twin-engine bombers, with health bars once damaged.
+- New bosses for each scene: giant bombers in the sky, an armoured fortress over land, and a battleship at sea. Their turrets turn to aim at you, and they burn as they're damaged.
+- Missiles: catch M for homing missiles with smoke trails. Bombers and bosses fire missiles back, and you can shoot them down.
+- Flame bullets, glowing enemy fire, bigger explosions with sparks, and points that float up when you score.
+
 ## 1.0.9
 - New look for the enemy planes in Sky Patrol: grey metal gunships with glowing engines. Scouts have one engine, fighters two and bombers four.
 - Sky Patrol now goes from easy to hard: level 1 is gentler, and each level up to 8 brings faster planes, more fire and tougher bosses.

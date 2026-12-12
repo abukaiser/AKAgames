@@ -241,7 +241,8 @@ class SkyRulesTest {
         assertEquals(SkyRules.bossPoints(1), after.score - start.score)
         assertEquals(SkyBanner.Level, after.bannerKind)
         assertTrue(after.enemyShots.isEmpty())
-        assertEquals(setOf(PowerKind.Weapon, PowerKind.Repair), after.powerUps.map { it.kind }.toSet())
+        assertEquals(setOf(PowerKind.Weapon, PowerKind.Repair, PowerKind.Missile), after.powerUps.map { it.kind }.toSet())
+        assertTrue(after.popups.any { it.points == SkyRules.bossPoints(1) })
         assertEquals(SkyRules.waveEnemies(5), after.toSpawn)
         assertEquals("2-1", levelLabel(after))
         assertEquals(listOf(com.akagames.app.sound.Sfx.BossDown, com.akagames.app.sound.Sfx.LevelUp), skySounds(start, after))
@@ -329,5 +330,80 @@ class SkyRulesTest {
         }
         assertEquals(0f, bomberDrift(6), 0.001f)
         assertTrue(bomberDrift(7) > 5f)
+    }
+
+    private fun quiet(level: Int = 1) = SkyRules.start(SkyRules.newGame()).copy(
+        level = level, wave = (level - 1) * SkyRules.WAVES_PER_LEVEL + 1, toSpawn = listOf(EnemyKind.Scout), spawnIn = 999f, banner = 0f, shielded = 0f,
+    )
+
+    @Test fun `the M power-up gives homing missiles that seek out and hit enemies`() {
+        var s = quiet().copy(powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Missile)), player = Vec(50f, 122f))
+        s = SkyRules.step(s, Random(1))
+        assertEquals(1, s.missileLevel)
+        // A bomber off to one side: the missile turns to it. Shots are cleared so only missiles hit.
+        val bomber = Enemy(7, EnemyKind.Bomber, Vec(15f, 40f), EnemyKind.Bomber.hp, 15f, fireIn = 99f)
+        s = s.copy(enemies = listOf(bomber), missileIn = 0f)
+        var hit = false
+        repeat(150) {
+            s = SkyRules.step(s.copy(shots = emptyList(), fireIn = 1f), Random(1))
+            val e = s.enemies.firstOrNull()
+            if (e == null || e.hp < EnemyKind.Bomber.hp) hit = true
+        }
+        assertTrue(hit)
+        assertTrue(s.missileLaunches >= 1)
+        // Pairs from level 2, and the level is capped.
+        assertEquals(1, SkyRules.missileVolley(Vec(50f, 100f), 1, 0).size)
+        assertEquals(2, SkyRules.missileVolley(Vec(50f, 100f), 2, 0).size)
+        var full = quiet().copy(missileLevel = SkyRules.MAX_MISSILE, powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Missile)), player = Vec(50f, 122f))
+        full = SkyRules.step(full, Random(1))
+        assertEquals(SkyRules.MAX_MISSILE, full.missileLevel)
+    }
+
+    @Test fun `enemy missiles chase the plane, cost a life, and can be shot down`() {
+        val m = Missile(Vec(20f, 30f), Vec(0f, 18f))
+        var s = quiet().copy(enemyMissiles = listOf(m), player = Vec(70f, 110f), fireIn = 99f)
+        var lives = s.lives
+        repeat(400) { if (s.lives == lives) s = SkyRules.step(s, Random(1)) }
+        assertEquals(lives - 1, s.lives)
+        assertTrue(s.enemyMissiles.isEmpty())
+        // A shot meets a missile.
+        val shotDown = SkyRules.step(quiet().copy(enemyMissiles = listOf(Missile(Vec(50f, 60f), Vec(0f, 0.1f))), shots = listOf(Shot(Vec(50f, 61f), Vec(0f, -130f))), fireIn = 1f), Random(1))
+        assertTrue(shotDown.enemyMissiles.isEmpty())
+        assertEquals(5, shotDown.score)
+        lives = 0
+    }
+
+    @Test fun `bombers launch missiles from level 3 and bosses add them once damaged`() {
+        fun launches(level: Int): Int {
+            var s = quiet(level).copy(enemies = List(4) { Enemy(it, EnemyKind.Bomber, Vec(20f + it * 20f, 20f), 9, 20f + it * 20f, fireIn = 0.1f) }, shielded = 999f)
+            repeat(240) { s = SkyRules.step(s.copy(shots = emptyList(), fireIn = 1f, enemies = s.enemies.map { it.copy(pos = Vec(it.pos.x, 20f)) }), Random(it)) }
+            return s.enemyMissileLaunches
+        }
+        assertEquals(0, launches(2))
+        assertTrue(launches(3) > 0)
+        val hurt = Boss(level = 2, pos = Vec(50f, SkyRules.BOSS_Y), hp = 50, maxHp = 100, age = 1f, fireIn = 0f, volleys = 2)
+        val after = SkyRules.step(lastWaveCleared(2).copy(boss = hurt, fireIn = 1f, shielded = 9f), Random(1))
+        assertEquals(2, after.enemyMissileLaunches)
+    }
+
+    @Test fun `kills show the points they scored`() {
+        val scout = Enemy(1, EnemyKind.Scout, Vec(50f, 50f), 1, 50f, fireIn = 99f)
+        val s = SkyRules.step(quiet().copy(enemies = listOf(scout), shots = listOf(Shot(Vec(50f, 51f), Vec(0f, -130f))), fireIn = 1f), Random(1))
+        assertEquals(listOf(EnemyKind.Scout.points), s.popups.map { it.points })
+        // Popups fade away.
+        var later = s
+        repeat(70) { later = SkyRules.step(later.copy(shots = emptyList(), fireIn = 1f), Random(1)) }
+        assertTrue(later.popups.isEmpty())
+    }
+
+    @Test fun `each scene has a fitting boss`() {
+        assertEquals(BossType.Bomber, BossType.forLevel(1))
+        assertEquals(BossType.Fortress, BossType.forLevel(2))
+        assertEquals(BossType.Battleship, BossType.forLevel(3))
+        assertEquals(BossType.Gunship, BossType.forLevel(4))
+        // A battleship is long: a shot well below the middle still hits.
+        val ship = Boss(level = 3, pos = Vec(50f, SkyRules.BOSS_Y), hp = 10, maxHp = 10, age = 0f, fireIn = 9f)
+        val s = SkyRules.step(lastWaveCleared(3).copy(boss = ship, shots = listOf(Shot(Vec(ship.pos.x, 48f), Vec(0f, -1f))), fireIn = 1f, shielded = 9f), Random(1))
+        assertEquals(9, s.boss!!.hp)
     }
 }
