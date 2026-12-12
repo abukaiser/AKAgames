@@ -129,10 +129,8 @@ import kotlinx.coroutines.launch
 object SpadesGame {
     const val ID = "spades"
 
-    val SEAT_NAMES = listOf("You", "West", "North", "East")
-
     val rules = listOf(
-        "You and North (your partner) play against West and East. The phone plays the other three seats.",
+        "You and your partner, sitting opposite you, play against the two players on your left and right. The phone plays the other three seats.",
         "Each hand, everyone bids how many of the 13 tricks they expect to win. Bid Nil to try to win none.",
         "Follow the suit that was led if you can. Otherwise play any card; spades are trump and beat every other suit.",
         "Spades can't be led until one has been played on another suit, unless you hold only spades.",
@@ -205,18 +203,18 @@ object SpadesGame {
         if (g.phase != SpadesPhase.GameOver) return null
         val score = "Final score ${g.scores[0]} to ${g.scores[1]}."
         return if (g.winner == 0) {
-            RoundResult(ResultKind.Win, "You and North win!", score + (ui.wins?.let { " Games won: $it." } ?: ""))
+            RoundResult(ResultKind.Win, "You and ${ui.name(2)} win!", score + (ui.wins?.let { " Games won: $it." } ?: ""))
         } else {
-            RoundResult(ResultKind.Loss, "West and East win", score)
+            RoundResult(ResultKind.Loss, "${ui.name(1)} and ${ui.name(3)} win", score)
         }
     }
 
-    internal fun hint(g: SpadesState): String? = when {
+    internal fun hint(g: SpadesState, names: List<String> = listOf("You", "West", "North", "East")): String? = when {
         g.phase == SpadesPhase.GameOver -> null
         g.phase == SpadesPhase.HandOver -> "Hand ${g.handNumber} is over."
-        g.trickComplete -> "${SEAT_NAMES[g.trickWinner!!].let { if (it == "You") "You take" else "$it takes" }} the trick."
+        g.trickComplete -> "${names[g.trickWinner!!].let { if (it == "You") "You take" else "$it takes" }} the trick."
         g.phase == SpadesPhase.Bidding && g.turn == SpadesRules.YOU -> "Your bid. Suggested: ${SpadesAi.estimate(g.hands[SpadesRules.YOU]).let { if (it == 0) "Nil" else it }}"
-        g.phase == SpadesPhase.Bidding -> "${SEAT_NAMES[g.turn]} is bidding…"
+        g.phase == SpadesPhase.Bidding -> "${names[g.turn]} is bidding…"
         g.turn == SpadesRules.YOU -> {
             val led = g.trick.firstOrNull()?.second?.suit
             when {
@@ -225,7 +223,7 @@ object SpadesGame {
                 else -> "Your turn: tap a card."
             }
         }
-        else -> "${SEAT_NAMES[g.turn]} is playing…"
+        else -> "${names[g.turn]} is playing…"
     }
 }
 
@@ -337,7 +335,7 @@ private class TableMetrics(val w: Dp, val h: Dp) {
     val cardH = cardW * 1.42f
     val backW = (w * 0.1f).coerceIn(30.dp, 48.dp)
     val backH = backW * 1.42f
-    val avatar = (w * 0.11f).coerceIn(34.dp, 52.dp)
+    val avatar = (w * 0.13f).coerceIn(40.dp, 60.dp)
     val seatBlock = avatar + 34.dp
     val handArea = cardH * 1.26f + 6.dp
     val topReserved = backH * 0.45f + seatBlock + 6.dp
@@ -358,13 +356,13 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
     val description = buildString {
         append("Card table. Us ${game.scores[0]}, them ${game.scores[1]}, playing to ${game.target}. ")
         for (seat in 0..3) {
-            append("${SpadesGame.SEAT_NAMES[seat]}: ")
+            append("${ui.name(seat)}${if (seat == 2) " (your partner)" else ""}: ")
             append(game.bids[seat]?.let { if (it == 0) "bid nil" else "bid $it" } ?: "no bid yet")
             append(", ${game.tricksWon[seat]} tricks. ")
         }
         if (game.trick.isNotEmpty()) {
             append("On the table: ")
-            append(game.trick.joinToString { (seat, c) -> "${SpadesGame.SEAT_NAMES[seat]} ${c.spokenName}" })
+            append(game.trick.joinToString { (seat, c) -> "${ui.name(seat)} ${c.spokenName}" })
             append(".")
         }
     }
@@ -394,7 +392,7 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SeatFigure(game, 2, m.avatar, leader == 2, celebrating == 2, reduced)
+            SeatFigure(ui.players, game, 2, m.avatar, leader == 2, celebrating == 2, reduced)
             Bubble(game, 2, reduced)
         }
         ScoreBadge(game, 1, m.w, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
@@ -429,11 +427,11 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
             CardBackColumn(game.hands[3].size, m.backW, Modifier.align(Alignment.CenterEnd).offset(x = m.backH * 0.55f))
             Column(Modifier.align(Alignment.CenterStart).padding(start = m.backH * 0.45f + 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Bubble(game, 1, reduced)
-                SeatFigure(game, 1, m.avatar, leader == 1, celebrating == 1, reduced)
+                SeatFigure(ui.players, game, 1, m.avatar, leader == 1, celebrating == 1, reduced)
             }
             Column(Modifier.align(Alignment.CenterEnd).padding(end = m.backH * 0.45f + 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Bubble(game, 3, reduced)
-                SeatFigure(game, 3, m.avatar, leader == 3, celebrating == 3, reduced)
+                SeatFigure(ui.players, game, 3, m.avatar, leader == 3, celebrating == 3, reduced)
             }
             if (game.trick.isEmpty() && !bidding && summary == null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -476,7 +474,7 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
                 }
             }
             if (!bidding && summary == null) {
-                SpadesGame.hint(game)?.let { StatusPill(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = badgeWidth(m.w) + 10.dp)) }
+                SpadesGame.hint(game, ui.players.map { it.name })?.let { StatusPill(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = badgeWidth(m.w) + 10.dp)) }
             }
         }
 
@@ -486,7 +484,7 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SeatFigure(game, 0, m.avatar, leader == 0, celebrating == 0, reduced)
+            SeatFigure(ui.players, game, 0, m.avatar, leader == 0, celebrating == 0, reduced)
             Bubble(game, 0, reduced)
         }
         ScoreBadge(game, 0, m.w, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = m.handArea + 4.dp))
@@ -557,7 +555,7 @@ private fun BoxScope.TrickCard(
  * when the turn arrives), a "LEAD" tag marks who led the trick, and "+1" rises when the seat wins one.
  */
 @Composable
-private fun SeatFigure(game: SpadesState, seat: Int, size: Dp, leads: Boolean, wonTrick: Boolean, reduced: Boolean) {
+private fun SeatFigure(players: List<Player>, game: SpadesState, seat: Int, size: Dp, leads: Boolean, wonTrick: Boolean, reduced: Boolean) {
     val active = game.turn == seat && !game.trickComplete &&
         (game.phase == SpadesPhase.Bidding || game.phase == SpadesPhase.Playing)
     val pop = remember { Animatable(1f) }
@@ -579,17 +577,10 @@ private fun SeatFigure(game: SpadesState, seat: Int, size: Dp, leads: Boolean, w
                         }
                         .border(if (active || wonTrick) 2.5.dp else 1.5.dp, if (active || wonTrick) Gold else Color.White.copy(alpha = 0.35f), CircleShape)
                         .padding(3.dp)
-                        .clip(CircleShape)
-                        .background(Brush.verticalGradient(if (SpadesRules.team(seat) == 0) UsColors else ThemColors)),
+                        .clip(CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        SpadesGame.SEAT_NAMES[seat].take(1),
-                        color = Color.White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() },
-                    )
+                    PlayerPortrait(players[seat].face, if (SpadesRules.team(seat) == 0) UsColors else ThemColors, Modifier.fillMaxSize())
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = leads,
@@ -615,7 +606,7 @@ private fun SeatFigure(game: SpadesState, seat: Int, size: Dp, leads: Boolean, w
                     .padding(horizontal = 8.dp, vertical = 1.dp),
             ) {
                 Text(
-                    SpadesGame.SEAT_NAMES[seat],
+                    players[seat].name,
                     color = if (active) Gold else Color.White.copy(alpha = 0.9f),
                     fontWeight = FontWeight.Medium,
                     fontSize = tableSp(11.dp),

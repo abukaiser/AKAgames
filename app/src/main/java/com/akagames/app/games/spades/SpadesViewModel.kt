@@ -13,7 +13,15 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /** [deal] counts the deals since the screen opened, so the table can animate each new one. */
-data class SpadesUiState(val game: SpadesState, val wins: Int? = null, val deal: Int = 0)
+/** [players] are seated 0–3 (you first); each new game seats three new computer players. */
+data class SpadesUiState(
+    val game: SpadesState,
+    val wins: Int? = null,
+    val deal: Int = 0,
+    val players: List<Player> = SpadesPlayers.deal(Random(0)),
+) {
+    fun name(seat: Int) = players[seat].name
+}
 
 /**
  * A Spades game against three computer players. The computer seats bid and play by themselves, a
@@ -36,7 +44,7 @@ class SpadesViewModel(
     /** The target for new games, from the game's settings. */
     private var target = SpadesRules.DEFAULT_TARGET
 
-    private val _state = MutableStateFlow(SpadesUiState(SpadesRules.newGame(random)))
+    private val _state = MutableStateFlow(SpadesUiState(SpadesRules.newGame(random), players = SpadesPlayers.deal(random)))
     val state: StateFlow<SpadesUiState> = _state.asStateFlow()
 
     private var driver: Job? = null
@@ -102,7 +110,7 @@ class SpadesViewModel(
     fun restart(target: Int = this.target) {
         driver?.cancel()
         this.target = target
-        _state.update { SpadesUiState(SpadesRules.newGame(random, target), deal = it.deal + 1) }
+        _state.update { SpadesUiState(SpadesRules.newGame(random, target), deal = it.deal + 1, players = SpadesPlayers.deal(random)) }
         drive()
     }
 

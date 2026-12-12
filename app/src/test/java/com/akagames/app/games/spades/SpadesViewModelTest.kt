@@ -62,10 +62,14 @@ class SpadesViewModelTest {
     @Test fun `restart deals a new game to the chosen target`() = runTest(main.dispatcher) {
         val vm = SpadesViewModel(FakeRecordStore(), Random(3))
         advanceUntilIdle()
+        val firstTable = vm.state.value.players
         vm.restart(500)
         advanceUntilIdle()
         assertEquals(500, vm.state.value.game.target)
         assertEquals(1, vm.state.value.game.handNumber)
+        // A new game seats new players; you stay "You".
+        assertEquals("You", vm.state.value.name(0))
+        assertTrue(vm.state.value.players != firstTable)
     }
 
     @Test fun `the target applies at once before you bid, and otherwise from the next game`() = runTest(main.dispatcher) {

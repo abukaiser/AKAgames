@@ -1,3 +1,8 @@
+## 1.1.3
+- Spades now seats real-looking players: your partner and both opponents get a name (like Joy, Tom or Priya) and an illustrated face.
+- Every new game brings a new table: different names, faces, hairstyles, skin tones and outfits, always a mix of women and men.
+- Messages and results use their names, for example "Joy takes the trick" and "You and Tom win!".
+
 ## 1.1.2
 - Safer updates: Check for updates now only connects to the AKAgames releases on GitHub over a secure connection, and refuses any other address.
 - A downloaded update is checked to be signed by AKAgames before it is offered for installation, and very large downloads are refused.
