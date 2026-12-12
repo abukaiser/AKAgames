@@ -1,3 +1,8 @@
+## 1.0.11
+- Wingmen: catch the blue token and two small jets fly and fire beside you for 25 seconds.
+- Tilt controls: in Sky Patrol's settings, choose Controls › TILT to fly by tilting your phone. Dragging still works.
+- Sky Patrol is harder: enemies have more health on every level, and they can't be shot until they're on screen. Your missiles are weaker, power-ups are rarer, a hit costs a missile level, and bosses are tougher.
+
 ## 1.0.10
 - Sky Patrol has a new look. Your planes: Falcon, a twin-boom propeller fighter; Arrow, a jet with afterburners; and Hornet, a single-propeller fighter. Propellers spin, and every plane casts a shadow on the ground.
 - New enemy propeller fighters and twin-engine bombers, with health bars once damaged.

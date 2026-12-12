@@ -241,7 +241,7 @@ class SkyRulesTest {
         assertEquals(SkyRules.bossPoints(1), after.score - start.score)
         assertEquals(SkyBanner.Level, after.bannerKind)
         assertTrue(after.enemyShots.isEmpty())
-        assertEquals(setOf(PowerKind.Weapon, PowerKind.Repair, PowerKind.Missile), after.powerUps.map { it.kind }.toSet())
+        assertEquals(setOf(PowerKind.Weapon, PowerKind.Repair, PowerKind.Wingmen), after.powerUps.map { it.kind }.toSet())
         assertTrue(after.popups.any { it.points == SkyRules.bossPoints(1) })
         assertEquals(SkyRules.waveEnemies(5), after.toSpawn)
         assertEquals("2-1", levelLabel(after))
@@ -405,5 +405,48 @@ class SkyRulesTest {
         val ship = Boss(level = 3, pos = Vec(50f, SkyRules.BOSS_Y), hp = 10, maxHp = 10, age = 0f, fireIn = 9f)
         val s = SkyRules.step(lastWaveCleared(3).copy(boss = ship, shots = listOf(Shot(Vec(ship.pos.x, 48f), Vec(0f, -1f))), fireIn = 1f, shielded = 9f), Random(1))
         assertEquals(9, s.boss!!.hp)
+    }
+
+    @Test fun `planes can't be shot before they are on screen`() {
+        val scout = Enemy(1, EnemyKind.Scout, Vec(50f, 0f), 1, 50f, fireIn = 99f)
+        val s = SkyRules.step(quiet().copy(enemies = listOf(scout), shots = listOf(Shot(Vec(50f, 0.5f), Vec(0f, -1f))), fireIn = 1f), Random(1))
+        assertEquals(1, s.enemies.single().hp)
+        assertEquals(0, s.kills)
+        // Once on the field it can be.
+        val later = SkyRules.step(quiet().copy(enemies = listOf(scout.copy(pos = Vec(50f, 20f))), shots = listOf(Shot(Vec(50f, 20.5f), Vec(0f, -1f))), fireIn = 1f), Random(1))
+        assertEquals(1, later.kills)
+    }
+
+    @Test fun `enemies get tougher every level and on hard`() {
+        for (kind in EnemyKind.entries) {
+            assertEquals(kind.hp, SkyRules.enemyHp(kind, 1, SkyDifficulty.Normal))
+            (1..7).forEach { l -> assertTrue(SkyRules.enemyHp(kind, l + 1, SkyDifficulty.Normal) >= SkyRules.enemyHp(kind, l, SkyDifficulty.Normal)) }
+            assertTrue(SkyRules.enemyHp(kind, 8, SkyDifficulty.Normal) >= kind.hp * 3)
+            assertTrue(SkyRules.enemyHp(kind, 4, SkyDifficulty.Hard) > SkyRules.enemyHp(kind, 4, SkyDifficulty.Normal))
+        }
+        // New planes arrive with their level's health.
+        val s = SkyRules.step(quiet(5).copy(toSpawn = listOf(EnemyKind.Fighter), spawnIn = 0f), Random(1))
+        assertEquals(SkyRules.enemyHp(EnemyKind.Fighter, 5, SkyDifficulty.Normal), s.enemies.single().maxHp)
+        assertEquals(s.enemies.single().maxHp, s.enemies.single().hp)
+    }
+
+    @Test fun `wingmen fly beside the plane, fire, time out and leave when you're hit`() {
+        var s = quiet().copy(powerUps = listOf(PowerUp(Vec(50f, 120f), PowerKind.Wingmen)), player = Vec(50f, 122f), fireIn = 99f)
+        s = SkyRules.step(s, Random(1))
+        assertTrue(s.wingmen > SkyRules.WINGMEN_SECONDS - 1f)
+        // Their shots come from beside the plane.
+        s = SkyRules.step(s.copy(shots = emptyList()), Random(1))
+        val xs = s.shots.map { it.pos.x }.toSet()
+        assertEquals(setOf(50f - SkyRules.WINGMAN_DX, 50f + SkyRules.WINGMAN_DX), xs)
+        // Near the edge they stay on the field.
+        assertTrue(SkyRules.wingmenAt(Vec(6f, 100f)).all { it.x >= 4f })
+        // They leave after their time.
+        var timed = s
+        repeat(((SkyRules.WINGMEN_SECONDS + 1f) / SkyRules.STEP).toInt()) { timed = SkyRules.step(timed.copy(shots = emptyList(), shielded = 9f, fireIn = 99f), Random(1)) }
+        assertEquals(0f, timed.wingmen)
+        // A hit sends them home and costs a missile level.
+        val hit = SkyRules.step(s.copy(missileLevel = 2, enemyShots = listOf(Shot(s.player, Vec(0f, 0f)))), Random(1))
+        assertEquals(0f, hit.wingmen)
+        assertEquals(1, hit.missileLevel)
     }
 }

@@ -161,6 +161,34 @@ private fun DrawScope.playerAirframe(plane: SkyPlane, ink: Ink, u: Float, accent
     }
 }
 
+/**
+ * A wingman: a small red and white jet with a blue afterburner. When [fading] it blinks, to show
+ * that the wingmen are about to leave.
+ */
+fun DrawScope.drawWingman(p: Vec, k: Float, time: Float, fading: Boolean) {
+    if (fading && (time * 8f).toInt() % 2 == 0) return
+    shadowLayer((p.x + 2.5f) * k, (p.y + 5f) * k, 8f * k) { translate((p.x + 2.5f) * k, (p.y + 5f) * k) { wingmanAirframe(Ink(true), k * 0.5f, time) } }
+    translate(p.x * k, p.y * k) { wingmanAirframe(Ink(false), k * 0.58f, time) }
+}
+
+private fun DrawScope.wingmanAirframe(ink: Ink, u: Float, time: Float) {
+    if (!ink.shadow) {
+        val f = 0.8f + 0.2f * abs(sin(time * 30f))
+        drawOval(Color(0xFF60A5FA).copy(alpha = 0.6f), Offset(-0.9f * u, 6.6f * u), Size(1.8f * u, 4.4f * u * f))
+        drawOval(Color(0xFFE0F2FE), Offset(-0.45f * u, 6.6f * u), Size(0.9f * u, 2.4f * u * f))
+    }
+    val wings = poly(u, 0f, -3f, 8f, 3.6f, 8f, 5f, 1.6f, 4.4f, -1.6f, 4.4f, -8f, 5f, -8f, 3.6f)
+    drawPath(wings, ink.brush(listOf(Color(0xFFB91C1C), Color(0xFFF1F5F9), Color(0xFFB91C1C)), from = -8f * u, to = 8f * u))
+    drawPath(wings, ink(Outline), style = Stroke(0.35f * u))
+    val tail = poly(u, -1.6f, 4.4f, -4.4f, 7f, 4.4f, 7f, 1.6f, 4.4f)
+    drawPath(tail, ink(Color(0xFF1E40AF)))
+    val body = poly(u, 0f, -9f, 1.6f, -5f, 1.9f, 6.8f, -1.9f, 6.8f, -1.6f, -5f)
+    drawPath(body, ink.brush(listOf(SilverMid, Color.White, SilverMid), from = -1.9f * u, to = 1.9f * u))
+    drawPath(body, ink(Outline), style = Stroke(0.35f * u))
+    drawLine(ink(Color(0xFFDC2626)), Offset(0f, -2f * u), Offset(0f, 5.6f * u), 0.7f * u)
+    drawOval(ink(Canopy), Offset(-0.8f * u, -5.6f * u), Size(1.6f * u, 3.6f * u))
+}
+
 // ---------------------------------------------------------------- enemy planes (nose down)
 
 /** Enemy propeller planes, with their shadow and a health bar once damaged. */
@@ -168,11 +196,11 @@ fun DrawScope.drawEnemy(e: Enemy, k: Float, time: Float) {
     shadowLayer((e.pos.x + 3f) * k, (e.pos.y + 6f) * k, 14f * k) { translate((e.pos.x + 3f) * k, (e.pos.y + 6f) * k) { enemyAirframe(e, Ink(true), k * 0.85f, time) } }
     translate(e.pos.x * k, e.pos.y * k) {
         enemyAirframe(e, Ink(false), k, time)
-        if (e.hp < e.kind.hp) {
+        if (e.hp < e.maxHp) {
             val w = e.kind.radius * 1.5f * k
             val y = (e.kind.radius + 1.8f) * k
             drawRect(Color.Black.copy(alpha = 0.45f), Offset(-w / 2, y), Size(w, 0.9f * k))
-            drawRect(Color(0xFFEF4444), Offset(-w / 2, y), Size(w * e.hp / e.kind.hp, 0.9f * k))
+            drawRect(Color(0xFFEF4444), Offset(-w / 2, y), Size(w * e.hp / e.maxHp, 0.9f * k))
         }
     }
 }
@@ -465,6 +493,7 @@ fun DrawScope.drawPowerUp(p: PowerUp, k: Float, time: Float) {
         PowerKind.Weapon -> Color(0xFFFACC15)
         PowerKind.Repair -> Color(0xFF34D399)
         PowerKind.Missile -> Color(0xFFF87171)
+        PowerKind.Wingmen -> Color(0xFF60A5FA)
     }
     val pulse = 1f + 0.12f * sin(time * 8f)
     drawCircle(color.copy(alpha = 0.3f), radius = 5f * k * pulse, center = c)
@@ -486,5 +515,11 @@ fun DrawScope.drawPowerUp(p: PowerUp, k: Float, time: Float) {
         }
         PowerKind.Weapon -> lines(-2f, -1.6f, -1f, 1.6f, 0f, -0.6f, 1f, 1.6f, 2f, -1.6f)
         PowerKind.Missile -> lines(-1.8f, 1.6f, -1.8f, -1.6f, 0f, 0.6f, 1.8f, -1.6f, 1.8f, 1.6f)
+        // Two little planes side by side.
+        PowerKind.Wingmen -> for (x in listOf(-1.1f, 1.1f)) {
+            lines(x, -1.8f, x, 1.6f)
+            lines(x - 1f, 0f, x + 1f, 0f)
+            lines(x - 0.5f, 1.4f, x + 0.5f, 1.4f)
+        }
     }
 }

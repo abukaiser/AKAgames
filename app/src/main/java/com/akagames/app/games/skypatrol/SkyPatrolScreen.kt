@@ -109,12 +109,12 @@ object SkyPatrolGame {
     val rules = listOf(
         "Press Start, then drag anywhere on the sky to fly. Your plane fires by itself.",
         "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
-        "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels) and + to repair a life.",
+        "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels), the blue token for two wingmen who fly and fire beside you for 25 seconds, and + to repair a life.",
         "Bombers and bosses fire homing missiles too. Dodge them, or shoot them down for 5 points.",
-        "Getting hit or ramming a plane costs a life and a gun level, then you're shielded for a moment. Three lives in all.",
+        "Getting hit or ramming a plane costs a life, a gun level and a missile level, and your wingmen leave; then you're shielded for a moment. Three lives in all.",
         "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
         "Level 1 is gentle; every level after it is harder up to level 8. From level 5 scouts shoot back, and from level 7 bombers chase you and fire wider spreads. Every boss is tougher than the last. Pause any time; leaving the app pauses too.",
-        "Tap the gear for settings: difficulty (each keeps its own best), your plane, full screen, sound and vibration.",
+        "Tap the gear for settings: difficulty (each keeps its own best), your plane, touch or tilt controls, full screen, sound and vibration.",
     )
 
     /** Normal keeps the original key, so bests from before difficulty levels still count. */
@@ -158,6 +158,10 @@ object SkyPatrolGame {
         // Action stops whenever the app leaves the foreground and stays paused on return.
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
         ImmersiveMode(full)
+        // Tilt steering runs only while the round is running and the settings are closed.
+        val tiltAvailable = rememberHasTiltSensor()
+        val tilt = settings.controls == SkyControls.Tilt && tiltAvailable
+        TiltSteering(active = tilt && game.status == SkyStatus.Running && !showSettings, speed = settings.tiltSpeed, onMove = vm::moveBy)
         SkySoundEffects(game, sound, haptics)
 
         val primary = { if (game.status == SkyStatus.Running) vm.pause() else vm.start() }
@@ -173,6 +177,7 @@ object SkyPatrolGame {
                 SkySettingsDialog(
                     settings = settings,
                     accent = accent,
+                    tiltAvailable = tiltAvailable,
                     roundActive = game.status == SkyStatus.Running || game.status == SkyStatus.Paused,
                     haptics = LocalAppSettings.current.haptics,
                     onSave = ::save,
@@ -202,7 +207,7 @@ object SkyPatrolGame {
             onInterrupt = vm::pause,
             fullBleed = full,
             hint = when (game.status) {
-                SkyStatus.Ready -> "Drag on the sky to fly. Your plane fires by itself."
+                SkyStatus.Ready -> if (tilt) "Hold the phone comfortably, press Start, then tilt to fly. Your plane fires by itself." else "Drag on the sky to fly. Your plane fires by itself."
                 SkyStatus.Paused -> "Paused — press Resume when you're ready."
                 else -> null
             },
@@ -325,6 +330,7 @@ private fun SkySettingsDialog(
     accent: Color,
     roundActive: Boolean,
     haptics: Boolean,
+    tiltAvailable: Boolean,
     onSave: (String, String) -> Unit,
     onHaptics: (Boolean) -> Unit,
     onPreview: (Float) -> Unit,
@@ -343,6 +349,25 @@ private fun SkySettingsDialog(
             note = if (roundActive) "Applies from your next game" else "Each difficulty keeps its own best",
         )
         PlaneChoice(settings.plane, accent) { onSave(SkySettings.PLANE, it.name) }
+        SettingChoiceRow(
+            "Controls",
+            SkyControls.entries.map { it.label },
+            settings.controls.ordinal,
+            { onSave(SkySettings.CONTROLS, SkyControls.entries[it].name) },
+            note = when {
+                !tiltAvailable -> "This phone has no motion sensor, so tilt can't be used"
+                settings.controls == SkyControls.Tilt -> "Tilt the phone to fly. The way you hold it when you press Start counts as level. Dragging still works."
+                else -> "Drag on the sky to fly, or switch to TILT to fly by tilting the phone"
+            },
+        )
+        if (settings.controls == SkyControls.Tilt && tiltAvailable) {
+            SettingChoiceRow(
+                "Tilt speed",
+                TiltSpeed.entries.map { it.label },
+                settings.tiltSpeed.ordinal,
+                { onSave(SkySettings.TILT_SPEED, TiltSpeed.entries[it].name) },
+            )
+        }
         SettingChoiceRow(
             "Full screen",
             listOf("ON", "OFF"),
@@ -421,7 +446,7 @@ internal fun Sky(
     val measurer = rememberTextMeasurer()
     val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
         (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
-        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${game.enemies.size} enemy planes." +
+        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmen > 0f) "wingmen flying, " else ""}${game.enemies.size} enemy planes." +
         (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
             SkyStatus.Ready -> " Press Start to begin."
             SkyStatus.Paused -> " Paused."
@@ -466,6 +491,9 @@ internal fun Sky(
                 game.enemies.forEach { e -> drawEnemy(e, k, game.time) }
                 game.missiles.forEach { m -> drawMissile(m, k, enemy = false) }
                 game.shots.forEach { s -> drawPlayerShot(s, k) }
+                if (game.wingmen > 0f && !game.isOver) {
+                    SkyRules.wingmenAt(game.player).forEach { drawWingman(it, k, game.time, fading = game.wingmen < 3f) }
+                }
                 val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)
                 if (!game.isOver) drawPlane(plane, game.player, k, accent, alpha = if (blink) 0.4f else 1f, time = game.time)
                 if (game.shielded > 0f && !game.isOver) {
