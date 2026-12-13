@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.games.blocks.BlockEscapeGame
 import com.akagames.app.games.memory.MemoryMatchGame
+import com.akagames.app.games.moto.MotoRushGame
 import com.akagames.app.games.numberslide.NumberSlideGame
 import com.akagames.app.games.racer.HighwayDashGame
 import com.akagames.app.games.skypatrol.SkyPatrolGame
@@ -119,6 +120,16 @@ object GameRegistry {
             category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = HighwayDashGame::bestSummary) { "Best score: $it" },
             content = { onExit -> HighwayDashGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = MotoRushGame.ID,
+            title = "Moto Rush",
+            description = "Ride a motorbike through highway traffic: near misses, oncoming lanes and the clock.",
+            artwork = R.drawable.art_moto,
+            accent = Accents.Amber,
+            category = GameCategory.Arcade,
+            record = RecordSpec(ScoreDirection.HigherIsBetter, summary = MotoRushGame::bestSummary) { "Best score: $it" },
+            content = { onExit -> MotoRushGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SpadesGame.ID,

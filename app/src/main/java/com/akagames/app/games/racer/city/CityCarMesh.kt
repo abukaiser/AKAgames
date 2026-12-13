@@ -57,7 +57,7 @@ internal class CarMesh(
 )
 
 /** Collects faces, then packs them into a [CarMesh]. */
-private class MeshBuilder {
+internal class MeshBuilder {
     private class Face(val v: FloatArray, val count: Int, val mat: Int, val bias: Float, val flat: Int)
 
     private val fixedFaces = ArrayList<Face>()
