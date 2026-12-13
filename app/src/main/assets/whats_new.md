@@ -4,6 +4,7 @@
 - The gas pedal no longer cuts out when your thumb slides off its edge, and both pedals are bigger.
 - A light touch with another car or a wall is now just a bump, with no damage. Harder knocks still cost damage, but no mission ends because you touched something. In the careful missions, a clean drive earns the third star.
 - In the cockpit view you now see your own car's bonnet in front of you.
+- Highway Run starts on a straight road. The bends come in gently after the first kilometre.
 
 ## 1.1.14
 - Highway Dash has a new City Missions mode. Drive a 3D town with traffic and traffic lights, with 20 missions: reach a place before the clock runs out, park in a marked bay, drive through gates in order, save fuel, stop at red lights, keep right and keep to the speed limit. Some are at dusk or at night.

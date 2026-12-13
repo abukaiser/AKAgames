@@ -43,9 +43,22 @@ private const val KERB = 7.7f
 private const val VERGE = 9.6f
 private const val RAIL = 9.9f
 
+/** The road runs straight for the first kilometre, then the bends ease in over the next one. */
+internal const val STRAIGHT_KM = 1f
+internal const val BENDS_IN_KM = 1f
+
+/** How much of the bends the road has at world position [s] metres: 0 at the start, 1 once they are fully in. */
+internal fun bendAmount(s: Float): Float {
+    val t = ((ruleKm(s) - STRAIGHT_KM) / BENDS_IN_KM).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** The world position, in metres, of [km] kilometres of the run. */
+internal fun worldAtKm(km: Float) = km * 1000f / RacerRules.metres(1f) * ROAD_SCROLL
+
 /** The road's bend (1/m) at world position [s] metres, and its heading (the integral) for the far hills. */
-internal fun curvature(s: Float) = 0.0013f * sin(s / 210f) + 0.0006f * sin(s / 77f + 1.3f)
-internal fun heading(s: Float) = -0.0013f * 210f * cos(s / 210f) - 0.0006f * 77f * cos(s / 77f + 1.3f)
+internal fun curvature(s: Float) = bendAmount(s) * (0.0013f * sin(s / 210f) + 0.0006f * sin(s / 77f + 1.3f))
+internal fun heading(s: Float) = bendAmount(s) * (-0.0013f * 210f * cos(s / 210f) - 0.0006f * 77f * cos(s / 77f + 1.3f))
 
 /** Converts world metres along the road to the rules' kilometres, for the scenery. */
 private fun ruleKm(worldMetres: Float) = RacerRules.metres(worldMetres / ROAD_SCROLL) / 1000f

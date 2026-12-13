@@ -89,11 +89,21 @@ class RacerRulesTest {
     }
 
     @Test fun `the 3D road bends gently and the scenery blends between scenes`() {
-        // The curves stay gentle: a few metres of bend over the visible road.
-        val road = RoadShape(1234f, -8f)
-        assertTrue(road.n > 50)
-        assertTrue((0 until road.n).all { abs(road.xs[it]) < 40f })
-        assertEquals(0f, road.offset(-8f), 0.5f)
+        // The run starts on a straight road.
+        val start = RoadShape(0f, -8f)
+        assertTrue((0 until start.n).all { abs(start.xs[it]) < 0.01f })
+        assertEquals(0f, bendAmount(worldAtKm(STRAIGHT_KM - 0.05f)), 0f)
+        // Later the curves come in, and stay gentle: a few metres of bend over the visible road.
+        assertEquals(1f, bendAmount(worldAtKm(STRAIGHT_KM + BENDS_IN_KM + 0.1f)), 0f)
+        var bent = 0f
+        for (km in listOf(2.5f, 3.2f, 4.1f, 5.7f)) {
+            val road = RoadShape(worldAtKm(km), -8f)
+            assertTrue(road.n > 50)
+            assertTrue((0 until road.n).all { abs(road.xs[it]) < 40f })
+            assertEquals(0f, road.offset(-8f), 0.5f)
+            bent = maxOf(bent, (0 until road.n).maxOf { abs(road.xs[it]) })
+        }
+        assertTrue(bent > 2f)
         // Haze grows with distance.
         assertTrue(fog(10f) < fog(100f) && fog(100f) < fog(250f))
         // Colours blend into the next scene just before it starts, and not before.
