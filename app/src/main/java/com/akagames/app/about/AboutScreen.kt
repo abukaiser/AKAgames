@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -121,6 +122,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Grid4x4, "Block Escape", "Slide the wooden blocks aside to free the red block, across 60 levels in five packs."),
     Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through eight levels of enemy waves and bosses, each with its own scenery, on Easy, Normal or Hard."),
     Feature(Icons.Filled.DirectionsCar, "Highway Dash", "Drive a busy highway in 3D, from the cockpit or behind the car, and score bonus points for close passes."),
+    Feature(Icons.Filled.TwoWheeler, "Moto Rush", "Ride a motorbike through traffic over your own handlebars, in four places and three modes, and collect six bikes."),
     Feature(Icons.Filled.Casino, "Spades", "The classic card game: pick your partner and rivals from a cast of characters, bid your tricks and beat the other pair. With undo, stats and house rules."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),
     Feature(Icons.Filled.DarkMode, "Your way", "Find games by category or search, light, dark or system theme, grid or list library, vibration and calmer animations."),
@@ -168,7 +170,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Seven classic games in one small, free app. Every game works offline, with no account, ads or tracking. " +
+                        "Eight games in one small, free app. Every game works offline, with no account, ads or tracking. " +
                             "The internet is used only when you tap Check for updates.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
