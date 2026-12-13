@@ -1,6 +1,9 @@
 package com.akagames.app.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.akagames.app.theme.AppFont
+import com.akagames.app.theme.ColorTheme
+import com.akagames.app.theme.InterfaceStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +70,10 @@ class RepositoriesTest {
             repo.setHaptics(false)
             repo.setConfirmLeave(false)
             repo.setReduceMotion(true)
+            repo.setInterfaceStyle(InterfaceStyle.Aurora)
+            repo.setColorTheme(ColorTheme.Emerald)
+            repo.setFont(AppFont.Serif)
+            repo.setFontSize(130)
         }
         // "Relaunch": brand-new DataStore instances over the same files.
         withStore(records) { ds ->
@@ -76,9 +83,29 @@ class RepositoriesTest {
         }
         withStore(settings) { ds ->
             assertEquals(
-                AppSettings(ThemeMode.Dark, LibraryLayout.List, haptics = false, confirmLeave = false, reduceMotion = true),
+                AppSettings(
+                    ThemeMode.Dark, LibraryLayout.List, haptics = false, confirmLeave = false, reduceMotion = true,
+                    interfaceStyle = InterfaceStyle.Aurora, colorTheme = ColorTheme.Emerald,
+                    font = AppFont.Serif, fontSize = 130,
+                ),
                 SettingsRepository(ds).settings.first(),
             )
+        }
+    }
+
+    @Test fun `appearance defaults keep the original look and odd font sizes fall back`() {
+        val settings = File(tmp.root, "settings.preferences_pb")
+        withStore(settings) { ds ->
+            val repo = SettingsRepository(ds)
+            val defaults = repo.settings.first()
+            assertEquals(InterfaceStyle.Flat, defaults.interfaceStyle)
+            assertEquals(ColorTheme.AkaGames, defaults.colorTheme)
+            assertEquals(AppFont.Inter, defaults.font)
+            assertEquals(100, defaults.fontSize)
+            repo.setFontSize(115)
+            assertEquals(115, repo.settings.first().fontSize)
+            repo.setFontSize(400)
+            assertEquals(100, repo.settings.first().fontSize)
         }
     }
 

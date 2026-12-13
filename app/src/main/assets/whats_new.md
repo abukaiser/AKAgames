@@ -1,3 +1,9 @@
+## 1.1.11
+- New Appearance settings. Interface style: pick Metal, Flat, Glass, Aurora, Neon or Carbon. Each one changes how the panels, cards and the screen behind them look.
+- Color theme: AKAgames, AKAgames red, Steel blue, Ocean, Emerald, Amber, Sunset, Rose, Violet or Black (AMOLED), in light or dark mode.
+- Font: Inter, System, Serif, Monospace, Condensed or Handwriting. Font size: 85% to 150%, with a live preview below it.
+- The top of Settings now shows the developer's photo and links to the About page. The light and dark choices are now Light mode, Dark mode and Follow system.
+
 ## 1.1.10
 - Spades: the playing cards now have the same 8px rounded corners as the rest of the app.
 - Spades: on narrow phones, the status line no longer slips under the Undo and Menu buttons.

@@ -72,9 +72,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.akagames.app.BuildConfig
 import com.akagames.app.R
 import com.akagames.app.settings.DeveloperInfo
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.AppLogo
 import kotlinx.coroutines.launch
 
@@ -266,8 +269,9 @@ fun AboutScreen(onBack: () -> Unit) {
 private fun InfoCard(content: @Composable () -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).stylePanel(currentLook(), MaterialTheme.shapes.large),
     ) {
         Box(Modifier.padding(16.dp)) { content() }
     }

@@ -23,6 +23,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akagames.app.AkaGamesApplication
 import com.akagames.app.MainActivity
 import com.akagames.app.data.ThemeMode
+import com.akagames.app.theme.AppFont
+import com.akagames.app.theme.ColorTheme
+import com.akagames.app.theme.InterfaceStyle
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.hasText
 import org.junit.After
@@ -292,7 +295,7 @@ class LayoutTest {
         compose.waitForTag("game_row_tictactoe")
         shot("dark_home_list")
         compose.openFromMenu("Settings")
-        compose.waitForText("Theme")
+        compose.waitForText("Light or dark")
         shot("dark_settings")
         compose.onNodeWithTag("settings_list").performScrollToNode(hasText("Check for updates"))
         shot("dark_settings_2")
@@ -308,13 +311,50 @@ class LayoutTest {
         shot("light_home_grid")
         checkAllGames("light", grid = true)
         compose.openFromMenu("Settings")
-        compose.waitForText("Theme")
+        compose.waitForText("Light or dark")
         shot("light_settings")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForTag("game_library")
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForText("Game records")
         shot("light_menu")
+    }
+
+    /** Every interface style, in dark and light, with a different color theme each: home and Settings. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun everyInterfaceStyle() {
+        val store = ApplicationProvider.getApplicationContext<AkaGamesApplication>().container.settings
+        runBlocking { store.setFont(AppFont.Inter) }
+        launch(ThemeMode.Dark, 1f)
+        val themes = listOf(ColorTheme.AkaGames, ColorTheme.Ocean, ColorTheme.Violet, ColorTheme.AkaRed, ColorTheme.Emerald, ColorTheme.Amoled)
+        InterfaceStyle.entries.zip(themes).forEach { (style, colors) ->
+            for (mode in listOf(ThemeMode.Dark, ThemeMode.Light)) {
+                runBlocking {
+                    store.setInterfaceStyle(style)
+                    store.setColorTheme(colors)
+                    store.setThemeMode(mode)
+                }
+                compose.waitForTag("game_library")
+                shot("style_${style.name.lowercase()}_${mode.name.lowercase()}_home")
+            }
+        }
+        runBlocking {
+            store.setInterfaceStyle(InterfaceStyle.Aurora)
+            store.setColorTheme(ColorTheme.AkaGames)
+            store.setThemeMode(ThemeMode.Dark)
+        }
+        compose.openFromMenu("Settings")
+        compose.waitForText("Light or dark")
+        shot("style_aurora_settings")
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("text_preview"))
+        compose.onNodeWithTag("text_preview").performScrollTo()
+        shot("style_aurora_settings_2")
+        for (font in AppFont.entries) {
+            runBlocking { store.setFont(font); store.setFontSize(if (font == AppFont.Handwriting) 150 else 85) }
+            compose.waitForIdle()
+            shot("font_${font.name.lowercase()}")
+        }
+        runBlocking { store.setFont(AppFont.Inter); store.setFontSize(100); store.setInterfaceStyle(InterfaceStyle.Flat) }
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
@@ -337,7 +377,7 @@ class LayoutTest {
         compose.waitForTag("game_row_tictactoe")
         shot("font2x_home_list")
         compose.openFromMenu("Settings")
-        compose.waitForText("Theme")
+        compose.waitForText("Light or dark")
         shot("font2x_settings")
     }
 

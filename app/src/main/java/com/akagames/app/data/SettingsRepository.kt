@@ -4,8 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import com.akagames.app.theme.AppFont
+import com.akagames.app.theme.ColorTheme
+import com.akagames.app.theme.FontSizes
+import com.akagames.app.theme.InterfaceStyle
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
@@ -21,6 +26,12 @@ data class AppSettings(
     val confirmLeave: Boolean = true,
     /** Skip animations even if the system allows them. The system's "Remove animations" always applies. */
     val reduceMotion: Boolean = false,
+    /** How boxes, cards and the screen behind them are drawn. */
+    val interfaceStyle: InterfaceStyle = InterfaceStyle.Flat,
+    val colorTheme: ColorTheme = ColorTheme.AkaGames,
+    val font: AppFont = AppFont.Inter,
+    /** Text size in percent of the phone's own text size; one of [FontSizes.STEPS]. */
+    val fontSize: Int = FontSizes.DEFAULT,
 )
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -32,6 +43,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             haptics = prefs[HAPTICS] ?: true,
             confirmLeave = prefs[CONFIRM_LEAVE] ?: true,
             reduceMotion = prefs[REDUCE_MOTION] ?: false,
+            interfaceStyle = prefs[STYLE]?.let { enumValueOrNull<InterfaceStyle>(it) } ?: InterfaceStyle.Flat,
+            colorTheme = prefs[COLORS]?.let { enumValueOrNull<ColorTheme>(it) } ?: ColorTheme.AkaGames,
+            font = prefs[FONT]?.let { enumValueOrNull<AppFont>(it) } ?: AppFont.Inter,
+            fontSize = FontSizes.valid(prefs[FONT_SIZE]),
         )
     }
 
@@ -55,12 +70,32 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[REDUCE_MOTION] = enabled }
     }
 
+    suspend fun setInterfaceStyle(style: InterfaceStyle) {
+        dataStore.edit { it[STYLE] = style.name }
+    }
+
+    suspend fun setColorTheme(theme: ColorTheme) {
+        dataStore.edit { it[COLORS] = theme.name }
+    }
+
+    suspend fun setFont(font: AppFont) {
+        dataStore.edit { it[FONT] = font.name }
+    }
+
+    suspend fun setFontSize(percent: Int) {
+        dataStore.edit { it[FONT_SIZE] = FontSizes.valid(percent) }
+    }
+
     private companion object {
         val THEME = stringPreferencesKey("theme_mode")
         val LAYOUT = stringPreferencesKey("library_layout")
         val HAPTICS = booleanPreferencesKey("haptics")
         val CONFIRM_LEAVE = booleanPreferencesKey("confirm_leave")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        val STYLE = stringPreferencesKey("interface_style")
+        val COLORS = stringPreferencesKey("color_theme")
+        val FONT = stringPreferencesKey("font")
+        val FONT_SIZE = intPreferencesKey("font_size")
     }
 }
 

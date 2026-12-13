@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.akagames.app.data.ThemeMode
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Cyan400,
     onPrimary = Navy950,
     primaryContainer = Color(0xFF0B3A4A),
@@ -40,7 +42,7 @@ private val DarkColors = darkColorScheme(
     onError = Navy950,
 )
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Cyan700,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFCFF7FD),
@@ -78,6 +80,11 @@ fun AkaGamesTheme(
     themeMode: ThemeMode = ThemeMode.System,
     /** The in-app "Reduce animations" setting; the system's "Remove animations" applies as well. */
     reduceMotion: Boolean = false,
+    style: InterfaceStyle = InterfaceStyle.Flat,
+    colorTheme: ColorTheme = ColorTheme.AkaGames,
+    font: AppFont = AppFont.Inter,
+    /** Text size in percent of the phone's own text size. */
+    fontSize: Int = FontSizes.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -90,10 +97,19 @@ fun AkaGamesTheme(
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     val reducedMotion = reduceMotion || systemReducedMotion
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalReducedMotion provides reducedMotion) {
+    val density = LocalDensity.current
+    val scaled = remember(density, fontSize) { Density(density.density, density.fontScale * fontSize / 100f) }
+    val colors = remember(dark, colorTheme, style) { appColorScheme(dark, colorTheme, style) }
+    val typography = remember(font) { if (font == AppFont.Inter) AkaTypography else appTypography(font) }
+    CompositionLocalProvider(
+        LocalDarkTheme provides dark,
+        LocalReducedMotion provides reducedMotion,
+        LocalInterfaceStyle provides style,
+        LocalDensity provides scaled,
+    ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
-            typography = AkaTypography,
+            colorScheme = colors,
+            typography = typography,
             shapes = AkaShapes,
             content = content,
         )

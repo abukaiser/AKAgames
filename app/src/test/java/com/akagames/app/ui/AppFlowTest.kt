@@ -21,6 +21,9 @@ import com.akagames.app.data.ScoreDirection
 import com.akagames.app.data.ThemeMode
 import com.akagames.app.games.numberslide.SlideSolver
 import kotlinx.coroutines.flow.first
+import com.akagames.app.theme.AppFont
+import com.akagames.app.theme.ColorTheme
+import com.akagames.app.theme.InterfaceStyle
 import kotlinx.coroutines.runBlocking
 import com.akagames.app.BuildConfig
 import androidx.compose.ui.test.performScrollTo
@@ -465,9 +468,9 @@ class AppFlowTest {
         compose.waitForTag("game_row_racer")
 
         compose.openFromMenu("Settings")
-        compose.waitForText("Theme")
+        compose.waitForText("Light or dark")
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Dark").performClick()
+        compose.onNodeWithText("Dark mode").performClick()
         compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().themeMode == ThemeMode.Dark } }
 
         // Personal bests are listed per game.
@@ -488,6 +491,41 @@ class AppFlowTest {
         compose.waitUntil(5_000) { !compose.hasText("Best score", substring = true) }
         assertFalse(compose.hasText("Best score", substring = true))
         compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("More options"))
+    }
+
+    @Test fun appearanceStyleColorsFontAndSizeAreSaved() {
+        compose.openFromMenu("Settings")
+        compose.waitForText("Interface style")
+        compose.onNodeWithTag("about_card").assertIsDisplayed()
+        compose.scrollSettingsTo("Aurora")
+        compose.onNodeWithTag("style_Aurora").performClick()
+        compose.waitForText("Aurora: glowing color gradients like the northern lights")
+        compose.scrollSettingsTo("Black (AMOLED)")
+        compose.onNodeWithTag("color_Emerald").performClick()
+        compose.scrollSettingsTo("Handwriting")
+        compose.onNodeWithText("Monospace").performClick()
+        // The new font changes the line heights, so find the size chips afterwards.
+        compose.waitForIdle()
+        compose.scrollSettingsTo("130%")
+        compose.onNodeWithText("130%").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            runBlocking {
+                container.settings.settings.first().let {
+                    it.interfaceStyle == InterfaceStyle.Aurora && it.colorTheme == ColorTheme.Emerald &&
+                        it.font == AppFont.Monospace && it.fontSize == 130
+                }
+            }
+        }
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("text_preview"))
+        compose.onNodeWithTag("text_preview").performScrollTo()
+        compose.onNodeWithText("Sample game title").assertIsDisplayed()
+
+        // The library still works in the new look.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("game_library")
+        compose.openGameFromLibrary("memory", grid = true)
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.waitForTag("game_library")
     }
 
     @Test fun menuOpensSettingsSectionsAndAbout() {
@@ -514,7 +552,7 @@ class AppFlowTest {
         compose.onNodeWithText("Vibration").performClick()
         compose.onNodeWithText("Confirm before leaving a round").performClick()
         compose.scrollSettingsTo("Reduce animations")
-        compose.onNodeWithText("Reduce animations").performClick()
+        compose.onNodeWithText("Reduce animations").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             runBlocking { container.settings.settings.first().let { !it.haptics && !it.confirmLeave && it.reduceMotion } }
         }
