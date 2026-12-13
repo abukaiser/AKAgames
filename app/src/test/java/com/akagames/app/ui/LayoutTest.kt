@@ -399,6 +399,32 @@ class LayoutTest {
         ),
     )
 
+    /** The Spades table in every interface style, over each painted background. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun spadesTableInEveryStyle() {
+        val store = container.settings
+        launch(ThemeMode.Dark, 1f)
+        val backgrounds = listOf("Night", "Wood", "Felt", "Stone", "Night", "Wood")
+        val themes = listOf(ColorTheme.Ocean, ColorTheme.AkaGames, ColorTheme.Emerald, ColorTheme.Violet, ColorTheme.AkaRed, ColorTheme.Amber)
+        InterfaceStyle.entries.forEachIndexed { i, style ->
+            runBlocking {
+                store.setInterfaceStyle(style)
+                store.setColorTheme(themes[i])
+                container.gamePrefs.set("spades", "background", backgrounds[i])
+            }
+            compose.openGameFromLibrary("spades", grid = true)
+            compose.waitForTag("spades_lobby")
+            shot("spades_table_${style.name.lowercase()}_${backgrounds[i].lowercase()}")
+            compose.onNodeWithContentDescription("Back to games").performScrollTo().performClick()
+            compose.waitForTag("game_library")
+        }
+        runBlocking {
+            store.setInterfaceStyle(InterfaceStyle.Flat)
+            store.setColorTheme(ColorTheme.AkaGames)
+            container.gamePrefs.set("spades", "background", "Night")
+        }
+    }
+
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
     fun narrowPhoneUsesOneColumn() {
         launch(ThemeMode.Dark, 1f)

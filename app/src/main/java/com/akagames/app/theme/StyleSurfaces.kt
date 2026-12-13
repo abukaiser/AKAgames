@@ -208,8 +208,8 @@ fun Modifier.stylePanel(
     }
 }
 
-/** A carbon-fibre weave: a small repeated tile of light and dark strands in [base]'s tone. */
-private fun carbonBrush(density: Density, base: Color, dark: Boolean, cell: Dp): ShaderBrush {
+/** A carbon-fibre weave (cache it, e.g. in drawWithCache): a small repeated tile of light and dark strands in [base]'s tone. */
+fun carbonBrush(density: Density, base: Color, dark: Boolean, cell: Dp): ShaderBrush {
     val px = max(2, with(density) { cell.toPx() }.roundToInt())
     val tile = ImageBitmap(px * 2, px * 2)
     val canvas = Canvas(tile)
@@ -246,3 +246,58 @@ fun Modifier.hudPanel(
 ): Modifier =
     if (look.style == InterfaceStyle.Flat) background(base, shape).border(1.dp, edge, shape)
     else stylePanel(look, shape, base = base, accent = accent, solid = true)
+
+/**
+ * The chosen style laid over a painted scene (the Spades table), so the scene still shows through:
+ * a sheen for Metal, frosted glows for Glass, northern lights for Aurora, a glowing grid for Neon and a
+ * carbon weave for Carbon. Flat adds nothing. [carbon] is [carbonBrush], made once by the caller.
+ */
+fun DrawScope.styleFinish(look: Look, carbon: Brush?) {
+    val c = look.colors
+    val w = size.width
+    val h = size.height
+    val big = max(w, h)
+    when (look.style) {
+        InterfaceStyle.Flat -> Unit
+        InterfaceStyle.Metal -> {
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.14f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                ),
+            )
+            val step = 3.dp.toPx()
+            var y = 0f
+            var i = 0
+            while (y < h) {
+                drawLine(Color.White.copy(alpha = if (i % 2 == 0) 0.025f else 0.012f), Offset(0f, y), Offset(w, y), 1f)
+                y += step
+                i++
+            }
+        }
+        InterfaceStyle.Glass -> {
+            drawRect(Color.White.copy(alpha = 0.05f))
+            glow(c.primary.copy(alpha = 0.22f), Offset(w * 0.15f, h * 0.2f), big * 0.5f)
+            glow(c.secondary.copy(alpha = 0.22f), Offset(w * 0.9f, h * 0.6f), big * 0.5f)
+        }
+        InterfaceStyle.Aurora -> {
+            glow(c.primary.copy(alpha = 0.32f), Offset(w * 0.15f, 0f), big * 0.7f)
+            glow(c.secondary.copy(alpha = 0.30f), Offset(w * 0.95f, h * 0.3f), big * 0.65f)
+            glow(Color(0xFF4ADE80).copy(alpha = 0.14f), Offset(w * 0.25f, h * 0.85f), big * 0.55f)
+        }
+        InterfaceStyle.Neon -> {
+            drawRect(Color.Black.copy(alpha = 0.25f))
+            val step = 28.dp.toPx()
+            val line = c.primary.copy(alpha = 0.10f)
+            var x = 0f
+            while (x < w) { drawLine(line, Offset(x, 0f), Offset(x, h), 1f); x += step }
+            var y = 0f
+            while (y < h) { drawLine(line, Offset(0f, y), Offset(w, y), 1f); y += step }
+            glow(c.primary.copy(alpha = 0.22f), Offset(w * 0.5f, h * 1.05f), big * 0.6f)
+            // A glowing rim around the table.
+            val edge = 3.dp.toPx()
+            drawRect(c.primary.copy(alpha = 0.10f), style = Stroke(edge * 4))
+            drawRect(c.primary.copy(alpha = 0.55f), style = Stroke(edge))
+        }
+        InterfaceStyle.Carbon -> carbon?.let { drawRect(it, alpha = 0.6f) }
+    }
+}
