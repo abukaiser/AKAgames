@@ -1,5 +1,7 @@
 package com.akagames.app.games.racer
 
+import com.akagames.app.theme.hudPanel
+import com.akagames.app.theme.darkLook
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -431,9 +433,11 @@ private val GlassEdge = Color.White.copy(alpha = 0.14f)
 
 @Composable
 private fun GlassIcon(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val look = darkLook()
+    val accent = look.colors.primary
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(Glass).border(1.dp, GlassEdge, CircleShape),
+            Modifier.size(40.dp).hudPanel(look, CircleShape, Glass, GlassEdge, accent).clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) { content() }
     }
@@ -452,6 +456,7 @@ private fun BoxScope.Hud(
     onSettings: () -> Unit,
     onCamera: () -> Unit,
 ) {
+    val look = darkLook()
     // Left: back, pause, restart, help, and the score under them.
     Column(Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -460,9 +465,12 @@ private fun BoxScope.Hud(
                 Surface(
                     onClick = onPause,
                     shape = RoundedCornerShape(8.dp),
-                    color = Glass,
-                    border = BorderStroke(1.dp, GlassEdge),
-                    modifier = Modifier.padding(horizontal = 2.dp).heightIn(min = 40.dp).testTag("racer_primary"),
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .heightIn(min = 40.dp)
+                        .hudPanel(look, RoundedCornerShape(8.dp), Glass, GlassEdge, accent)
+                        .testTag("racer_primary"),
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(AkaIcons.Pause, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -475,7 +483,7 @@ private fun BoxScope.Hud(
             GlassIcon("How to play", onHelp) { Text("?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         }
         Row(
-            Modifier.padding(start = 6.dp, top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
+            Modifier.padding(start = 6.dp, top = 4.dp).hudPanel(look, RoundedCornerShape(8.dp), Glass, GlassEdge, accent).clip(RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -509,7 +517,7 @@ private fun BoxScope.Hud(
     // Right: the speed, big, then camera and settings.
     Row(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(
-            Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
+            Modifier.hudPanel(look, RoundedCornerShape(8.dp), Glass, GlassEdge, accent).clip(RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.End,
         ) {
@@ -631,12 +639,12 @@ private fun Pedal(label: String, tag: String, description: String, w: Int, h: In
 
 @Composable
 private fun StartPanel(game: RacerState, tilt: Boolean, accent: Color, onStart: () -> Unit, modifier: Modifier) {
+    val look = darkLook()
     Column(
         modifier
             .widthIn(max = 360.dp)
+            .hudPanel(look, RoundedCornerShape(8.dp), Color(0xD90E141E), GlassEdge, accent)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xD90E141E))
-            .border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -665,13 +673,13 @@ private fun StartPanel(game: RacerState, tilt: Boolean, accent: Color, onStart: 
 
 @Composable
 private fun CrashPanel(game: RacerState, newBest: Boolean, accent: Color, onRestart: () -> Unit, onExit: () -> Unit, modifier: Modifier) {
+    val look = darkLook()
     Column(
         modifier
             .widthIn(max = 420.dp)
             .padding(16.dp)
+            .hudPanel(look, RoundedCornerShape(8.dp), Color(0xE60E141E), GlassEdge, accent)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xE60E141E))
-            .border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

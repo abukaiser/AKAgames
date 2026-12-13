@@ -357,6 +357,48 @@ class LayoutTest {
         runBlocking { store.setFont(AppFont.Inter); store.setFontSize(100); store.setInterfaceStyle(InterfaceStyle.Flat) }
     }
 
+    /** Every game, and the in-game settings popup, drawn in the given interface styles. */
+    private fun checkGamesInStyles(looks: List<Triple<InterfaceStyle, ColorTheme, ThemeMode>>) {
+        val store = container.settings
+        launch(looks.first().third, 1f)
+        for ((style, colors, mode) in looks) {
+            runBlocking {
+                store.setInterfaceStyle(style)
+                store.setColorTheme(colors)
+                store.setThemeMode(mode)
+            }
+            compose.waitForTag("game_library")
+            val prefix = "game_${style.name.lowercase()}_${mode.name.lowercase()}"
+            checkAllGames(prefix, grid = true)
+            compose.openGameFromLibrary("spades", grid = true)
+            compose.onNodeWithContentDescription("Game settings").performScrollTo().performClick()
+            compose.waitForTag("game_settings")
+            shotWithDialogs("${prefix}_settings_popup")
+            compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Back to games").performScrollTo().performClick()
+            compose.waitForTag("game_library")
+        }
+        runBlocking { store.setInterfaceStyle(InterfaceStyle.Flat); store.setColorTheme(ColorTheme.AkaGames) }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun gamesInAuroraNeonAndGlass() = checkGamesInStyles(
+        listOf(
+            Triple(InterfaceStyle.Aurora, ColorTheme.AkaGames, ThemeMode.Dark),
+            Triple(InterfaceStyle.Neon, ColorTheme.Ocean, ThemeMode.Dark),
+            Triple(InterfaceStyle.Glass, ColorTheme.Violet, ThemeMode.Light),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun gamesInMetalCarbonAndGlass() = checkGamesInStyles(
+        listOf(
+            Triple(InterfaceStyle.Metal, ColorTheme.SteelBlue, ThemeMode.Dark),
+            Triple(InterfaceStyle.Carbon, ColorTheme.Amber, ThemeMode.Dark),
+            Triple(InterfaceStyle.Glass, ColorTheme.Rose, ThemeMode.Dark),
+        ),
+    )
+
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
     fun narrowPhoneUsesOneColumn() {
         launch(ThemeMode.Dark, 1f)

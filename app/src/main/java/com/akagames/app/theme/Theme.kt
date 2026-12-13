@@ -105,6 +105,7 @@ fun AkaGamesTheme(
         LocalDarkTheme provides dark,
         LocalReducedMotion provides reducedMotion,
         LocalInterfaceStyle provides style,
+        LocalColorTheme provides colorTheme,
         LocalDensity provides scaled,
     ) {
         MaterialTheme(

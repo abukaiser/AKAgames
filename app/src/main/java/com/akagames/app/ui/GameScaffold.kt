@@ -73,6 +73,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.styleBackdrop
+import com.akagames.app.theme.stylePanel
 import com.akagames.app.theme.LocalReducedMotion
 import com.akagames.app.theme.Navy950
 import com.akagames.app.theme.NumberStyle
@@ -152,7 +155,7 @@ fun GameScaffold(
     Column(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .styleBackdrop(currentLook())
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         if (topBar != null) {
@@ -310,9 +313,12 @@ private fun GameHeader(
 @Composable
 fun StatChip(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier
+            .stylePanel(currentLook(), MaterialTheme.shapes.medium, accent = accent)
+            .semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -327,8 +333,11 @@ fun StatChip(label: String, value: String, accent: Color, modifier: Modifier = M
 @Composable
 private fun ResultPanel(result: RoundResult, accent: Color, onPlayAgain: () -> Unit, onBackToGames: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier
+            .fillMaxWidth()
+            .stylePanel(currentLook(), MaterialTheme.shapes.large, accent = accent, solid = true)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
         shape = MaterialTheme.shapes.large,
     ) {
         Column(

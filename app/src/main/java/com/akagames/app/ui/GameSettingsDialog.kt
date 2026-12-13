@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.akagames.app.theme.InterfaceStyle
+import com.akagames.app.theme.darkLook
+import com.akagames.app.theme.stylePanel
 
 /** Colours of the in-game settings panel: dark wood with gold, like a card-room menu. */
 object GamePanelColors {
@@ -72,16 +75,28 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
         // Like the game tables, the popup caps very large font sizes so choices stay whole.
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
+        // Flat keeps the original card-room panel; the other interface styles draw it in their own way.
+        val look = darkLook()
+        val flat = look.style == InterfaceStyle.Flat
+        val shape = RoundedCornerShape(8.dp)
         Surface(
-            modifier = Modifier.padding(16.dp).widthIn(max = 440.dp).fillMaxWidth().testTag("game_settings"),
-            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .padding(16.dp)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .then(if (flat) Modifier else Modifier.stylePanel(look, shape, base = GamePanelColors.Top, solid = true))
+                .testTag("game_settings"),
+            shape = shape,
             color = Color.Transparent,
             contentColor = Color.White,
-            border = BorderStroke(1.dp, GamePanelColors.Edge),
+            border = if (flat) BorderStroke(1.dp, GamePanelColors.Edge) else null,
         ) {
             Column(
                 Modifier
-                    .background(Brush.verticalGradient(listOf(GamePanelColors.Top, GamePanelColors.Bottom)))
+                    .then(
+                        if (flat) Modifier.background(Brush.verticalGradient(listOf(GamePanelColors.Top, GamePanelColors.Bottom)))
+                        else Modifier,
+                    )
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
