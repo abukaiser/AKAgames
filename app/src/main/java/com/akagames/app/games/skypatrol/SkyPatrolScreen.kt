@@ -312,7 +312,7 @@ private fun SkyHud(game: SkyState, best: Int, accent: Color, onBack: () -> Unit,
 private fun HudBox(label: String, value: String, color: Color, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 2.dp, vertical = 3.dp)
             .semantics(mergeDescendants = true) {},
@@ -403,7 +403,7 @@ private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) 
             SkyPlane.entries.forEach { plane ->
                 val on = plane == selected
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = Color(0xFF1E3A6E),
                     border = BorderStroke(if (on) 3.dp else 1.dp, if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.2f)),
                     modifier = Modifier
@@ -542,6 +542,7 @@ internal fun Sky(
                     if (fullScreen && game.status != SkyStatus.Running) {
                         Button(
                             onClick = onPrimary,
+                            shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
                             modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp).widthIn(min = 140.dp).testTag("sky_primary"),
                         ) {
@@ -572,16 +573,16 @@ private fun BossBar(boss: Boss, modifier: Modifier) {
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
             maxLines = 1,
-            modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp),
+            modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp),
         )
         Box(
             Modifier
                 .padding(top = 3.dp)
                 .fillMaxWidth()
                 .heightIn(min = 8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(Color.Black.copy(alpha = 0.45f))
-                .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp)),
         ) {
             val color = when (boss.phase) { 1 -> Color(0xFF4ADE80); 2 -> Color(0xFFFBBF24); else -> Color(0xFFEF4444) }
             Box(Modifier.fillMaxWidth(fraction).heightIn(min = 8.dp).background(color))
@@ -622,6 +623,7 @@ private fun Controls(status: SkyStatus, accent: Color, onStart: () -> Unit, onPa
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(
             onClick = if (running) onPause else onStart,
+            shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
             modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 160.dp).testTag("sky_primary"),
         ) {

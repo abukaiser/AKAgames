@@ -1,5 +1,6 @@
 package com.akagames.app.games.tictactoe
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -117,7 +118,7 @@ private fun ModePicker(ui: TicTacToeUiState, onMode: (TicTacToeMode) -> Unit) {
                     selected = ui.mode == mode,
                     onClick = { onMode(mode) },
                     enabled = ui.canChangeMode,
-                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                    shape = SegmentedButtonDefaults.itemShape(i, modes.size, RoundedCornerShape(8.dp)),
                 ) { Text(label, maxLines = 1) }
             }
         }

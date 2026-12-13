@@ -74,7 +74,7 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
         Surface(
             modifier = Modifier.padding(16.dp).widthIn(max = 440.dp).fillMaxWidth().testTag("game_settings"),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(8.dp),
             color = Color.Transparent,
             contentColor = Color.White,
             border = BorderStroke(1.dp, GamePanelColors.Edge),
@@ -98,19 +98,19 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
                     Modifier
                         .padding(12.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(GamePanelColors.Inset.copy(alpha = 0.7f)),
                 ) { content() }
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     contentPadding = ButtonDefaults.ContentPadding,
                     modifier = Modifier
                         .padding(top = 4.dp)
                         .widthIn(min = 180.dp)
                         .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(Brush.verticalGradient(GamePanelColors.Green))
                         .testTag("settings_done"),
                 ) { Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
@@ -134,9 +134,9 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
     val pill = @Composable { modifier: Modifier ->
         Row(
             modifier
-                .clip(RoundedCornerShape(50))
+                .clip(RoundedCornerShape(8.dp))
                 .background(Color.Black.copy(alpha = 0.45f))
-                .border(1.dp, GamePanelColors.Edge, RoundedCornerShape(50))
+                .border(1.dp, GamePanelColors.Edge, RoundedCornerShape(8.dp))
                 .padding(3.dp)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -148,7 +148,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                         // Three or more choices share the full width equally.
                         .weight(1f, fill = options.size > 2)
                         .heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(
                             if (on) Brush.verticalGradient(listOf(GamePanelColors.Gold, GamePanelColors.Gold))
                             else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)),

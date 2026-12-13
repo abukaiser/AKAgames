@@ -213,7 +213,7 @@ fun AboutScreen(onBack: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = {
+                        OutlinedButton(shape = RoundedCornerShape(8.dp), onClick = {
                             if (!openEmail(context, "AKAgames ${BuildConfig.VERSION_NAME} feedback")) {
                                 copyEmail(context)
                                 scope.launch { snackbar.showSnackbar("No e-mail app found. The address was copied instead.") }
