@@ -89,6 +89,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.collectAsState
+import com.akagames.app.games.racer.city.CityViewModel
 import com.akagames.app.GameRegistry
 import com.akagames.app.games.skypatrol.SkyTiltRules
 import com.akagames.app.games.skypatrol.TiltSpeed
@@ -123,8 +126,21 @@ import java.util.Locale
 object HighwayDashGame {
     const val ID = "racer"
 
+    /** How to play City Missions, shown while driving one. */
+    val cityRules = listOf(
+        "Each mission has a goal: stop in the green circle, drive through the gates in order, or park in the yellow bay. Follow the arrow at the top and the small map.",
+        "Turn the steering wheel with your finger; it straightens up when you let go. Hold GAS to drive and BRAKE to slow down. Tap the lever to switch between D (drive) and R (reverse).",
+        "Beat the clock. Knocks cost damage: at 100% the car is wrecked. The engine uses fuel, more when you press hard, and an empty tank ends the drive.",
+        "Some missions have extra rules: stop at red lights, keep to the right-hand lane, keep under the speed limit, or don't touch anything. Breaking one fails the mission.",
+        "Stars: one for finishing, one for time to spare (or fuel to spare on fuel missions), and one for a clean drive with no knocks and no red lights.",
+        "Coins pay for new cars and upgrades in the garage. Replays pay half. Finishing a mission opens the next one.",
+        "The camera button switches between the chase view and the cockpit. The gear has more settings: steering by wheel, buttons or tilt, speed units, the map, and sound.",
+    )
+
     val rules = listOf(
-        "Press Start and drive. The game turns your phone sideways: steer with the arrows on the left (or drag on the road), and use the pedals on the right.",
+        "Highway Dash has three parts. CITY MISSIONS: drive round town to reach places in time, park, save fuel and keep to the rules. HIGHWAY RUN: the endless highway race. GARAGE: buy cars and upgrade them with the coins you win in town.",
+        "In town, turn the wheel with your finger, hold GAS and BRAKE, and tap the lever for reverse. Missions open one after another; each gives up to three stars.",
+        "On the highway: press Start and drive. The game turns your phone sideways: steer with the arrows on the left (or drag on the road), and use the pedals on the right.",
         "The car speeds up by itself. Hold GAS to go even faster for more points, and hold BRAKE to slow right down when the road gets tight.",
         "Weave through the traffic. Touching any vehicle ends the run.",
         "You score all the time you drive, and more the faster you go. Pass a vehicle very closely for a close-pass bonus; several in a row build a combo worth up to five times as much.",
@@ -143,8 +159,28 @@ object HighwayDashGame {
         return "Best: " + listOfNotNull(one?.let { "One-way $it" }, "Two-way $two").joinToString(" · ")
     }
 
+    /** Highway Dash opens on its hub: city missions, the highway run, and the garage. */
     @Composable
     fun Screen(onExit: () -> Unit) {
+        LandscapeWhileShown()
+        ImmersiveMode(true)
+        var page by rememberSaveable { mutableStateOf(RacerPage.Hub) }
+        val city = gameViewModel { CityViewModel(it.gamePrefs, ID, it.random) }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val lifeState by lifecycle.currentStateFlow.collectAsState()
+        val loopOn = page != RacerPage.Highway && lifeState.isAtLeast(Lifecycle.State.RESUMED)
+        LaunchedEffect(loopOn) { city.setActive(loopOn) }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { city.pause() }
+        if (page == RacerPage.Highway) {
+            HighwayRun(onExit = { page = RacerPage.Hub })
+        } else {
+            CityPages(city, page, onPage = { page = it }, onExit = onExit)
+        }
+    }
+
+    /** The endless highway: the original game. [onExit] goes back to the hub. */
+    @Composable
+    internal fun HighwayRun(onExit: () -> Unit) {
         val vm = gameViewModel { RacerViewModel(it.records, it.random) }
         val ui by vm.state.collectAsStateWithLifecycle()
         val definition = GameRegistry.find(ID)!!
@@ -164,8 +200,6 @@ object HighwayDashGame {
         val haptics = rememberGameHaptics()
         var showSettings by rememberSaveable { mutableStateOf(false) }
 
-        LandscapeWhileShown()
-        ImmersiveMode(true)
         LaunchedEffect(prefs != null, settings.mode) { if (prefs != null) vm.configure(settings.mode) }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
         val tiltAvailable = rememberHasTiltSensor()
@@ -428,11 +462,11 @@ private fun Stage(
     }
 }
 
-private val Glass = Color(0xB3101620)
-private val GlassEdge = Color.White.copy(alpha = 0.14f)
+internal val Glass = Color(0xB3101620)
+internal val GlassEdge = Color.White.copy(alpha = 0.14f)
 
 @Composable
-private fun GlassIcon(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun GlassIcon(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val look = darkLook()
     val accent = look.colors.primary
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
@@ -460,7 +494,7 @@ private fun BoxScope.Hud(
     // Left: back, pause, restart, help, and the score under them.
     Column(Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassIcon("Back to games", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+            GlassIcon("Back to menu", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
             if (game.status == RacerStatus.Running) {
                 Surface(
                     onClick = onPause,
@@ -539,7 +573,7 @@ private fun BoxScope.Hud(
 }
 
 @Composable
-private fun HudValue(label: String, value: String, color: Color) {
+internal fun HudValue(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Text(value, style = NumberStyle.copy(fontFamily = Inter, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = color))
@@ -597,7 +631,7 @@ private fun PedalPair(game: RacerState, onGas: (Boolean) -> Unit, onBrake: (Bool
 }
 
 @Composable
-private fun Pedal(label: String, tag: String, description: String, w: Int, h: Int, on: Boolean, glow: Color, onPress: (Boolean) -> Unit) {
+internal fun Pedal(label: String, tag: String, description: String, w: Int, h: Int, on: Boolean, glow: Color, onPress: (Boolean) -> Unit) {
     val press by rememberUpdatedState(onPress)
     Box(
         Modifier
@@ -693,7 +727,7 @@ private fun CrashPanel(game: RacerState, newBest: Boolean, accent: Color, onRest
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onExit, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)), modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Back to games", color = Color.White)
+                Text("Menu", color = Color.White)
             }
             Button(
                 onClick = onRestart,

@@ -81,7 +81,7 @@ class LayoutTest {
     private val games = listOf(
         Triple("tictactoe", "ttt_board", "Two Players"),
         Triple("memory", "memory_board", null),
-        Triple("racer", "racer_road", null),
+        Triple("racer", "racer_hub", null),
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("skypatrol", "sky_board", "Start"),
@@ -95,7 +95,7 @@ class LayoutTest {
             compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
             compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
             // Spades opens on its player selection, which has nothing to restart yet.
-            val buttons = if (id == "spades") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
+            val buttons = if (id == "spades" || id == "racer") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
             for (label in buttons) {
                 val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
                 val touch = node.touchBoundsInRoot
@@ -226,6 +226,8 @@ class LayoutTest {
     private fun checkRacerLandscape(prefix: String) {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         compose.openGameFromLibrary("racer", grid = true)
+        compose.waitForTag("racer_hub")
+        compose.onNodeWithTag("racer_mode_highway").performClick()
         compose.waitForTag("racer_road")
         fun onScreen(tag: String) {
             val b = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
@@ -239,7 +241,7 @@ class LayoutTest {
         compose.onNodeWithTag("racer_gas").performTouchInput { down(center) }
         compose.advance(2_500)
         for (tag in listOf("racer_primary", "racer_brake", "racer_gas", "racer_left", "racer_right")) onScreen(tag)
-        for (label in listOf("Back to games", "Restart", "How to play", "Game settings")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        for (label in listOf("Back to menu", "Restart", "How to play", "Game settings")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
         shot("${prefix}_racer_cockpit")
         compose.onNodeWithTag("racer_gas").performTouchInput { up() }
         compose.onNodeWithContentDescription("Switch to chase camera").performClick()
@@ -254,6 +256,86 @@ class LayoutTest {
         shot("${prefix}_racer_settings")
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onNodeWithTag("racer_road").description().contains("cockpit view") }
+    }
+
+    /** City Missions: the hub, the missions, the garage and a drive in both cameras, with every control on screen. */
+    private fun checkCityLandscape(prefix: String) {
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val container = ApplicationProvider.getApplicationContext<AkaGamesApplication>().container
+        runBlocking {
+            container.gamePrefs.setAll("racer", mapOf("city_coins" to "6000", "city_stars" to (1..10).joinToString(",") { "$it:${1 + it % 3}" }))
+        }
+        compose.openGameFromLibrary("racer", grid = true)
+        compose.waitForTag("racer_hub")
+        compose.advance(500)
+        fun onScreen(tag: String) {
+            val b = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag off screen ($b)", b.left >= root.left - 0.5.dp && b.right <= root.right + 0.5.dp && b.top >= root.top - 0.5.dp && b.bottom <= root.bottom + 0.5.dp)
+        }
+        for (tag in listOf("racer_mode_city", "racer_mode_highway", "racer_mode_garage")) onScreen(tag)
+        shot("${prefix}_city_hub")
+
+        // The garage: buy the saloon and an upgrade.
+        compose.onNodeWithTag("racer_mode_garage").performClick()
+        compose.waitForTag("city_garage")
+        compose.onNodeWithTag("city_car_Saloon").performClick()
+        compose.onNodeWithTag("city_buy").performClick()
+        compose.waitUntil(5_000) { compose.hasText("You're driving this") }
+        compose.onNodeWithTag("city_upgrade_Engine").performScrollTo().performClick()
+        compose.advance(300)
+        shot("${prefix}_city_garage")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("racer_hub")
+
+        // The missions: the first eleven are open.
+        compose.onNodeWithTag("racer_mode_city").performClick()
+        compose.waitForTag("city_missions")
+        shot("${prefix}_city_missions")
+        compose.onNodeWithTag("city_missions").performScrollToNode(hasTestTag("city_mission_11"))
+        compose.onNodeWithTag("city_mission_11").performClick()
+        compose.waitForTag("city_start")
+        shot("${prefix}_city_brief_night")
+        compose.onNodeWithTag("city_start").performClick()
+        compose.onNodeWithTag("city_gas").performTouchInput { down(center) }
+        compose.advance(2_500)
+        for (tag in listOf("city_wheel", "city_gear", "city_brake", "city_gas", "city_minimap")) onScreen(tag)
+        for (label in listOf("Back to missions", "Restart", "How to play", "Game settings")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        shot("${prefix}_city_night_chase")
+        compose.onNodeWithTag("city_gas").performTouchInput { up() }
+        compose.onNodeWithContentDescription("Switch to cockpit camera").performClick()
+        compose.waitUntil(5_000) { compose.onNodeWithTag("city_view").description().contains("cockpit view") }
+        compose.advance(300)
+        shot("${prefix}_city_night_cockpit")
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        shot("${prefix}_city_settings")
+        compose.onNodeWithContentDescription("Camera: CHASE").performClick()
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onNodeWithTag("city_view").description().contains("chase view") }
+
+        // A day mission in the car park, and the result panel after giving up the time.
+        compose.onNodeWithContentDescription("Back to missions").performClick()
+        if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("city_missions")
+        compose.onNodeWithTag("city_mission_3").performClick()
+        compose.waitForTag("city_start")
+        compose.onNodeWithTag("city_start").performClick()
+        compose.onNodeWithTag("city_gas").performTouchInput { down(center) }
+        compose.advance(1_500)
+        compose.onNodeWithTag("city_gas").performTouchInput { up() }
+        shot("${prefix}_city_day_chase")
+    }
+
+    @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun cityMissionsLandscape() {
+        launch(ThemeMode.Dark, 1f)
+        checkCityLandscape("land")
+    }
+
+    @Test @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun cityMissionsLandscapeLargeFont() {
+        launch(ThemeMode.Light, 1.5f)
+        checkCityLandscape("land_font")
     }
 
     @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")

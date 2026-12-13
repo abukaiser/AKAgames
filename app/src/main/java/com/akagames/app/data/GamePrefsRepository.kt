@@ -28,4 +28,9 @@ class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun set(gameId: String, key: String, value: String) {
         dataStore.edit { it[stringPreferencesKey("game.$gameId.$key")] = value }
     }
+
+    /** Several values in one write, so readers never see half of them. */
+    suspend fun setAll(gameId: String, values: Map<String, String>) {
+        dataStore.edit { prefs -> values.forEach { (k, v) -> prefs[stringPreferencesKey("game.$gameId.$k")] = v } }
+    }
 }

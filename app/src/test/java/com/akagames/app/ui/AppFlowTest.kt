@@ -1,6 +1,8 @@
 package com.akagames.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -79,8 +81,8 @@ class AppFlowTest {
                 compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag(if (grid) "game_card_${game.id}" else "game_row_${game.id}"))
                 compose.onNodeWithText(game.description).assertExists()
                 compose.openGameFromLibrary(game.id, grid)
-                // Spades opens on its player selection, which has no game to restart yet.
-                if (game.id != "spades") compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
+                // Spades opens on its player selection and Highway Dash on its menu: nothing to restart yet.
+                if (game.id != "spades" && game.id != "racer") compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
                 compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
                 compose.onNodeWithText(game.title, ignoreCase = true).assertIsDisplayed()
                 backToLibraryViaHeader()
@@ -216,6 +218,9 @@ class AppFlowTest {
 
     @Test fun highwayDashDrivesPausesBrakesAndCrashes() {
         compose.openGameFromLibrary("racer", grid = true)
+        compose.waitForTag("racer_hub")
+        compose.onNodeWithTag("racer_mode_highway").performClick()
+        compose.waitForTag("racer_road")
         compose.onNodeWithTag("racer_road").assertIsDisplayed()
         compose.onNodeWithText("Start").performClick()
         compose.advance(1_000)
@@ -246,8 +251,48 @@ class AppFlowTest {
             compose.advance(500); waited += 500
         }
         assertTrue(compose.hasText("Crashed", substring = true))
-        compose.onNodeWithText("Back to games").performClick()
-        compose.waitForTag("game_library")
+        compose.onNodeWithText("Menu").performClick()
+        compose.waitForTag("racer_hub")
+        backToLibraryViaHeader()
+    }
+
+    @Test fun cityMissionDrivesPausesAndOpensTheNext() {
+        compose.openGameFromLibrary("racer", grid = true)
+        compose.waitForTag("racer_hub")
+        compose.onNodeWithTag("racer_mode_city").performClick()
+        compose.waitForTag("city_missions")
+        // Only the first mission is open.
+        compose.onNodeWithTag("city_mission_2").assertIsNotEnabled()
+        compose.onNodeWithTag("city_mission_1").performClick()
+        compose.waitForTag("city_start")
+        compose.onNodeWithTag("city_start").performClick()
+        compose.onNodeWithTag("city_gas").performTouchInput { down(center) }
+        compose.advance(2_000)
+        compose.onNodeWithTag("city_gas").performTouchInput { up() }
+        val moving = compose.onNodeWithTag("city_view").description()
+        assertFalse(moving, moving.contains(", 0 kilometres an hour"))
+        // Reverse is a tap on the lever.
+        compose.onNodeWithTag("city_gear").performClick()
+        compose.waitUntil(3_000) { compose.onNodeWithTag("city_view").description().contains("gear reverse") }
+        compose.onNodeWithTag("city_gear").performClick()
+
+        // Backgrounding pauses.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.waitForText("Resume")
+        assertTrue(compose.onNodeWithTag("city_view").description().contains("Paused"))
+
+        // Winning is saved: stars, coins, and the next mission opens.
+        runBlocking { container.gamePrefs.setAll("racer", mapOf("city_stars" to "1:2", "city_coins" to "150")) }
+        compose.onNodeWithContentDescription("Back to missions").performClick()
+        if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Leave").performClick()
+        compose.waitForTag("city_missions")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("city_mission_2") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("racer_hub")
+        compose.onNodeWithContentDescription("150 coins").assertExists()
+        backToLibraryViaHeader()
     }
 
     @Test fun blockEscapeLevelCanBeSolvedByDragging() {

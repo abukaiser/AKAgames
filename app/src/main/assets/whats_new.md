@@ -1,3 +1,11 @@
+## 1.1.14
+- Highway Dash has a new City Missions mode. Drive a 3D town with traffic and traffic lights, with 20 missions: reach a place before the clock runs out, park in a marked bay, drive through gates in order, save fuel, stop at red lights, keep right and keep to the speed limit. Some are at dusk or at night.
+- Real driving controls: turn a steering wheel with your finger, hold the gas and brake pedals, and tap the D/R lever to back up. You can also steer with buttons or by tilting the phone.
+- Fuel and damage: hard driving burns fuel, and every knock dents the car. Each mission gives up to three stars and pays coins.
+- A garage with five cars to buy, from the free hatchback to a sports car, and engine, brake, tyre and economy upgrades for each one.
+- Switch between the chase camera (the default) and the cockpit at any time. The settings add speed in km/h or mph, a turning mini-map, and sound.
+- Highway Dash now opens on a menu over a live view of the town. The endless highway race is still there, under Highway Run.
+
 ## 1.1.13
 - Spades: the interface style now covers the table background too. Metal adds a brushed sheen, Glass a frosted glow, Aurora northern lights, Neon a glowing grid and rim, and Carbon a carbon-fibre weave. It works over the Night, Stone, Wood and Felt tables.
 - Flat keeps the tables as they were. The background preview in the Spades settings shows the style as well.
