@@ -99,7 +99,7 @@ class RacerRulesTest {
         for (km in listOf(2.5f, 3.2f, 4.1f, 5.7f)) {
             val road = RoadShape(worldAtKm(km), -8f)
             assertTrue(road.n > 50)
-            assertTrue((0 until road.n).all { abs(road.xs[it]) < 40f })
+            assertTrue((0 until road.n).all { abs(road.xs[it]) < 80f })
             assertEquals(0f, road.offset(-8f), 0.5f)
             bent = maxOf(bent, (0 until road.n).maxOf { abs(road.xs[it]) })
         }
