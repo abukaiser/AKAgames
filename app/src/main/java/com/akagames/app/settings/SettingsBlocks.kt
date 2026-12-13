@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 
 // Building blocks of the Settings screen: categories with an accent icon badge, their rows on one card.
 
@@ -63,10 +66,12 @@ fun SettingsCategory(icon: ImageVector, title: String, content: @Composable () -
             Spacer(Modifier.width(8.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.primary)
         }
+        val shape = MaterialTheme.shapes.large
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = colors.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = Color.Transparent,
+            contentColor = colors.onSurface,
+            modifier = Modifier.fillMaxWidth().stylePanel(currentLook(), shape),
         ) {
             Column(Modifier.padding(vertical = 4.dp)) { content() }
         }
@@ -163,11 +168,17 @@ fun ChoiceBlock(icon: ImageVector, title: String, body: String? = null, choices:
 
 /** One choice of a [ChoiceBlock]; a check mark shows the selected one (not colour alone). */
 @Composable
-fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
+fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    fontFamily: FontFamily? = null,
+) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label) },
+        label = { Text(label, fontFamily = fontFamily) },
         leadingIcon = {
             when {
                 selected -> Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))

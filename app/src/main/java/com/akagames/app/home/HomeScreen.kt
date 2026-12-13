@@ -77,6 +77,8 @@ import com.akagames.app.GameRegistry
 import com.akagames.app.bestText
 import com.akagames.app.data.LibraryLayout
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.AppLogo
 import com.akagames.app.ui.AppMenu
@@ -177,8 +179,13 @@ private fun PlayAgainEntry(game: GameDefinition, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("play_again_entry"),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .stylePanel(currentLook(), MaterialTheme.shapes.large)
+            .testTag("play_again_entry"),
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -300,8 +307,8 @@ private fun GameCard(game: GameDefinition, best: String?, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().testTag("game_card_${game.id}").semantics { role = Role.Button },
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.fillMaxWidth().stylePanel(currentLook(), MaterialTheme.shapes.large).testTag("game_card_${game.id}").semantics { role = Role.Button },
     ) {
         Column(Modifier.padding(12.dp)) {
             Image(
@@ -334,8 +341,8 @@ private fun GameRow(game: GameDefinition, best: String?, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().testTag("game_row_${game.id}").semantics { role = Role.Button },
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.fillMaxWidth().stylePanel(currentLook(), MaterialTheme.shapes.large).testTag("game_row_${game.id}").semantics { role = Role.Button },
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(

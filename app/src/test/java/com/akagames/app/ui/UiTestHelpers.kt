@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
@@ -62,4 +63,6 @@ fun ComposeTestRule.openFromMenu(label: String) {
 /** Scrolls the Settings list to the row with [text]. */
 fun ComposeTestRule.scrollSettingsTo(text: String, substring: Boolean = false) {
     onNodeWithTag("settings_list").performScrollToNode(androidx.compose.ui.test.hasText(text, substring = substring))
+    // A tall category is one list item, so also scroll within it to the row itself.
+    onNodeWithText(text, substring = substring).performScrollTo()
 }

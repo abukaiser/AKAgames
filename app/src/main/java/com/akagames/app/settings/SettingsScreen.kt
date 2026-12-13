@@ -3,6 +3,7 @@ package com.akagames.app.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -65,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -79,7 +83,14 @@ import com.akagames.app.bestText
 import com.akagames.app.data.AppSettings
 import com.akagames.app.data.LibraryLayout
 import com.akagames.app.data.ThemeMode
+import com.akagames.app.about.DeveloperAvatar
+import com.akagames.app.theme.AppFont
+import com.akagames.app.theme.ColorTheme
+import com.akagames.app.theme.FontSizes
+import com.akagames.app.theme.InterfaceStyle
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.AppLogo
 import com.akagames.app.ui.MenuRoutes
 import com.akagames.app.ui.SettingsSection
@@ -169,15 +180,43 @@ fun SettingsScreen(
                 item {
                     Box(Modifier.widthIn(max = 640.dp)) {
                         SettingsCategory(Icons.Filled.Palette, "Appearance") {
-                            ChoiceBlock(Icons.Filled.DarkMode, "Theme", "Light, dark or follow the phone") {
+                            ChoiceBlock(Icons.Filled.DarkMode, "Light or dark", "Follow system matches your phone's setting") {
                                 listOf(
-                                    Triple(ThemeMode.Light, "Light", Icons.Filled.LightMode),
-                                    Triple(ThemeMode.Dark, "Dark", Icons.Filled.DarkMode),
-                                    Triple(ThemeMode.System, "System", Icons.Filled.PhoneAndroid),
+                                    Triple(ThemeMode.Light, "Light mode", Icons.Filled.LightMode),
+                                    Triple(ThemeMode.Dark, "Dark mode", Icons.Filled.DarkMode),
+                                    Triple(ThemeMode.System, "Follow system", Icons.Filled.PhoneAndroid),
                                 ).forEach { (mode, label, icon) ->
                                     ChoiceChip(label, settings.themeMode == mode, { scope.launch { store.setThemeMode(mode) } }, icon)
                                 }
                             }
+                            RowDivider()
+                            val style = settings.interfaceStyle
+                            ChoiceBlock(Icons.Filled.AutoAwesome, "Interface style", "${style.label}: ${style.blurb}") {
+                                InterfaceStyle.entries.forEach { option ->
+                                    StyleTile(option, settings.colorTheme, style == option) {
+                                        scope.launch { store.setInterfaceStyle(option) }
+                                    }
+                                }
+                            }
+                            RowDivider()
+                            ChoiceBlock(Icons.Filled.ColorLens, "Color theme", "Accent colors for menus, buttons and highlights") {
+                                ColorTheme.entries.forEach { theme ->
+                                    ColorThemeChip(theme, settings.colorTheme == theme) { scope.launch { store.setColorTheme(theme) } }
+                                }
+                            }
+                            RowDivider()
+                            ChoiceBlock(Icons.Filled.FontDownload, "Font") {
+                                AppFont.entries.forEach { font ->
+                                    FontChip(font, settings.font == font) { scope.launch { store.setFont(font) } }
+                                }
+                            }
+                            RowDivider()
+                            ChoiceBlock(Icons.Filled.FormatSize, "Font size", "Adds to your phone's own text size") {
+                                FontSizes.STEPS.forEach { percent ->
+                                    ChoiceChip("$percent%", settings.fontSize == percent, { scope.launch { store.setFontSize(percent) } })
+                                }
+                            }
+                            TextPreview()
                             RowDivider()
                             SwitchRow(
                                 Icons.Filled.Animation, "Reduce animations",
@@ -190,11 +229,15 @@ fun SettingsScreen(
                 item {
                     Box(Modifier.widthIn(max = 640.dp)) {
                         SettingsCategory(Icons.Filled.SportsEsports, "Games") {
-                            ChoiceBlock(Icons.Filled.ViewModule, "Game library layout", "How games are shown on the home screen") {
-                                ChoiceChip("Grid", settings.libraryLayout == LibraryLayout.Grid, {
+                            ChoiceBlock(
+                                Icons.Filled.ViewModule,
+                                "Default layout",
+                                "How the game library is shown. You can also switch it from the library's top bar.",
+                            ) {
+                                ChoiceChip("Grid view", settings.libraryLayout == LibraryLayout.Grid, {
                                     scope.launch { store.setLibraryLayout(LibraryLayout.Grid) }
                                 }, Icons.Filled.GridView)
-                                ChoiceChip("List", settings.libraryLayout == LibraryLayout.List, {
+                                ChoiceChip("List view", settings.libraryLayout == LibraryLayout.List, {
                                     scope.launch { store.setLibraryLayout(LibraryLayout.List) }
                                 }, Icons.AutoMirrored.Filled.ViewList)
                             }
@@ -320,39 +363,50 @@ private fun RecordRow(game: GameDefinition, best: String?) {
     }
 }
 
-/** The card at the top: logo, version and developer on the hero gradient. */
+/** The card at the top: the developer's photo, the app logo, version and what the About page has. */
 @Composable
 private fun AboutCard(onClick: () -> Unit) {
-    val dark = LocalDarkTheme.current
-    val gradient = if (dark) {
-        listOf(Color(0xFF1C2550), Color(0xFF33276B))
-    } else {
-        listOf(Color(0xFF0E7490), Color(0xFF6D28D9))
-    }
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    val look = currentLook()
     Row(
         Modifier
             .padding(top = 8.dp)
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(gradient))
+            .stylePanel(look, shape)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.22f), colors.secondary.copy(alpha = 0.16f))),
+            )
+            .border(1.dp, colors.primary.copy(alpha = 0.35f), shape)
             .clickable(onClickLabel = "About AKAgames & the developer", onClick = onClick)
-            .padding(14.dp),
+            .padding(14.dp)
+            .testTag("about_card"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppLogo(56.dp)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text("AKAgames", style = MaterialTheme.typography.titleLarge, color = Color.White)
+        DeveloperAvatar(64.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppLogo(22.dp, Modifier.padding(end = 8.dp))
+                Text(
+                    "About AKAgames & the developer",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
             Text(
-                "Version ${BuildConfig.VERSION_NAME} • Developed by ${DeveloperInfo.NAME}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                "Version ${BuildConfig.VERSION_NAME} • Developed by: ${DeveloperInfo.NAME}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface.copy(alpha = 0.9f),
+                modifier = Modifier.padding(top = 2.dp),
             )
             Text(
-                "Seven classic games, offline and ad-free",
+                "What the app does, privacy and how to contact the developer",
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = colors.onSurfaceVariant,
             )
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.85f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
     }
 }
