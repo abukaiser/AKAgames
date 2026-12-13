@@ -1,3 +1,8 @@
+## 1.1.16
+- Highway Dash, City Missions: six more cars in the garage, for ten in all. City Hatch (800 coins), Courier Van (1,200), Sedan (1,500), Pickup (2,000), Taxi (3,000) and Coupé (4,000) join Street GT, Volt, Phantom and Formula.
+- Each new car drives its own way. The hatch is nimble and thrifty, the van and pickup shrug off knocks, the taxi is quick off the mark, and the coupé is the fastest car before the supercars.
+- Every car has its own upgrades. The garage list now shows each car in 3D, and the cockpit view shows the bonnet of whichever car you drive.
+
 ## 1.1.15
 - Highway Dash, City Missions: your garage now has four new cars: Street GT (free), Volt, Phantom and Formula. Each one is a 3D car with its own paint job, spinning alloy wheels, and glowing brake and head lights.
 - The cars in town traffic and the car parks are new too: smooth, glossy bodies that reflect the sky, with tinted glass, light bars and alloy wheels.

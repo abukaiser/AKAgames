@@ -278,7 +278,7 @@ class LayoutTest {
         // The garage: buy the saloon and an upgrade.
         compose.onNodeWithTag("racer_mode_garage").performClick()
         compose.waitForTag("city_garage")
-        compose.onNodeWithTag("city_car_Volt").performClick()
+        compose.onNodeWithTag("city_car_Volt").performScrollTo().performClick()
         compose.onNodeWithTag("city_buy").performClick()
         compose.waitUntil(5_000) { compose.hasText("You're driving this") }
         compose.onNodeWithTag("city_upgrade_Engine").performScrollTo().performClick()

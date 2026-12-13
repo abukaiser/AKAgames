@@ -21,14 +21,26 @@ enum class CityCar(
     val width: Float,
     /** The main colour, for the map, the bonnet in the cockpit and the icons. */
     val paint: Long,
+    /** The 3D body: a town-car shape (0 hatchback, 1 saloon, 2 pickup, 3 cab, 4 coupé, 5 van), or [PICTURE] for a car drawn from its picture. */
+    val body: Int = PICTURE,
 ) {
     Gt("Street GT", 0, 34f, 5.2f, 8.6f, 1.05f, 0.95f, 0.9f, 4.4f, 2.05f, 0xFFEA6A1F),
+    Compact("City Hatch", 800, 32f, 5.0f, 8.4f, 1.12f, 0.8f, 1.0f, 3.9f, 1.8f, 0xFFDC2626, body = 0),
+    Courier("Courier Van", 1200, 30f, 4.4f, 8.0f, 0.9f, 1.2f, 0.55f, 5.0f, 2.0f, 0xFFF1F5F9, body = 5),
+    Sedan("Sedan", 1500, 36f, 5.6f, 9.0f, 1.05f, 1.0f, 0.95f, 4.5f, 1.85f, 0xFF1E40AF, body = 1),
+    Ranger("Pickup", 2000, 35f, 5.4f, 8.6f, 0.95f, 1.25f, 0.6f, 5.0f, 1.95f, 0xFFB45309, body = 2),
     Volt("Volt", 2500, 40f, 6.2f, 9.4f, 1.1f, 1.05f, 1.0f, 4.5f, 2.15f, 0xFF1D4ED8),
+    Taxi("Taxi", 3000, 38f, 6.0f, 9.4f, 1.12f, 0.9f, 0.85f, 4.5f, 1.85f, 0xFFFACC15, body = 3),
+    Coupe("Coupé", 4000, 44f, 6.8f, 10f, 1.18f, 1.15f, 1.05f, 4.3f, 1.9f, 0xFF0D9488, body = 4),
     Phantom("Phantom", 5500, 45f, 7.0f, 10.2f, 1.16f, 1.15f, 1.05f, 4.6f, 2.1f, 0xFFE9E6F2),
     Formula("Formula", 9000, 52f, 8.2f, 11.5f, 1.28f, 1.3f, 1.25f, 4.8f, 2.05f, 0xFFA3E635),
     ;
 
+    val fromPicture get() = body == PICTURE
+
     companion object {
+        const val PICTURE = -1
+
         /** Saves from before these cars map to the nearest new one. */
         private val LEGACY = mapOf("Hatch" to Gt, "Saloon" to Volt, "Pickup" to Volt, "Cab" to Phantom, "Sports" to Formula)
 
