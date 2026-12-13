@@ -1,5 +1,7 @@
 package com.akagames.app.games.numberslide
 
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -86,11 +88,12 @@ private fun Board(game: SlideState, accent: Color, side: Dp, onTap: (Int) -> Uni
     val cell = (side - padding * 2 - gap * 2) / 3
     val density = LocalDensity.current
     val reduced = LocalReducedMotion.current
+    val look = currentLook()
     Box(
         Modifier
             .size(side)
             .testTag("slide_board")
-            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large),
+            .stylePanel(look, MaterialTheme.shapes.large, accent = accent),
     ) {
         for (value in 1..8) key(value) {
             val index = game.tiles.indexOf(value)
@@ -110,12 +113,19 @@ private fun Board(game: SlideState, accent: Color, side: Dp, onTap: (Int) -> Uni
                 onClick = { onTap(index) },
                 enabled = movable,
                 shape = MaterialTheme.shapes.medium,
-                color = if (inPlace) accent else accent.copy(alpha = 0.55f),
+                color = Color.Transparent,
                 contentColor = onAccentColor(),
                 border = if (movable) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)) else null,
                 modifier = Modifier
                     .offset { offset }
                     .size(cell)
+                    .stylePanel(
+                        look,
+                        MaterialTheme.shapes.medium,
+                        base = if (inPlace) accent else accent.copy(alpha = 0.55f),
+                        accent = accent,
+                        solid = true,
+                    )
                     .testTag("slide_tile_$value")
                     .semantics {
                         contentDescription = "Tile $value, row ${row + 1}, column ${col + 1}" + if (movable) ", can move" else ""

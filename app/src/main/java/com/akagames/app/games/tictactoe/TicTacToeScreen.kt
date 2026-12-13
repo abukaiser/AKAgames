@@ -1,5 +1,7 @@
 package com.akagames.app.games.tictactoe
 
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -184,10 +186,12 @@ private fun Cell(
         onClick = onTap,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = container,
+        color = Color.Transparent,
+        contentColor = colors.onSurface,
         border = if (highlighted) BorderStroke(3.dp, accent) else null,
         modifier = modifier
             .aspectRatio(1f)
+            .stylePanel(currentLook(), MaterialTheme.shapes.medium, base = container, accent = accent)
             .testTag("ttt_cell_$index")
             .semantics { contentDescription = label },
     ) {

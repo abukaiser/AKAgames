@@ -1,5 +1,7 @@
 package com.akagames.app.games.blocks
 
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -444,6 +446,7 @@ private fun LevelPicker(pack: BlocksPack, prefs: Map<String, String>, accent: Co
         Spacer(Modifier.size(8.dp))
         val levels = BlocksLevels.inPack(pack)
         val columns = 4
+        val look = currentLook()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             levels.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -454,11 +457,18 @@ private fun LevelPicker(pack: BlocksPack, prefs: Map<String, String>, accent: Co
                             onClick = { onPlay(level) },
                             enabled = open,
                             shape = RoundedCornerShape(8.dp),
-                            color = if (stars > 0) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
+                            color = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, if (open) accent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
+                                .stylePanel(
+                                    look,
+                                    RoundedCornerShape(8.dp),
+                                    base = if (stars > 0) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
+                                    accent = accent,
+                                )
                                 .testTag("blocks_level_${pack.name}_${level.number}")
                                 .semantics {
                                     contentDescription = "${pack.label} level ${level.number}" +

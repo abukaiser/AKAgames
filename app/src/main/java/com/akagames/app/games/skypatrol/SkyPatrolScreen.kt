@@ -1,5 +1,7 @@
 package com.akagames.app.games.skypatrol
 
+import com.akagames.app.theme.stylePanel
+import com.akagames.app.theme.currentLook
 import com.akagames.app.theme.Inter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
@@ -312,8 +314,8 @@ private fun SkyHud(game: SkyState, best: Int, accent: Color, onBack: () -> Unit,
 private fun HudBox(label: String, value: String, color: Color, modifier: Modifier) {
     Column(
         modifier
+            .stylePanel(currentLook(), RoundedCornerShape(8.dp), accent = color)
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 2.dp, vertical = 3.dp)
             .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -530,10 +532,22 @@ internal fun Sky(
         if (overlay != null) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = if (warning) Color(0xE6991B1B) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+                color = if (warning) Color(0xE6991B1B) else Color.Transparent,
                 contentColor = if (warning) Color.White else MaterialTheme.colorScheme.onSurface,
                 border = if (warning) BorderStroke(2.dp, Color(0xFFFCA5A5)) else null,
-                modifier = Modifier.align(Alignment.Center).testTag("sky_banner"),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .then(
+                        if (warning) Modifier
+                        else Modifier.stylePanel(
+                            currentLook(),
+                            MaterialTheme.shapes.medium,
+                            base = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+                            accent = accent,
+                            solid = true,
+                        ),
+                    )
+                    .testTag("sky_banner"),
             ) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(overlay, style = MaterialTheme.typography.headlineSmall, fontWeight = if (warning) FontWeight.ExtraBold else null)

@@ -1,5 +1,10 @@
 package com.akagames.app.games.spades
 
+import com.akagames.app.theme.stylePanel
+import com.akagames.app.theme.darkLook
+import com.akagames.app.theme.InterfaceStyle
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.composed
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -355,6 +360,19 @@ private val Gold = Color(0xFFF2C94C)
 private val Ink = Color(0xFF111827)
 private val PanelBg = Color(0xFF081329).copy(alpha = 0.84f)
 private val PanelEdge = Color.White.copy(alpha = 0.2f)
+
+/**
+ * A dark panel on the table. Flat keeps the original look; the other interface styles draw it their
+ * own way, and a highlighted edge (the player to act, gold buttons) is kept on top.
+ */
+private fun Modifier.tablePanel(shape: Shape, width: Dp = 1.dp, edge: Color = PanelEdge): Modifier = composed {
+    val look = darkLook()
+    if (look.style == InterfaceStyle.Flat) {
+        background(PanelBg, shape).border(width, edge, shape)
+    } else {
+        stylePanel(look, shape, base = PanelBg).then(if (edge != PanelEdge) Modifier.border(width, edge, shape) else Modifier)
+    }
+}
 private val UsColor = Color(0xFF4F8EF7)
 private val ThemColor = Color(0xFFE5484D)
 /** Dark blue behind the computer players' portraits, grey behind your silhouette. */
@@ -420,9 +438,8 @@ private fun Lobby(
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier
+                    .tablePanel(RoundedCornerShape(8.dp), 1.dp, PanelEdge)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(PanelBg)
-                    .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "Difficulty: $difficulty stars" },
                 verticalAlignment = Alignment.CenterVertically,
@@ -449,9 +466,8 @@ private fun LobbySeat(label: String, player: Player, face: Dp, button: String, t
     Column(
         Modifier
             .width(face + 48.dp)
+            .tablePanel(RoundedCornerShape(8.dp), 1.dp, PanelEdge)
             .clip(RoundedCornerShape(8.dp))
-            .background(PanelBg)
-            .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -503,9 +519,8 @@ private fun RoundIconButton(icon: ImageVector?, description: String, onClick: ()
     Box(
         Modifier
             .size(48.dp)
+            .tablePanel(CircleShape, 1.dp, PanelEdge)
             .clip(CircleShape)
-            .background(PanelBg)
-            .border(1.dp, PanelEdge, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -520,9 +535,8 @@ private fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = M
     Box(
         modifier
             .heightIn(min = 48.dp)
+            .tablePanel(RoundedCornerShape(8.dp), 1.dp, Gold.copy(alpha = 0.6f))
             .clip(RoundedCornerShape(8.dp))
-            .background(PanelBg)
-            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -748,9 +762,8 @@ private fun SeatPanel(
                     scaleX = pop.value
                     scaleY = pop.value
                 }
+                .tablePanel(RoundedCornerShape(8.dp), if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge)
                 .clip(RoundedCornerShape(8.dp))
-                .background(PanelBg)
-                .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(8.dp))
                 .padding(5.dp)
                 .semantics(mergeDescendants = true) {},
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -832,10 +845,9 @@ private fun ScorePanel(title: String, game: SpadesState, team: Int, width: Dp) {
     Column(
         Modifier
             .width(width)
+            .tablePanel(RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
-            .background(PanelBg)
             .drawBehind { drawRect(color, size = Size(size.width, 3.dp.toPx())) }
-            .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 5.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title $score, ${game.bags[team]} bags" },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -884,9 +896,8 @@ private fun YouBar(you: Player, game: SpadesState, active: Boolean, modifier: Mo
     Row(
         modifier
             .padding(bottom = 4.dp)
+            .tablePanel(RoundedCornerShape(8.dp), if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge)
             .clip(RoundedCornerShape(8.dp))
-            .background(PanelBg)
-            .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -959,15 +970,20 @@ private fun StatusPill(text: String, modifier: Modifier) {
 /** A dark panel with a gold edge and a gold title, used for the bid grid and the hand results. */
 @Composable
 private fun Panel(title: String, modifier: Modifier, content: @Composable () -> Unit) {
+    val look = darkLook()
+    val flat = look.style == InterfaceStyle.Flat
     Surface(
-        modifier = modifier,
+        modifier = if (flat) modifier else modifier.stylePanel(look, RoundedCornerShape(8.dp), base = Color(0xFF12244A), solid = true),
         shape = RoundedCornerShape(8.dp),
         color = Color.Transparent,
         contentColor = Color.White,
         border = BorderStroke(1.5.dp, Gold.copy(alpha = 0.7f)),
         shadowElevation = 10.dp,
     ) {
-        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B3462), Color(0xFF0A1630)))), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            if (flat) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B3462), Color(0xFF0A1630)))) else Modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(title, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(21.dp), maxLines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp).semantics { heading() })
             Box(Modifier.fillMaxWidth().height(1.dp).background(Gold.copy(alpha = 0.4f)))
             content()

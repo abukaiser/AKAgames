@@ -1,5 +1,7 @@
 package com.akagames.app.games.memory
 
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -118,11 +120,13 @@ private fun CardTile(index: Int, card: MemoryCard, enabled: Boolean, accent: Col
         else -> "face down"
     }
     val colors = MaterialTheme.colorScheme
+    val look = currentLook()
     Surface(
         onClick = onTap,
         enabled = enabled && !card.faceUp && !card.matched,
         shape = MaterialTheme.shapes.small,
-        color = if (showingFace) colors.surfaceContainerHighest else accent.copy(alpha = 0.85f),
+        color = Color.Transparent,
+        contentColor = colors.onSurface,
         border = if (card.matched) BorderStroke(2.dp, accent) else null,
         modifier = modifier
             .testTag("memory_card_$index")
@@ -130,7 +134,13 @@ private fun CardTile(index: Int, card: MemoryCard, enabled: Boolean, accent: Col
             .graphicsLayer {
                 rotationY = rotation
                 cameraDistance = 12f * density
-            },
+            }
+            .stylePanel(
+                look,
+                MaterialTheme.shapes.small,
+                base = if (showingFace) colors.surfaceContainerHighest else accent.copy(alpha = 0.85f),
+                accent = accent,
+            ),
     ) {
         Box(
             Modifier

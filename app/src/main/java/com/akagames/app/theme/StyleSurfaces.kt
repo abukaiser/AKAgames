@@ -1,10 +1,13 @@
 package com.akagames.app.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,9 +40,21 @@ val LocalInterfaceStyle = staticCompositionLocalOf { InterfaceStyle.Flat }
 @Immutable
 data class Look(val style: InterfaceStyle, val colors: ColorScheme, val dark: Boolean)
 
+/** The chosen [ColorTheme], for panels that are always dark whatever the light or dark setting. */
+val LocalColorTheme = staticCompositionLocalOf { ColorTheme.AkaGames }
+
 @Composable
 fun currentLook(style: InterfaceStyle = LocalInterfaceStyle.current): Look =
     Look(style, MaterialTheme.colorScheme, LocalDarkTheme.current)
+
+/** The look for game panels that are always dark (game menus, table panels, racing HUD). */
+@Composable
+fun darkLook(): Look {
+    val style = LocalInterfaceStyle.current
+    val theme = LocalColorTheme.current
+    val colors = remember(style, theme) { appColorScheme(true, theme, style) }
+    return Look(style, colors, dark = true)
+}
 
 /** The screen behind everything: solid for Flat, glows for Aurora and Glass, a sheen for Metal, and so on. */
 @Composable
@@ -102,8 +118,17 @@ private fun DrawScope.glow(color: Color, center: Offset, radius: Float) {
  * A card or box in the chosen style. Use it in place of a background, with a transparent container on
  * Card or Surface so the style shows through.
  */
-fun Modifier.stylePanel(look: Look, shape: Shape, base: Color = look.colors.surfaceContainer): Modifier = drawWithCache {
+fun Modifier.stylePanel(
+    look: Look,
+    shape: Shape,
+    base: Color = look.colors.surfaceContainer,
+    /** The glow and edge color for Neon and Aurora; a game passes its own accent. */
+    accent: Color = look.colors.primary,
+    /** Panels drawn over a game (results, menus) stay nearly opaque in the Glass style. */
+    solid: Boolean = false,
+): Modifier = drawWithCache {
     val c = look.colors
+    val second = if (accent == c.primary) c.secondary else accent
     val dark = look.dark
     val outline = shape.createOutline(size, layoutDirection, this)
     val px1 = 1.dp.toPx()
@@ -132,7 +157,9 @@ fun Modifier.stylePanel(look: Look, shape: Shape, base: Color = look.colors.surf
                 )
             }
             InterfaceStyle.Glass -> {
-                drawOutline(outline, if (dark) base.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f))
+                val fill = if (solid) 0.9f else if (dark) 0.55f else 0.62f
+                val tint = if (dark) base else lerp(base, Color.White, 0.3f)
+                drawOutline(outline, tint.copy(alpha = base.alpha * fill))
                 drawOutline(
                     outline,
                     Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.10f else 0.5f), Color.Transparent)),
@@ -147,24 +174,25 @@ fun Modifier.stylePanel(look: Look, shape: Shape, base: Color = look.colors.surf
                 drawOutline(
                     outline,
                     Brush.linearGradient(
-                        listOf(lerp(base, c.primary, 0.14f), base, lerp(base, c.secondary, 0.16f)),
+                        listOf(lerp(base, accent, 0.14f), base, lerp(base, second, 0.16f)),
                         Offset.Zero, Offset(size.width, size.height),
                     ),
                 )
                 drawOutline(
                     outline,
                     Brush.linearGradient(
-                        listOf(c.primary.copy(alpha = 0.5f), c.secondary.copy(alpha = 0.4f)),
+                        listOf(accent.copy(alpha = 0.5f), second.copy(alpha = 0.4f)),
                         Offset.Zero, Offset(size.width, size.height),
                     ),
                     style = Stroke(px1),
                 )
             }
             InterfaceStyle.Neon -> {
-                val glow = c.primary
+                val glow = accent
                 drawOutline(outline, glow.copy(alpha = 0.10f), style = Stroke(px1 * 7))
                 drawOutline(outline, glow.copy(alpha = 0.18f), style = Stroke(px1 * 4))
-                drawOutline(outline, if (dark) lerp(base, Color.Black, 0.35f) else base)
+                // Dark panels go deeper so the glow stands out; bright tiles keep their color so digits stay readable.
+                drawOutline(outline, if (dark && base.luminance() < 0.2f) lerp(base, Color.Black, 0.35f) else base)
                 drawOutline(outline, glow.copy(alpha = 0.9f), style = Stroke(px1 * 1.5f))
             }
             InterfaceStyle.Carbon -> {
@@ -204,3 +232,17 @@ private fun carbonBrush(density: Density, base: Color, dark: Boolean, cell: Dp):
     cell(1, 1, vertical = false)
     return ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
 }
+
+/**
+ * A dark panel over a game scene (scores, buttons, start and pause cards). Flat keeps the plain
+ * [base] fill with a thin [edge]; the other styles draw it their own way and stay readable over the scene.
+ */
+fun Modifier.hudPanel(
+    look: Look,
+    shape: Shape,
+    base: Color,
+    edge: Color = Color.White.copy(alpha = 0.14f),
+    accent: Color = look.colors.primary,
+): Modifier =
+    if (look.style == InterfaceStyle.Flat) background(base, shape).border(1.dp, edge, shape)
+    else stylePanel(look, shape, base = base, accent = accent, solid = true)

@@ -1,3 +1,8 @@
+## 1.1.12
+- The interface style now reaches into the games. Metal, Glass, Aurora, Neon and Carbon restyle the game backgrounds and the score boxes, Tic-Tac-Toe squares, Memory cards, Number Slide tiles, Block Escape levels and result panels.
+- It also reaches the Spades table panels, the bid and hand panels, the Highway Dash dashboard and start and crash cards, the Sky Patrol score boxes and banners, and every in-game settings popup.
+- Flat keeps the original look.
+
 ## 1.1.11
 - New Appearance settings. Interface style: pick Metal, Flat, Glass, Aurora, Neon or Carbon. Each one changes how the panels, cards and the screen behind them look.
 - Color theme: AKAgames, AKAgames red, Steel blue, Ocean, Emerald, Amber, Sunset, Rose, Violet or Black (AMOLED), in light or dark mode.
