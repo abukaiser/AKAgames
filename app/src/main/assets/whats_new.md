@@ -1,3 +1,7 @@
+## 1.1.18
+- A new app icon: the pink AKAgames "A" with a game controller. It shows on your home screen, in the app's header, in Settings and on the About page, and Android 13's themed icons get a matching one-colour version.
+- The About page now lists Moto Rush.
+
 ## 1.1.17
 - New game: Moto Rush. Ride a motorbike through highway traffic, seen over your own handlebars, with working mirrors, gloves and a speedo, or from a camera behind the bike. The bike leans into every turn.
 - Three ways to ride: Endless, Two-way (the left lanes come towards you, and riding there scores double) and Time trial (reach each checkpoint before the clock runs out). Each has its own best score.
