@@ -1,3 +1,7 @@
+## 1.1.13
+- Spades: the interface style now covers the table background too. Metal adds a brushed sheen, Glass a frosted glow, Aurora northern lights, Neon a glowing grid and rim, and Carbon a carbon-fibre weave. It works over the Night, Stone, Wood and Felt tables.
+- Flat keeps the tables as they were. The background preview in the Spades settings shows the style as well.
+
 ## 1.1.12
 - The interface style now reaches into the games. Metal, Glass, Aurora, Neon and Carbon restyle the game backgrounds and the score boxes, Tic-Tac-Toe squares, Memory cards, Number Slide tiles, Block Escape levels and result panels.
 - It also reaches the Spades table panels, the bid and hand panels, the Highway Dash dashboard and start and crash cards, the Sky Patrol score boxes and banners, and every in-game settings popup.

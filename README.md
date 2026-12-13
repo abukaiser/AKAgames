@@ -29,7 +29,7 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
 - **Lifecycle:** each game's state lives in a view model scoped to its screen. The round survives brief backgrounding. Sky Patrol and Highway Dash pause when the app leaves the foreground and stays paused until you press Resume. Timers and computer moves are cancelled on restart and when you leave the game.
 - **⋮ menu:** the home screen's ⋮ button opens Settings, or jumps straight to its Appearance, Games, Game records or Updates section, or to About.
 - **Settings:** grouped into categories, each with an accent badge and its rows on one card:
-  - *Appearance:* Light mode, Dark mode or Follow system (the default); **Interface style** (Metal, Flat, Glass, Aurora, Neon, Carbon; Flat is the original look), applied to the menus and inside every game; **Color theme** (ten accent palettes including Black (AMOLED)); **Font** (Inter, System, Serif, Monospace, Condensed, Handwriting); **Font size** (85% to 150% of the phone's text size) with a live preview; and **Reduce animations**.
+  - *Appearance:* Light mode, Dark mode or Follow system (the default); **Interface style** (Metal, Flat, Glass, Aurora, Neon, Carbon; Flat is the original look), applied to the menus and inside every game, including the Spades table background; **Color theme** (ten accent palettes including Black (AMOLED)); **Font** (Inter, System, Serif, Monospace, Condensed, Handwriting); **Font size** (85% to 150% of the phone's text size) with a live preview; and **Reduce animations**.
   - *Games:* the library's default layout (Grid view or List view), **Vibration** (a light tap when you touch a board, a buzz when a round ends) and **Confirm before leaving a round**.
   - *Game records:* every game's personal best, and **Reset game records** with confirmation. Resetting clears bests and the recent game but keeps all settings. Records and settings are stored in two separate DataStore files.
   - *Updates:* **Check for updates** and **Version history**.
@@ -233,7 +233,7 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 189 JVM tests:
+`./gradlew testDebugUnitTest` runs 190 JVM tests:
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart.

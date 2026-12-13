@@ -1,8 +1,9 @@
 package com.akagames.app.games.spades
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -11,23 +12,38 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
+import com.akagames.app.theme.InterfaceStyle
+import com.akagames.app.theme.carbonBrush
+import com.akagames.app.theme.darkLook
+import com.akagames.app.theme.styleFinish
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** The picture behind the table: painted in code, the same every time for a given size. */
+/**
+ * The picture behind the table: painted in code, the same every time for a given size. The app's
+ * interface style is laid over it (Flat leaves it as painted).
+ */
 @Composable
 internal fun TableBackdrop(background: TableBackground, modifier: Modifier) {
-    Canvas(modifier) {
-        when (background) {
-            TableBackground.Night -> night()
-            TableBackground.Stone -> stone()
-            TableBackground.Wood -> wood()
-            TableBackground.Felt -> felt()
-        }
-        // A soft pool of light in the middle and darker edges.
-        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), center, size.minDimension * 0.6f))
-        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)), center, size.maxDimension * 0.75f))
-    }
+    val look = darkLook()
+    Spacer(
+        modifier.drawWithCache {
+            val carbon = if (look.style == InterfaceStyle.Carbon) carbonBrush(this, Color(0xFF16181C), true, 4.dp) else null
+            onDrawBehind {
+                when (background) {
+                    TableBackground.Night -> night()
+                    TableBackground.Stone -> stone()
+                    TableBackground.Wood -> wood()
+                    TableBackground.Felt -> felt()
+                }
+                styleFinish(look, carbon)
+                // A soft pool of light in the middle and darker edges.
+                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), center, size.minDimension * 0.6f))
+                drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)), center, size.maxDimension * 0.75f))
+            }
+        },
+    )
 }
 
 private fun DrawScope.night() {
