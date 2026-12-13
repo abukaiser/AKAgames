@@ -38,6 +38,9 @@ internal val WinGlow = Color(0xFFFFD54A)
 /** Height to width of every card. */
 internal const val CARD_RATIO = 1.42f
 
+/** The corner radius of every card, like the app's boxes and popups. */
+private val CARD_CORNER = 8.dp
+
 /**
  * A playing card. Classic: the rank and suit in two corners, the number cards' pips in the usual
  * patterns, and an original double-ended picture on the jack, queen and king. Big index: a large
@@ -54,10 +57,10 @@ internal fun CardFace(
 ) {
     val measurer = rememberTextMeasurer()
     val ink = if (card.suit.red) CardRed else CardBlack
-    Canvas(modifier.shadow(if (dimmed) 1.dp else 3.dp, RoundedCornerShape(8), clip = false)) {
+    Canvas(modifier.shadow(if (dimmed) 1.dp else 3.dp, RoundedCornerShape(CARD_CORNER), clip = false)) {
         val w = size.width
         val h = size.height
-        val r = CornerRadius(w * 0.08f)
+        val r = CornerRadius(CARD_CORNER.toPx())
         if (highlight) {
             // A soft golden glow outside the card.
             for (i in 3 downTo 1) {
@@ -298,7 +301,7 @@ private fun DrawScope.crown(box: Rect, left: Float, top: Float, bottom: Float, p
 /** The back of a card: a white edge around a lattice in the chosen colour, with a spade in the middle. */
 @Composable
 internal fun CardBack(color: CardBackColor, modifier: Modifier) {
-    Canvas(modifier.shadow(2.dp, RoundedCornerShape(8), clip = false)) { drawCardBack(color) }
+    Canvas(modifier.shadow(2.dp, RoundedCornerShape(CARD_CORNER), clip = false)) { drawCardBack(color) }
 }
 
 internal fun DrawScope.drawCardBack(color: CardBackColor) {
@@ -307,7 +310,7 @@ internal fun DrawScope.drawCardBack(color: CardBackColor) {
         CardBackColor.Red -> Color(0xFFC0303F) to Color(0xFF7D1622)
         CardBackColor.Green -> Color(0xFF237A55) to Color(0xFF0F4A31)
     }
-    val r = CornerRadius(size.minDimension * 0.1f)
+    val r = CornerRadius(CARD_CORNER.toPx())
     drawRoundRect(CardPaper, cornerRadius = r)
     drawRoundRect(CardEdge, cornerRadius = r, style = Stroke(1.dp.toPx()))
     val inset = size.minDimension * 0.08f

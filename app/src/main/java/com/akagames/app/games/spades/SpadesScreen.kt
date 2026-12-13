@@ -569,7 +569,7 @@ private class TableMetrics(val w: Dp, val h: Dp) {
     val youBar = 36.dp
     val trickW = minOf((w * 0.22f).coerceIn(56.dp, 112.dp), h * 0.13f)
     /** The top strip: the partner's panel, and the scores with Undo and Menu under them. */
-    val topBlock = maxOf(seatH + 6.dp, 132.dp)
+    val topBlock = maxOf(seatH + 6.dp, 148.dp)
     val trickH = trickW * CARD_RATIO
 }
 

@@ -1,3 +1,7 @@
+## 1.1.10
+- Spades: the playing cards now have the same 8px rounded corners as the rest of the app.
+- Spades: on narrow phones, the status line no longer slips under the Undo and Menu buttons.
+
 ## 1.1.9
 - A tidier, more consistent look: every panel, popup, settings row, switch, button and text box across the app now has the same gently rounded 8px corners.
 
