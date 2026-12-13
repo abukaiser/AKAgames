@@ -94,7 +94,7 @@ fun AppMenu(onNavigate: (String) -> Unit) {
     }
 }
 
-/** The AKAgames logo on its pink tile, as on the launcher icon. */
+/** The AKAgames logo on its cream tile, as on the launcher icon. */
 @Composable
 fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.22f)

@@ -1,3 +1,6 @@
+## 1.1.19
+- A refreshed app icon: the pink AKAgames "A" and game controller now sit on a light cream background, on your home screen, in the app's header, in Settings and on the About page.
+
 ## 1.1.18
 - A new app icon: the pink AKAgames "A" with a game controller. It shows on your home screen, in the app's header, in Settings and on the About page, and Android 13's themed icons get a matching one-colour version.
 - The About page now lists Moto Rush.
