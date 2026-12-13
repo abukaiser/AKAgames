@@ -1090,6 +1090,10 @@ internal class MotoRenderer : Scene3D(null) {
                     BikeStyle.Naked -> nakedBars(sim, w, h)
                     BikeStyle.Cruiser -> cruiserBars(sim, w, h)
                     BikeStyle.Scooter -> scooterBars(sim, w, h)
+                    BikeStyle.Trail -> trailBars(sim, w, h)
+                    BikeStyle.Cafe -> cafeBars(sim, w, h)
+                    BikeStyle.Adventure -> adventureBars(sim, w, h)
+                    BikeStyle.Touring -> touringBars(sim, w, h)
                 }
             }
         }
@@ -1337,6 +1341,176 @@ internal class MotoRenderer : Scene3D(null) {
         mirror(sim, Offset(w * 0.7f, h * 0.8f), Offset(w * 0.73f, h * 0.62f), h * 0.12f, h * 0.09f, false, Color(0xFF2A2D33), true)
         hand(Offset(w * 0.22f, h * 0.85f), w, h, false, accent, paint)
         hand(Offset(w * 0.78f, h * 0.85f), w, h, true, accent, paint)
+    }
+
+    /** A plastic hand guard ahead of the grip at [g]. */
+    private fun DrawScope.handGuard(g: Offset, w: Float, h: Float, right: Boolean, paint: Color) {
+        val sd = if (right) 1f else -1f
+        val guard = Path()
+        guard.moveTo(g.x - sd * w * 0.04f, g.y - h * 0.01f)
+        guard.cubicTo(g.x - sd * w * 0.03f, g.y - h * 0.12f, g.x + sd * w * 0.06f, g.y - h * 0.15f, g.x + sd * w * 0.09f, g.y - h * 0.08f)
+        guard.cubicTo(g.x + sd * w * 0.1f, g.y - h * 0.04f, g.x + sd * w * 0.08f, g.y, g.x + sd * w * 0.06f, g.y + h * 0.01f)
+        guard.close()
+        drawPath(guard, Brush.verticalGradient(listOf(light(paint.lighter(0.25f), 1f), light(paint.darker(0.6f), 1f)), startY = g.y - h * 0.15f, endY = g.y))
+        drawPath(guard, Color.Black.copy(alpha = 0.25f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+    }
+
+    private fun DrawScope.trailBars(sim: MotoSim, w: Float, h: Float) {
+        val paint = Color(sim.spec.bike.paint)
+        val accent = Color(sim.spec.bike.accent)
+        // A narrow tank between radiator shrouds.
+        val shroud = Path()
+        shroud.moveTo(w * 0.28f, h * 1.02f)
+        shroud.cubicTo(w * 0.3f, h * 0.93f, w * 0.38f, h * 0.88f, w * 0.44f, h * 0.88f)
+        shroud.lineTo(w * 0.56f, h * 0.88f)
+        shroud.cubicTo(w * 0.62f, h * 0.88f, w * 0.7f, h * 0.93f, w * 0.72f, h * 1.02f)
+        shroud.close()
+        drawPath(shroud, Brush.verticalGradient(listOf(light(paint.lighter(0.2f), 1f), light(paint.darker(0.55f), 1f)), startY = h * 0.88f, endY = h))
+        val tank = Path()
+        tank.moveTo(w * 0.4f, h * 1.02f)
+        tank.cubicTo(w * 0.42f, h * 0.93f, w * 0.46f, h * 0.9f, w * 0.5f, h * 0.9f)
+        tank.cubicTo(w * 0.54f, h * 0.9f, w * 0.58f, h * 0.93f, w * 0.6f, h * 1.02f)
+        tank.close()
+        drawPath(tank, Brush.radialGradient(listOf(light(Color.White.copy(alpha = 0.9f), 1f), light(Color(0xFFCBD5E1), 1f)), Offset(w * 0.48f, h * 0.93f), w * 0.12f))
+        // The back of the number board, and a small LCD on the clamp.
+        drawRoundRect(light(Color(0xFF15171B), 1f), Offset(w * 0.44f, h * 0.66f), Size(w * 0.12f, h * 0.13f), androidx.compose.ui.geometry.CornerRadius(h * 0.03f))
+        drawRoundRect(light(Color(0xFF2A2D33), 1f), Offset(w * 0.455f, h * 0.775f), Size(w * 0.09f, h * 0.055f), androidx.compose.ui.geometry.CornerRadius(h * 0.01f))
+        drawRoundRect(Color(0xFF9DB38A), Offset(w * 0.462f, h * 0.782f), Size(w * 0.076f, h * 0.041f), androidx.compose.ui.geometry.CornerRadius(h * 0.006f))
+        text(sim.kmh.toInt().toString(), w * 0.5f, h * 0.817f, h * 0.034f, android.graphics.Color.rgb(25, 35, 20))
+        // A wide, flat bar with a padded crossbar, hand guards and small round mirrors.
+        val bar = Color(0xFF3A3D44)
+        tubeLine(Offset(w * 0.5f, h * 0.85f), Offset(w * 0.32f, h * 0.84f), h * 0.03f, bar)
+        tubeLine(Offset(w * 0.32f, h * 0.84f), Offset(w * 0.13f, h * 0.79f), h * 0.03f, bar)
+        tubeLine(Offset(w * 0.5f, h * 0.85f), Offset(w * 0.68f, h * 0.84f), h * 0.03f, bar)
+        tubeLine(Offset(w * 0.68f, h * 0.84f), Offset(w * 0.87f, h * 0.79f), h * 0.03f, bar)
+        drawRoundRect(light(accent, 1f), Offset(w * 0.43f, h * 0.835f), Size(w * 0.14f, h * 0.035f), androidx.compose.ui.geometry.CornerRadius(h * 0.017f))
+        mirror(sim, Offset(w * 0.3f, h * 0.83f), Offset(w * 0.26f, h * 0.63f), h * 0.1f, h * 0.08f, true, Color(0xFF22252B), false)
+        mirror(sim, Offset(w * 0.7f, h * 0.83f), Offset(w * 0.74f, h * 0.63f), h * 0.1f, h * 0.08f, true, Color(0xFF22252B), true)
+        handGuard(Offset(w * 0.14f, h * 0.79f), w, h, false, paint)
+        handGuard(Offset(w * 0.86f, h * 0.79f), w, h, true, paint)
+        hand(Offset(w * 0.14f, h * 0.79f), w, h, false, accent, paint)
+        hand(Offset(w * 0.86f, h * 0.79f), w, h, true, accent, paint)
+    }
+
+    private fun DrawScope.cafeBars(sim: MotoSim, w: Float, h: Float) {
+        val paint = Color(sim.spec.bike.paint)
+        val accent = Color(sim.spec.bike.accent)
+        val chrome = Color(0xFFC9CED6)
+        // A long tank with a racing stripe and a chrome filler cap.
+        val tank = Path()
+        tank.moveTo(w * 0.3f, h * 1.02f)
+        tank.cubicTo(w * 0.35f, h * 0.9f, w * 0.44f, h * 0.87f, w * 0.5f, h * 0.87f)
+        tank.cubicTo(w * 0.56f, h * 0.87f, w * 0.65f, h * 0.9f, w * 0.7f, h * 1.02f)
+        tank.close()
+        drawPath(tank, Brush.radialGradient(listOf(light(paint.lighter(0.4f), 1f), light(paint.darker(0.45f), 1f)), Offset(w * 0.46f, h * 0.9f), w * 0.22f))
+        val stripe = Path()
+        stripe.moveTo(w * 0.485f, h * 1.02f)
+        stripe.lineTo(w * 0.49f, h * 0.875f)
+        stripe.lineTo(w * 0.51f, h * 0.875f)
+        stripe.lineTo(w * 0.515f, h * 1.02f)
+        stripe.close()
+        drawPath(stripe, light(accent, 1f))
+        drawCircle(Brush.radialGradient(listOf(Color.White, chrome.darker(0.6f)), Offset(w * 0.495f, h * 0.935f), h * 0.03f), h * 0.026f, Offset(w * 0.5f, h * 0.94f))
+        // The round chrome headlight shell beyond twin round clocks.
+        drawOval(Brush.verticalGradient(listOf(Color(0xFFE5E7EB), Color(0xFF6B7280)), startY = h * 0.66f, endY = h * 0.76f), Offset(w * 0.435f, h * 0.66f), Size(w * 0.13f, h * 0.1f))
+        val face = Color(0xFFF4EFE3)
+        dial(Offset(w * 0.455f, h * 0.8f), h * 0.045f, sim.kmh / (sim.spec.topSpeed * 3.6f * 1.1f), face.darker(0.95f), chrome, sim.kmh.toInt().toString())
+        dial(Offset(w * 0.545f, h * 0.8f), h * 0.045f, revs(sim), face.darker(0.95f), chrome, "RPM")
+        // Low clip-ons off the fork tops, with mirrors on the bar ends.
+        val bar = Color(0xFF2A2D33)
+        tubeLine(Offset(w * 0.4f, h * 0.87f), Offset(w * 0.19f, h * 0.91f), h * 0.033f, bar)
+        tubeLine(Offset(w * 0.6f, h * 0.87f), Offset(w * 0.81f, h * 0.91f), h * 0.033f, bar)
+        drawCircle(light(chrome, 1f), h * 0.022f, Offset(w * 0.4f, h * 0.87f))
+        drawCircle(light(chrome, 1f), h * 0.022f, Offset(w * 0.6f, h * 0.87f))
+        mirror(sim, Offset(w * 0.13f, h * 0.9f), Offset(w * 0.07f, h * 0.75f), h * 0.11f, h * 0.11f, true, chrome, false)
+        mirror(sim, Offset(w * 0.87f, h * 0.9f), Offset(w * 0.93f, h * 0.75f), h * 0.11f, h * 0.11f, true, chrome, true)
+        hand(Offset(w * 0.19f, h * 0.91f), w, h, false, accent, paint)
+        hand(Offset(w * 0.81f, h * 0.91f), w, h, true, accent, paint)
+    }
+
+    private fun DrawScope.adventureBars(sim: MotoSim, w: Float, h: Float) {
+        val paint = Color(sim.spec.bike.paint)
+        val accent = Color(sim.spec.bike.accent)
+        // A wide tank below and the nose of the fairing ahead.
+        val tank = Path()
+        tank.moveTo(w * 0.26f, h * 1.02f)
+        tank.cubicTo(w * 0.31f, h * 0.9f, w * 0.43f, h * 0.88f, w * 0.5f, h * 0.88f)
+        tank.cubicTo(w * 0.57f, h * 0.88f, w * 0.69f, h * 0.9f, w * 0.74f, h * 1.02f)
+        tank.close()
+        drawPath(tank, Brush.radialGradient(listOf(light(paint.lighter(0.3f), 1f), light(paint.darker(0.5f), 1f)), Offset(w * 0.46f, h * 0.9f), w * 0.24f))
+        val nose = Path()
+        nose.moveTo(w * 0.32f, h * 0.84f)
+        nose.cubicTo(w * 0.36f, h * 0.74f, w * 0.44f, h * 0.7f, w * 0.5f, h * 0.7f)
+        nose.cubicTo(w * 0.56f, h * 0.7f, w * 0.64f, h * 0.74f, w * 0.68f, h * 0.84f)
+        nose.close()
+        drawPath(nose, Brush.verticalGradient(listOf(light(accent.lighter(0.2f), 1f), light(accent.darker(0.5f), 1f)), startY = h * 0.7f, endY = h * 0.84f))
+        // The tall screen.
+        val screen = Path()
+        screen.moveTo(w * 0.37f, h * 0.73f)
+        screen.cubicTo(w * 0.38f, h * 0.55f, w * 0.4f, h * 0.44f, w * 0.42f, h * 0.4f)
+        screen.lineTo(w * 0.58f, h * 0.4f)
+        screen.cubicTo(w * 0.6f, h * 0.44f, w * 0.62f, h * 0.55f, w * 0.63f, h * 0.73f)
+        screen.close()
+        drawPath(screen, Brush.verticalGradient(listOf(Color(0x22D9E4EE), Color(0x55303A44)), startY = h * 0.4f, endY = h * 0.73f))
+        drawPath(screen, Color.White.copy(alpha = 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+        // A colour screen for a dash.
+        drawRoundRect(Color(0xFF050607), Offset(w * 0.42f, h * 0.73f), Size(w * 0.16f, h * 0.1f), androidx.compose.ui.geometry.CornerRadius(h * 0.015f))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF14233A), Color(0xFF0A1220)), startY = h * 0.74f, endY = h * 0.82f), Offset(w * 0.428f, h * 0.738f), Size(w * 0.144f, h * 0.084f), androidx.compose.ui.geometry.CornerRadius(h * 0.01f))
+        drawRect(Color(0xFF1E3A5F), Offset(w * 0.44f, h * 0.81f), Size(w * 0.12f, h * 0.006f))
+        drawRect(Color(0xFFF59E0B), Offset(w * 0.44f, h * 0.81f), Size(w * 0.12f * revs(sim), h * 0.006f))
+        text(sim.kmh.toInt().toString(), w * 0.5f, h * 0.795f, h * 0.045f, android.graphics.Color.rgb(230, 240, 255))
+        // A wide bar with hand guards, and big square mirrors.
+        val bar = Color(0xFF2A2D33)
+        tubeLine(Offset(w * 0.5f, h * 0.88f), Offset(w * 0.33f, h * 0.87f), h * 0.032f, bar)
+        tubeLine(Offset(w * 0.33f, h * 0.87f), Offset(w * 0.15f, h * 0.83f), h * 0.032f, bar)
+        tubeLine(Offset(w * 0.5f, h * 0.88f), Offset(w * 0.67f, h * 0.87f), h * 0.032f, bar)
+        tubeLine(Offset(w * 0.67f, h * 0.87f), Offset(w * 0.85f, h * 0.83f), h * 0.032f, bar)
+        mirror(sim, Offset(w * 0.3f, h * 0.86f), Offset(w * 0.2f, h * 0.6f), h * 0.15f, h * 0.1f, false, Color(0xFF22252B), false)
+        mirror(sim, Offset(w * 0.7f, h * 0.86f), Offset(w * 0.8f, h * 0.6f), h * 0.15f, h * 0.1f, false, Color(0xFF22252B), true)
+        handGuard(Offset(w * 0.15f, h * 0.83f), w, h, false, paint)
+        handGuard(Offset(w * 0.85f, h * 0.83f), w, h, true, paint)
+        hand(Offset(w * 0.15f, h * 0.83f), w, h, false, accent, paint)
+        hand(Offset(w * 0.85f, h * 0.83f), w, h, true, accent, paint)
+    }
+
+    private fun DrawScope.touringBars(sim: MotoSim, w: Float, h: Float) {
+        val paint = Color(sim.spec.bike.paint)
+        val accent = Color(sim.spec.bike.accent)
+        // A wide fairing with a tall, clear screen.
+        val fair = Path()
+        fair.moveTo(w * 0.05f, h * 1.02f)
+        fair.cubicTo(w * 0.12f, h * 0.82f, w * 0.3f, h * 0.72f, w * 0.5f, h * 0.7f)
+        fair.cubicTo(w * 0.7f, h * 0.72f, w * 0.88f, h * 0.82f, w * 0.95f, h * 1.02f)
+        fair.close()
+        drawPath(fair, Brush.verticalGradient(listOf(light(paint.lighter(0.25f), 1f), light(paint.darker(0.5f), 1f)), startY = h * 0.7f, endY = h))
+        val screen = Path()
+        screen.moveTo(w * 0.25f, h * 0.76f)
+        screen.cubicTo(w * 0.27f, h * 0.56f, w * 0.3f, h * 0.42f, w * 0.34f, h * 0.36f)
+        screen.cubicTo(w * 0.44f, h * 0.33f, w * 0.56f, h * 0.33f, w * 0.66f, h * 0.36f)
+        screen.cubicTo(w * 0.7f, h * 0.42f, w * 0.73f, h * 0.56f, w * 0.75f, h * 0.76f)
+        screen.cubicTo(w * 0.6f, h * 0.72f, w * 0.4f, h * 0.72f, w * 0.25f, h * 0.76f)
+        screen.close()
+        drawPath(screen, Brush.verticalGradient(listOf(Color(0x14E6F0FA), Color(0x40303A44)), startY = h * 0.34f, endY = h * 0.76f))
+        drawPath(screen, Color.White.copy(alpha = 0.28f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+        // The dash: two dials and a screen between them.
+        val inner = Path()
+        inner.moveTo(w * 0.2f, h * 1.02f)
+        inner.cubicTo(w * 0.27f, h * 0.84f, w * 0.4f, h * 0.78f, w * 0.5f, h * 0.775f)
+        inner.cubicTo(w * 0.6f, h * 0.78f, w * 0.73f, h * 0.84f, w * 0.8f, h * 1.02f)
+        inner.close()
+        drawPath(inner, Brush.verticalGradient(listOf(light(Color(0xFF2B2F36), 1f), light(Color(0xFF0E1013), 1f)), startY = h * 0.78f, endY = h))
+        dial(Offset(w * 0.41f, h * 0.86f), h * 0.05f, sim.kmh / (sim.spec.topSpeed * 3.6f * 1.1f), Color(0xFF0B0D10), Color(0xFF9CA3AF), "km/h")
+        dial(Offset(w * 0.59f, h * 0.86f), h * 0.05f, revs(sim), Color(0xFF0B0D10), Color(0xFF9CA3AF), "x1000")
+        drawRoundRect(Color(0xFF0D2A33), Offset(w * 0.465f, h * 0.83f), Size(w * 0.07f, h * 0.06f), androidx.compose.ui.geometry.CornerRadius(h * 0.01f))
+        text(sim.kmh.toInt().toString(), w * 0.5f, h * 0.875f, h * 0.04f, android.graphics.Color.rgb(140, 240, 255))
+        // Mirrors built into the fairing, and bars swept back towards you.
+        mirror(sim, Offset(w * 0.17f, h * 0.84f), Offset(w * 0.13f, h * 0.77f), w * 0.1f, h * 0.08f, false, paint, false)
+        mirror(sim, Offset(w * 0.83f, h * 0.84f), Offset(w * 0.87f, h * 0.77f), w * 0.1f, h * 0.08f, false, paint, true)
+        val bar = Color(0xFF2A2D33)
+        tubeLine(Offset(w * 0.38f, h * 0.95f), Offset(w * 0.2f, h * 0.92f), h * 0.033f, bar)
+        tubeLine(Offset(w * 0.62f, h * 0.95f), Offset(w * 0.8f, h * 0.92f), h * 0.033f, bar)
+        hand(Offset(w * 0.2f, h * 0.92f), w, h, false, accent, paint)
+        hand(Offset(w * 0.8f, h * 0.92f), w, h, true, accent, paint)
     }
 
     companion object {

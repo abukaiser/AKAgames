@@ -186,6 +186,102 @@ internal object BikeMeshes {
                 k.pair(CarMat.RIM, 0.64f, 0.07f, 0.22f, 0.58f, 0.07f, 0.6f, 0.03f)
                 if (rider) rider(k, hip = floatArrayOf(-0.32f, 0.96f), shoulder = floatArrayOf(-0.24f, 1.46f), knee = floatArrayOf(0.2f, 0.78f), foot = floatArrayOf(0.25f, 0.36f), grip = floatArrayOf(0.48f, 0.33f, 1.1f), tuck = false)
             }
+            BikeStyle.Trail -> {
+                wheels = listOf(WheelSpot(0.74f, 0f, 0.34f, 0.08f, true), WheelSpot(-0.7f, 0f, 0.33f, 0.12f, false))
+                // A slim engine, a narrow tank with shrouds and a long flat seat, all up high.
+                mb.box(-0.2f, 0.3f, -0.13f, 0.13f, 0.3f, 0.62f, CarMat.UNDER, fixed = true)
+                k.pair(CarMat.TRIM, 0.52f, 0.06f, 1.0f, -0.1f, 0.1f, 0.5f, 0.028f)
+                k.tube(p, St(0.5f, 0f, 1.0f, 0.1f, 0.06f), St(0.36f, 0f, 1.05f, 0.2f, 0.12f), St(0.12f, 0f, 1.03f, 0.18f, 0.1f), St(0.0f, 0f, 0.98f, 0.12f, 0.06f))
+                k.tube(CarMat.ROOF, St(0.1f, 0f, 1.05f, 0.12f, 0.04f), St(-0.62f, 0f, 1.08f, 0.1f, 0.04f), bias = 0.03f)
+                k.tube(p, St(-0.3f, 0f, 0.99f, 0.13f, 0.06f), St(-0.7f, 0f, 1.07f, 0.08f, 0.04f), St(-0.9f, 0f, 1.12f, 0.03f, 0.02f))
+                k.tube(CarMat.TAIL, St(-0.84f, 0f, 1.1f, 0.05f, 0.025f), St(-0.88f, 0f, 1.11f, 0.035f, 0.018f), bias = 0.06f)
+                // A high front fender, the number board with a small lamp, and a long fork.
+                k.tube(p, St(0.98f, 0f, 0.74f, 0.05f, 0.02f), St(0.8f, 0f, 0.78f, 0.08f, 0.025f), St(0.6f, 0f, 0.76f, 0.07f, 0.02f))
+                mb.box(0.6f, 0.66f, -0.12f, 0.12f, 0.86f, 1.12f, p)
+                k.tube(CarMat.HEAD, St(0.665f, 0f, 0.94f, 0.06f, 0.04f), St(0.68f, 0f, 0.94f, 0.045f, 0.03f), bias = 0.06f)
+                k.pair(CarMat.RIM, 0.74f, 0.08f, 0.34f, 0.56f, 0.08f, 1.08f, 0.036f)
+                k.pair(CarMat.TRIM, 0.56f, 0.04f, 1.15f, 0.5f, 0.42f, 1.17f, 0.022f)
+                k.pair(p, 0.54f, 0.36f, 1.17f, 0.5f, 0.46f, 1.19f, 0.045f)
+                k.pair(CarMat.TRIM, 0f, 0.1f, 0.48f, -0.7f, 0.1f, 0.33f, 0.032f)
+                // An exhaust that sweeps up under the seat.
+                k.tube(CarMat.RIM, St(-0.1f, 0.17f, 0.6f, 0.045f, 0.045f), St(-0.5f, 0.18f, 0.9f, 0.055f, 0.055f), St(-0.72f, 0.17f, 0.98f, 0.045f, 0.045f))
+                if (rider) rider(k, hip = floatArrayOf(-0.24f, 1.12f), shoulder = floatArrayOf(0.0f, 1.6f), knee = floatArrayOf(0.22f, 0.96f), foot = floatArrayOf(-0.1f, 0.5f), grip = floatArrayOf(0.5f, 0.42f, 1.17f), tuck = false)
+            }
+            BikeStyle.Cafe -> {
+                wheels = listOf(WheelSpot(0.72f, 0f, 0.31f, 0.1f, true), WheelSpot(-0.68f, 0f, 0.31f, 0.14f, false))
+                // A finned engine, a long tank and a humped seat cowl.
+                mb.box(-0.22f, 0.32f, -0.15f, 0.15f, 0.26f, 0.64f, CarMat.UNDER, fixed = true)
+                mb.box(0.0f, 0.26f, -0.19f, 0.19f, 0.5f, 0.7f, CarMat.RIM)
+                k.pair(CarMat.TRIM, 0.5f, 0.07f, 0.96f, -0.05f, 0.12f, 0.6f, 0.03f)
+                k.tube(p, St(0.54f, 0f, 0.9f, 0.1f, 0.06f), St(0.4f, 0f, 0.98f, 0.19f, 0.12f), St(0.06f, 0f, 0.98f, 0.19f, 0.11f), St(-0.1f, 0f, 0.9f, 0.12f, 0.06f))
+                k.tube(CarMat.ROOF, St(0.42f, 0f, 1.06f, 0.05f, 0.03f), St(0.02f, 0f, 1.06f, 0.05f, 0.03f), bias = 0.02f)
+                k.tube(CarMat.TRIM, St(-0.08f, 0f, 0.92f, 0.14f, 0.045f), St(-0.4f, 0f, 0.94f, 0.13f, 0.045f), bias = 0.03f)
+                k.tube(p, St(-0.38f, 0f, 0.94f, 0.14f, 0.07f), St(-0.52f, 0f, 1.03f, 0.13f, 0.1f), St(-0.68f, 0f, 1.0f, 0.09f, 0.07f), St(-0.76f, 0f, 0.96f, 0.03f, 0.03f))
+                k.tube(CarMat.TAIL, St(-0.73f, 0f, 0.97f, 0.06f, 0.03f), St(-0.78f, 0f, 0.97f, 0.04f, 0.02f), bias = 0.06f)
+                // Chrome round headlight, a short fork and low clip-on bars.
+                k.tube(CarMat.RIM, St(0.64f, 0f, 0.94f, 0.07f, 0.07f), St(0.74f, 0f, 0.94f, 0.12f, 0.12f))
+                k.tube(CarMat.HEAD, St(0.745f, 0f, 0.94f, 0.11f, 0.11f), St(0.765f, 0f, 0.94f, 0.095f, 0.095f), bias = 0.05f)
+                k.pair(CarMat.RIM, 0.72f, 0.08f, 0.31f, 0.56f, 0.08f, 1.0f, 0.034f)
+                k.pair(CarMat.TRIM, 0.56f, 0.07f, 0.98f, 0.46f, 0.33f, 0.94f, 0.022f)
+                k.pair(CarMat.TRIM, 0f, 0.1f, 0.44f, -0.68f, 0.1f, 0.31f, 0.034f)
+                // Twin megaphone exhausts.
+                k.tube(CarMat.RIM, St(0.1f, 0.18f, 0.3f, 0.04f, 0.04f), St(-0.5f, 0.2f, 0.36f, 0.05f, 0.05f), St(-0.86f, 0.21f, 0.44f, 0.07f, 0.07f))
+                k.tube(CarMat.RIM, St(0.1f, -0.18f, 0.3f, 0.04f, 0.04f), St(-0.5f, -0.2f, 0.36f, 0.05f, 0.05f), St(-0.86f, -0.21f, 0.44f, 0.07f, 0.07f))
+                if (rider) rider(k, hip = floatArrayOf(-0.32f, 1.0f), shoulder = floatArrayOf(0.1f, 1.38f), knee = floatArrayOf(0.16f, 0.84f), foot = floatArrayOf(-0.2f, 0.45f), grip = floatArrayOf(0.46f, 0.33f, 0.94f), tuck = true)
+            }
+            BikeStyle.Adventure -> {
+                wheels = listOf(WheelSpot(0.8f, 0f, 0.34f, 0.1f, true), WheelSpot(-0.72f, 0f, 0.33f, 0.15f, false))
+                mb.box(-0.22f, 0.34f, -0.17f, 0.17f, 0.3f, 0.66f, CarMat.UNDER, fixed = true)
+                // Crash bars round the engine.
+                k.pair(CarMat.RIM, 0.42f, 0.22f, 0.46f, 0.34f, 0.26f, 0.86f, 0.022f)
+                k.pair(CarMat.RIM, 0.42f, 0.22f, 0.46f, 0.02f, 0.22f, 0.42f, 0.022f)
+                // A big tank, a beak over the front wheel, a nose with the lamp and a tall screen.
+                k.tube(p, St(0.62f, 0f, 0.98f, 0.1f, 0.07f), St(0.46f, 0f, 1.06f, 0.22f, 0.15f), St(0.16f, 0f, 1.08f, 0.24f, 0.15f), St(-0.02f, 0f, 1.0f, 0.16f, 0.08f))
+                k.tube(p, St(0.98f, 0f, 0.8f, 0.04f, 0.02f), St(0.82f, 0f, 0.84f, 0.1f, 0.04f), St(0.62f, 0f, 0.92f, 0.12f, 0.06f))
+                k.tube(p, St(0.56f, 0f, 1.06f, 0.14f, 0.1f), St(0.72f, 0f, 1.06f, 0.12f, 0.07f), St(0.77f, 0f, 1.07f, 0.06f, 0.04f))
+                k.tube(CarMat.HEAD, St(0.74f, 0f, 1.06f, 0.1f, 0.05f), St(0.765f, 0f, 1.06f, 0.08f, 0.04f), bias = 0.06f)
+                k.tube(CarMat.GLASS, St(0.7f, 0f, 1.16f, 0.13f, 0.03f), St(0.6f, 0f, 1.36f, 0.16f, 0.03f), St(0.55f, 0f, 1.44f, 0.14f, 0.025f), bias = 0.05f)
+                k.tube(CarMat.TRIM, St(0.0f, 0f, 1.08f, 0.16f, 0.05f), St(-0.5f, 0f, 1.13f, 0.14f, 0.05f), bias = 0.03f)
+                k.tube(p, St(-0.4f, 0f, 1.06f, 0.14f, 0.07f), St(-0.84f, 0f, 1.14f, 0.08f, 0.04f))
+                k.tube(CarMat.TAIL, St(-0.8f, 0f, 1.13f, 0.06f, 0.025f), St(-0.86f, 0f, 1.14f, 0.04f, 0.02f), bias = 0.06f)
+                // Aluminium panniers.
+                mb.box(-0.84f, -0.36f, 0.24f, 0.42f, 0.52f, 0.92f, CarMat.RIM)
+                mb.box(-0.84f, -0.36f, -0.42f, -0.24f, 0.52f, 0.92f, CarMat.RIM)
+                k.pair(CarMat.RIM, 0.8f, 0.09f, 0.34f, 0.58f, 0.09f, 1.1f, 0.036f)
+                k.pair(CarMat.TRIM, 0.56f, 0.05f, 1.22f, 0.48f, 0.4f, 1.22f, 0.022f)
+                k.pair(p, 0.52f, 0.34f, 1.22f, 0.48f, 0.44f, 1.22f, 0.05f)
+                k.pair(CarMat.TRIM, 0f, 0.1f, 0.5f, -0.72f, 0.1f, 0.33f, 0.034f)
+                k.tube(CarMat.RIM, St(-0.2f, 0.15f, 0.5f, 0.05f, 0.05f), St(-0.6f, 0.16f, 0.74f, 0.06f, 0.06f), St(-0.78f, 0.16f, 0.8f, 0.05f, 0.05f))
+                if (rider) rider(k, hip = floatArrayOf(-0.26f, 1.15f), shoulder = floatArrayOf(-0.06f, 1.65f), knee = floatArrayOf(0.24f, 0.98f), foot = floatArrayOf(-0.06f, 0.52f), grip = floatArrayOf(0.48f, 0.4f, 1.22f), tuck = false)
+            }
+            BikeStyle.Touring -> {
+                wheels = listOf(WheelSpot(0.86f, 0f, 0.32f, 0.12f, true), WheelSpot(-0.78f, 0f, 0.32f, 0.17f, false))
+                mb.box(-0.3f, 0.4f, -0.2f, 0.2f, 0.24f, 0.6f, CarMat.UNDER, fixed = true)
+                // Flat-twin cylinders poking out each side.
+                k.bar(CarMat.RIM, 0.24f, -0.32f, 0.44f, 0.24f, 0.32f, 0.44f, 0.08f)
+                // A full fairing with twin lamps and a tall screen.
+                k.tube(p, St(1.0f, 0f, 0.82f, 0.06f, 0.06f), St(0.92f, 0f, 0.84f, 0.22f, 0.2f), St(0.74f, 0f, 0.86f, 0.34f, 0.3f), St(0.5f, 0f, 0.86f, 0.36f, 0.3f), St(0.28f, 0f, 0.8f, 0.3f, 0.24f), St(0.12f, 0f, 0.76f, 0.2f, 0.16f))
+                k.tube(CarMat.HEAD, St(0.95f, 0f, 0.88f, 0.17f, 0.045f), St(0.975f, 0f, 0.88f, 0.13f, 0.035f), bias = 0.06f)
+                k.tube(CarMat.GLASS, St(0.84f, 0f, 1.08f, 0.18f, 0.03f), St(0.7f, 0f, 1.3f, 0.22f, 0.03f), St(0.62f, 0f, 1.38f, 0.2f, 0.025f), bias = 0.05f)
+                k.pair(p, 0.66f, 0.34f, 1.0f, 0.66f, 0.44f, 1.02f, 0.05f)
+                k.tube(p, St(0.4f, 0f, 1.02f, 0.15f, 0.06f), St(0.24f, 0f, 1.06f, 0.2f, 0.1f), St(0.02f, 0f, 1.02f, 0.18f, 0.08f))
+                // A stepped two-up seat, panniers and a top box.
+                k.tube(CarMat.TRIM, St(0.0f, 0f, 1.0f, 0.2f, 0.06f), St(-0.36f, 0f, 1.02f, 0.2f, 0.06f), St(-0.44f, 0f, 1.1f, 0.18f, 0.06f), St(-0.66f, 0f, 1.12f, 0.17f, 0.06f), bias = 0.03f)
+                mb.box(-1.0f, -0.42f, 0.22f, 0.42f, 0.46f, 0.88f, p)
+                mb.box(-1.0f, -0.42f, -0.42f, -0.22f, 0.46f, 0.88f, p)
+                mb.box(-1.02f, -0.6f, -0.16f, 0.16f, 0.98f, 1.06f, CarMat.TRIM)
+                mb.box(-0.98f, -0.6f, -0.12f, 0.12f, 0.6f, 1.0f, CarMat.TRIM)
+                mb.box(-1.06f, -0.7f, -0.24f, 0.24f, 1.06f, 1.36f, p)
+                mb.box(-1.08f, -1.04f, -0.18f, 0.18f, 1.17f, 1.23f, CarMat.TAIL)
+                mb.box(-1.02f, -0.98f, 0.26f, 0.4f, 0.74f, 0.8f, CarMat.TAIL)
+                mb.box(-1.02f, -0.98f, -0.4f, -0.26f, 0.74f, 0.8f, CarMat.TAIL)
+                k.pair(CarMat.RIM, 0.86f, 0.1f, 0.32f, 0.66f, 0.1f, 0.9f, 0.036f)
+                k.pair(CarMat.TRIM, 0.46f, 0.08f, 1.1f, 0.38f, 0.38f, 1.12f, 0.022f)
+                k.pair(CarMat.TRIM, -0.1f, 0.12f, 0.42f, -0.78f, 0.12f, 0.32f, 0.036f)
+                k.tube(CarMat.RIM, St(0.1f, 0.24f, 0.3f, 0.045f, 0.045f), St(-0.6f, 0.26f, 0.34f, 0.055f, 0.055f), St(-1.0f, 0.26f, 0.38f, 0.06f, 0.06f))
+                k.tube(CarMat.RIM, St(0.1f, -0.24f, 0.3f, 0.045f, 0.045f), St(-0.6f, -0.26f, 0.34f, 0.055f, 0.055f), St(-1.0f, -0.26f, 0.38f, 0.06f, 0.06f))
+                if (rider) rider(k, hip = floatArrayOf(-0.3f, 1.08f), shoulder = floatArrayOf(-0.34f, 1.58f), knee = floatArrayOf(0.24f, 0.98f), foot = floatArrayOf(0.2f, 0.5f), grip = floatArrayOf(0.38f, 0.38f, 1.12f), tuck = false)
+            }
         }
         val hl = 1.1f
         return mb.build(wheels, open = true, hl = hl, hw = 0.45f, height = 1.6f, withFlat = false)

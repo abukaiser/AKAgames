@@ -1,7 +1,7 @@
 package com.akagames.app.games.moto
 
 /** How a bike is built, which sets its 3D body and what you see over the bars. */
-enum class BikeStyle { Naked, Scooter, Cruiser, Sport }
+enum class BikeStyle { Naked, Scooter, Cruiser, Sport, Trail, Cafe, Adventure, Touring }
 
 /**
  * The bikes in the garage. Speeds are in km/h, acceleration and braking in metres a second squared.
@@ -23,10 +23,16 @@ enum class Bike(
 ) {
     Rookie("Rookie 250", 0, 150f, 4.4f, 7.6f, 1.0f, BikeStyle.Naked, 0xFFF97316, 0xFF1F2937, "A light, friendly street bike to learn on."),
     Breeze("Breeze 150", 400, 118f, 3.8f, 7.2f, 1.28f, BikeStyle.Scooter, 0xFF5EC4B6, 0xFFF4EBDD, "A nimble scooter. Slow, but it darts through gaps."),
+    Dart("Dart 250", 800, 140f, 4.7f, 7.5f, 1.32f, BikeStyle.Trail, 0xFFFACC15, 0xFF1E3A8A, "A tall, skinny trail bike that flicks from lane to lane."),
     Nomad("Nomad 900", 1500, 178f, 4.8f, 7.9f, 0.88f, BikeStyle.Cruiser, 0xFF2B2F38, 0xFF6B3F25, "A low cruiser with chrome and a big, lazy engine."),
+    Classic("Classic 500", 2200, 172f, 5.0f, 8.2f, 1.08f, BikeStyle.Cafe, 0xFF14532D, 0xFFB08D57, "A café racer: low bars, a long tank and twin round clocks."),
+    Ranger("Ranger 800", 2800, 196f, 5.3f, 8.6f, 1.02f, BikeStyle.Adventure, 0xFFD6C29A, 0xFF374151, "An adventure bike with a tall screen and metal panniers."),
     Raptor("Raptor 600", 3500, 228f, 6.0f, 9.0f, 1.1f, BikeStyle.Sport, 0xFF2563EB, 0xFF111827, "A sharp sport bike that loves to rev."),
+    Voyager("Voyager 1300", 5000, 222f, 5.6f, 9.3f, 0.84f, BikeStyle.Touring, 0xFF7F1D1D, 0xFF1F2937, "A big tourer with a full fairing, a top box and a calm ride."),
     Storm("Storm 1000", 7000, 266f, 7.0f, 9.8f, 1.12f, BikeStyle.Sport, 0xFFF1F5F9, 0xFFB91C1C, "A superbike with a wall of power."),
-    Comet("Comet R", 12000, 305f, 8.0f, 10.6f, 1.18f, BikeStyle.Sport, 0xFFDC2626, 0xFF0F172A, "The fastest thing on two wheels."),
+    Pulse("Pulse E", 9000, 248f, 8.6f, 9.6f, 1.14f, BikeStyle.Naked, 0xFF22D3EE, 0xFF0F172A, "An electric streetfighter: silent, with instant pick-up."),
+    Comet("Comet R", 12000, 305f, 8.0f, 10.6f, 1.18f, BikeStyle.Sport, 0xFFDC2626, 0xFF0F172A, "A race-bred superbike, light and razor sharp."),
+    Apex("Apex X", 18000, 330f, 8.8f, 11.2f, 1.22f, BikeStyle.Sport, 0xFF111827, 0xFFFACC15, "A black-and-gold hyperbike, the top of the garage."),
     ;
 
     companion object {
