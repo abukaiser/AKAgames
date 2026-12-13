@@ -373,12 +373,12 @@ private fun RowScope.ActionButton(
     }
     if (primary != null) {
         Button(
-            onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding,
+            onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding, shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = onAccentColor()),
             content = content,
         )
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding, content = content)
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = padding, shape = RoundedCornerShape(8.dp), content = content)
     }
 }
 
@@ -453,7 +453,7 @@ private fun LevelPicker(pack: BlocksPack, prefs: Map<String, String>, accent: Co
                         Surface(
                             onClick = { onPlay(level) },
                             enabled = open,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (stars > 0) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, if (open) accent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier

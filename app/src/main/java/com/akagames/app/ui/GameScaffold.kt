@@ -1,5 +1,6 @@
 package com.akagames.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.snap
@@ -353,10 +354,11 @@ private fun ResultPanel(result: RoundResult, accent: Color, onPlayAgain: () -> U
             ) {
                 Button(
                     onClick = onPlayAgain,
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text("Play again") }
-                OutlinedButton(onClick = onBackToGames, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = onBackToGames, shape = RoundedCornerShape(8.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Back to games")
                 }
             }

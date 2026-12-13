@@ -1,3 +1,6 @@
+## 1.1.9
+- A tidier, more consistent look: every panel, popup, settings row, switch, button and text box across the app now has the same gently rounded 8px corners.
+
 ## 1.1.8
 - Spades has a new look and starts on a player selection screen. Choose your partner and both opponents from a cast of 18 characters, each with a painted portrait and a 1 to 5 star rating; Change swaps in the next one. Difficulty adds up your opponents' stars, and you can enter your own name.
 - A new table layout: the scores sit in the top corners with Undo and Menu, your partner sits at the top, your opponents at the sides, and the trick is played in a cross in the middle. The winning card glows.

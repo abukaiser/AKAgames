@@ -459,7 +459,7 @@ private fun BoxScope.Hud(
             if (game.status == RacerStatus.Running) {
                 Surface(
                     onClick = onPause,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = Glass,
                     border = BorderStroke(1.dp, GlassEdge),
                     modifier = Modifier.padding(horizontal = 2.dp).heightIn(min = 40.dp).testTag("racer_primary"),
@@ -475,7 +475,7 @@ private fun BoxScope.Hud(
             GlassIcon("How to play", onHelp) { Text("?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         }
         Row(
-            Modifier.padding(start = 6.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(12.dp))
+            Modifier.padding(start = 6.dp, top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -509,7 +509,7 @@ private fun BoxScope.Hud(
     // Right: the speed, big, then camera and settings.
     Row(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(12.dp))
+            Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.End,
         ) {
@@ -624,7 +624,7 @@ private fun Pedal(label: String, tag: String, description: String, w: Int, h: In
         }
         Text(
             label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp,
-            modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.dp),
+            modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.dp),
         )
     }
 }
@@ -634,9 +634,9 @@ private fun StartPanel(game: RacerState, tilt: Boolean, accent: Color, onStart: 
     Column(
         modifier
             .widthIn(max = 360.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Color(0xD90E141E))
-            .border(1.dp, GlassEdge, RoundedCornerShape(18.dp))
+            .border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -652,6 +652,7 @@ private fun StartPanel(game: RacerState, tilt: Boolean, accent: Color, onStart: 
         )
         Button(
             onClick = onStart,
+            shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
             modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 170.dp).testTag("racer_primary"),
         ) {
@@ -668,9 +669,9 @@ private fun CrashPanel(game: RacerState, newBest: Boolean, accent: Color, onRest
         modifier
             .widthIn(max = 420.dp)
             .padding(16.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Color(0xE60E141E))
-            .border(1.dp, GlassEdge, RoundedCornerShape(18.dp))
+            .border(1.dp, GlassEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -683,11 +684,12 @@ private fun CrashPanel(game: RacerState, newBest: Boolean, accent: Color, onRest
             color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onExit, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)), modifier = Modifier.heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = onExit, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)), modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Back to games", color = Color.White)
             }
             Button(
                 onClick = onRestart,
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text("Play again", fontWeight = FontWeight.Bold) }
@@ -768,7 +770,7 @@ private fun CarChoice(selected: RacerCar, onSelect: (RacerCar) -> Unit) {
             RacerCar.entries.forEach { car ->
                 val on = car == selected
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = Color(0xFF3A3F47),
                     border = BorderStroke(if (on) 3.dp else 1.dp, if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.2f)),
                     modifier = Modifier

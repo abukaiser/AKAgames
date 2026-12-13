@@ -420,9 +420,9 @@ private fun Lobby(
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(PanelBg)
-                    .border(1.dp, PanelEdge, RoundedCornerShape(50))
+                    .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "Difficulty: $difficulty stars" },
                 verticalAlignment = Alignment.CenterVertically,
@@ -449,9 +449,9 @@ private fun LobbySeat(label: String, player: Player, face: Dp, button: String, t
     Column(
         Modifier
             .width(face + 48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(PanelBg)
-            .border(1.dp, PanelEdge, RoundedCornerShape(14.dp))
+            .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -482,8 +482,8 @@ private fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(al
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.16f))
-            .border(ringWidth, ring, RoundedCornerShape(size * 0.16f)),
+            .clip(RoundedCornerShape(8.dp))
+            .border(ringWidth, ring, RoundedCornerShape(8.dp)),
     ) {
         PlayerPortrait(player.face, if (player.face == null) YouBg else PortraitBg, Color(0xFFC9D1DE), Modifier.fillMaxSize())
     }
@@ -520,9 +520,9 @@ private fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = M
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(PanelBg)
-            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -542,12 +542,12 @@ private fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, e
             disabledContainerColor = Color.Transparent,
             disabledContentColor = Color.White.copy(alpha = 0.5f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         modifier = modifier
             .heightIn(min = if (big) 56.dp else 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Brush.verticalGradient(if (enabled) GreenButtonColors else listOf(Color(0xFF4B5563), Color(0xFF374151))))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
     ) { Text(text, fontWeight = FontWeight.Bold, fontSize = tableSp(if (big) 22.dp else 17.dp), letterSpacing = if (big) 3.sp else 0.sp, maxLines = 1) }
 }
 
@@ -748,9 +748,9 @@ private fun SeatPanel(
                     scaleX = pop.value
                     scaleY = pop.value
                 }
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(PanelBg)
-                .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(12.dp))
+                .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(8.dp))
                 .padding(5.dp)
                 .semantics(mergeDescendants = true) {},
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -813,7 +813,7 @@ private fun SpeechBubble(text: String, side: BubbleSide, modifier: Modifier) {
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(8.dp),
             color = Color.White,
             contentColor = Ink,
             border = BorderStroke(1.dp, Color(0xFF94A3B8)),
@@ -832,10 +832,10 @@ private fun ScorePanel(title: String, game: SpadesState, team: Int, width: Dp) {
     Column(
         Modifier
             .width(width)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(PanelBg)
             .drawBehind { drawRect(color, size = Size(size.width, 3.dp.toPx())) }
-            .border(1.dp, PanelEdge, RoundedCornerShape(10.dp))
+            .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 5.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$title $score, ${game.bags[team]} bags" },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -862,9 +862,9 @@ private fun TableButton(icon: ImageVector, label: String, enabled: Boolean, widt
         Modifier
             .width(width)
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF2B4A80), Color(0xFF13274D))))
-            .border(1.dp, PanelEdge, RoundedCornerShape(10.dp))
+            .border(1.dp, PanelEdge, RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
@@ -884,9 +884,9 @@ private fun YouBar(you: Player, game: SpadesState, active: Boolean, modifier: Mo
     Row(
         modifier
             .padding(bottom = 4.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(8.dp))
             .background(PanelBg)
-            .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(50))
+            .border(if (active) 2.dp else 1.dp, if (active) Gold else PanelEdge, RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -947,7 +947,7 @@ private fun BoxScope.TrickCard(
 private fun StatusPill(text: String, modifier: Modifier) {
     Box(
         modifier
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -961,7 +961,7 @@ private fun StatusPill(text: String, modifier: Modifier) {
 private fun Panel(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(8.dp),
         color = Color.Transparent,
         contentColor = Color.White,
         border = BorderStroke(1.5.dp, Gold.copy(alpha = 0.7f)),
@@ -1256,7 +1256,7 @@ private fun BackdropPreview(settings: SpadesSettings) {
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .fillMaxWidth()
             .height(92.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
@@ -1308,7 +1308,7 @@ private fun StatsDialog(stats: Map<String, HeadToHead>, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.weight(1.7f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))) { PlayerPortrait(p.face, PortraitBg, Color.White, Modifier.fillMaxSize()) }
+                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))) { PlayerPortrait(p.face, PortraitBg, Color.White, Modifier.fillMaxSize()) }
                         Text(p.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                     }
                     for (v in listOf(s.beatYou, s.lostToYou, s.wonWithYou, s.lostWithYou)) {
