@@ -304,7 +304,7 @@ internal class CityRenderer(private val skins: CarSkins? = null) {
                 val side = -0.35f
                 val px = sim.x + sin(sim.heading) * 0.1f + cos(sim.heading) * side
                 val py = sim.y + cos(sim.heading) * 0.1f - sin(sim.heading) * side
-                setCamera(px + sx * 0.4f, py + sy * 0.4f, skins?.of(sim.spec.car)?.shape?.eye ?: 1.22f, sim.heading, 0.05f, w, h, 1.2f, 0.4f)
+                setCamera(px + sx * 0.4f, py + sy * 0.4f, eyeHeight(sim.spec.car), sim.heading, 0.05f, w, h, 1.2f, 0.4f)
             }
         }
 
@@ -332,11 +332,20 @@ internal class CityRenderer(private val skins: CarSkins? = null) {
     }
 
     /** One car on a turntable, for the garage. */
-    fun DrawScope.renderCarPreview(car: CityCar, angle: Float) {
+    fun DrawScope.renderCarPreview(car: CityCar, angle: Float, stand: Boolean = true) {
         pal = CityPalette.of(TimeOfDay.Day)
         prepareMeshes()
-        val d = 7.4f
-        setCamera(-sin(angle) * d, -cos(angle) * d, 2.6f, angle, 0.26f, size.width, size.height, 0.95f, 0.27f)
+        // Tall cars stand a little further back.
+        val tall = when (car.body) { 5 -> 0.7f; 2 -> 0.4f; else -> 0f }
+        if (!stand) {
+            // Just the car, filling a small icon.
+            val d = 7.6f + tall * 2.4f
+            setCamera(-sin(angle) * d, -cos(angle) * d, 2.4f + tall, angle, 0.26f, size.width, size.height, 0.95f, 0.5f)
+            drawPlayerCar(car, 0f, 0f, 0f, 6f, Lights.Normal, 0f, 0f, 0f)
+            return
+        }
+        val d = 7.4f + tall * 2.4f
+        setCamera(-sin(angle) * d, -cos(angle) * d, 2.6f + tall, angle, 0.26f, size.width, size.height, 0.95f, 0.27f)
         drawRect(Brush.verticalGradient(listOf(Color(0xFF2A3140), Color(0xFF0F131A))))
         val n = 36
         val rr = 3.6f
@@ -899,9 +908,9 @@ internal class CityRenderer(private val skins: CarSkins? = null) {
 
     /** One of your cars: its picture on a raised body if it has one, otherwise a town coupé in its colour. */
     private fun DrawScope.drawPlayerCar(car: CityCar, x: Float, y: Float, h: Float, dist: Float, lights: Lights, wheelAngle: Float, spin: Float, damage: Float) {
-        val skin = skins?.of(car)
+        val skin = if (car.fromPicture) skins?.of(car) else null
         if (skin == null) {
-            drawCar(x, y, h, car.length, car.width, Color(car.paint), dist, 4, lights, wheelAngle, damage, spin)
+            drawCar(x, y, h, car.length, car.width, Color(car.paint), dist, if (car.fromPicture) 4 else car.body, lights, wheelAngle, damage, spin)
             return
         }
         val m = if (dist < 40f) skin.fine else skin.coarse
@@ -922,13 +931,26 @@ internal class CityRenderer(private val skins: CarSkins? = null) {
     ) {
         val m = CarMeshes.loft(shape, length, width, fine = dist < 32f)
         shadow(x, y, h, m.halfLength, m.halfWidth, dist)
-        val k = if (damage > 40f) 1f - (damage - 40f) / 300f else 1f
-        paintR = paint.red * k; paintG = paint.green * k; paintB = paint.blue * k
-        if (CarMeshes.blackRoof(shape)) { roofR = 0.06f; roofG = 0.065f; roofB = 0.075f } else { roofR = paintR; roofG = paintG; roofB = paintB }
+        loftColours(paint, shape, damage)
         carLights = lights
         carDist = dist
         drawMesh(m, x, y, h, wheelAngle, spin, null)
         glows(x, y, h, m.halfLength, -m.halfLength, m.halfWidth - 0.3f, 0.75f, lights, dist)
+    }
+
+    private fun loftColours(paint: Color, shape: Int, damage: Float) {
+        val k = if (damage > 40f) 1f - (damage - 40f) / 300f else 1f
+        paintR = paint.red * k; paintG = paint.green * k; paintB = paint.blue * k
+        if (CarMeshes.blackRoof(shape)) { roofR = 0.06f; roofG = 0.065f; roofB = 0.075f } else { roofR = paintR; roofG = paintG; roofB = paintB }
+    }
+
+    /** The driver's eye height in [car]. */
+    private fun eyeHeight(car: CityCar): Float = when {
+        car.fromPicture -> skins?.of(car)?.shape?.eye ?: 1.22f
+        car.body == 5 -> 1.7f
+        car.body == 2 -> 1.5f
+        car.body == 4 -> 1.02f
+        else -> 1.2f
     }
 
     private fun DrawScope.drawMesh(
@@ -1417,14 +1439,17 @@ internal class CityRenderer(private val skins: CarSkins? = null) {
     private fun DrawScope.drawCockpit(sim: CitySim, w: Float, h: Float) {
         val car = sim.spec.car
         val paint = Color(car.paint)
-        val skin = skins?.of(car)
+        val skin = if (car.fromPicture) skins?.of(car) else null
+        carLights = Lights.Normal
+        carDist = 0f
         if (skin != null) {
             // The front of your own car, in front of you.
             val k = if (sim.damage > 40f) 1f - (sim.damage - 40f) / 250f else 1f
             paintR = k; paintG = k; paintB = k
-            carLights = Lights.Normal
-            carDist = 0f
             drawMesh(skin.fine, sim.x, sim.y, sim.heading, sim.wheelAngle, 0f, skin, frontOf = 0.55f)
+        } else if (!car.fromPicture) {
+            loftColours(paint, car.body, sim.damage)
+            drawMesh(CarMeshes.loft(car.body, car.length, car.width, fine = true), sim.x, sim.y, sim.heading, sim.wheelAngle, 0f, null, frontOf = 0.55f)
         } else drawBonnet(sim, paint)
         drawDashboard(w, h)
     }

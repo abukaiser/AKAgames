@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.abs
 
 /** Draws the cars and a street to pictures, and checks the cars come out as solid, coloured shapes. */
 @RunWith(AndroidJUnit4::class)
@@ -43,17 +44,27 @@ class CityCarLookTest {
     }
 
     @Test
-    fun everyCarHasItsPictureOnA3dBody() {
+    fun everyCarIsASolid3dBody() {
         for (car in CityCar.entries) {
-            val skin = skins.of(car)
-            assertNotNull("$car picture", skin)
-            assertTrue(skin!!.fine.faces > 300)
+            if (car.fromPicture) {
+                val skin = skins.of(car)
+                assertNotNull("$car picture", skin)
+                assertTrue(skin!!.fine.faces > 300)
+            }
+            draw(160, 76, "icon_${car.name}") { r -> with(r) { renderCarPreview(car, 2.35f, stand = false) } }
             for ((k, angle) in listOf(2.6f, 1.6f, 0.5f).withIndex()) {
                 val bmp = draw(720, 400, "car_${car.name}_$k") { r -> with(r) { renderCarPreview(car, angle) } }
-                // The middle of the picture is the car, not the dark backdrop.
-                val c = bmp.getPixel(360, 230)
-                val bright = (c shr 16 and 0xFF) + (c shr 8 and 0xFF) + (c and 0xFF)
-                assertTrue("$car at $angle", bright > 60)
+                // The middle of the picture is mostly car, not the stand.
+                var car3d = 0
+                var all = 0
+                for (y in 150 until 300 step 4) for (x in 260 until 460 step 4) {
+                    val c = bmp.getPixel(x, y)
+                    val r = c shr 16 and 0xFF; val g = c shr 8 and 0xFF; val b = c and 0xFF
+                    // The stand is a dull blue-grey.
+                    if (abs(r - 0x38) + abs(g - 0x3F) + abs(b - 0x4E) > 40) car3d++
+                    all++
+                }
+                assertTrue("$car at $angle: $car3d of $all", car3d > all / 5)
             }
         }
     }

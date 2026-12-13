@@ -67,8 +67,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -89,8 +87,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,7 +111,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 private val Gold = GamePanelColors.Gold
@@ -197,6 +192,7 @@ internal fun RacerHub(
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
     val skins = rememberCarSkins()
+    val iconRenderer = remember { CityRenderer(skins) }
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
             Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"))
@@ -229,7 +225,7 @@ internal fun RacerHub(
                 ModeCard(
                     "GARAGE", "${p.owned.size} of ${CityCar.entries.size} cars · ${p.car.label}",
                     "racer_mode_garage", accent, Modifier.weight(1f), onGarage,
-                ) { drawCarIcon(p.car, skins) }
+                ) { drawCarIcon(p.car, iconRenderer) }
             }
         }
     }
@@ -290,33 +286,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoadIcon() {
     drawRoundRect(Color(0xFFEF4444), Offset(w * 0.56f, h * 0.55f), Size(h * 0.3f, h * 0.36f), CornerRadius(4f))
 }
 
-/** Your car's own picture, turned to face right; a drawn car if the picture is missing. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(car: CityCar, skins: CarSkins) {
-    val bmp = skins.of(car)?.bitmap ?: return drawCarIcon(Color(car.paint))
-    val image = bmp.asImageBitmap()
-    val scale = min(size.width / bmp.height, size.height / bmp.width)
-    val dw = bmp.width * scale
-    val dh = bmp.height * scale
-    rotate(90f, center) {
-        drawImage(
-            image, IntOffset.Zero, IntSize(bmp.width, bmp.height),
-            IntOffset((center.x - dw / 2).toInt(), (center.y - dh / 2).toInt()), IntSize(dw.toInt(), dh.toInt()),
-            filterQuality = FilterQuality.High,
-        )
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(paint: Color) {
-    val h = size.height
-    val w = h * 2f
-    drawRoundRect(paint, Offset(0f, h * 0.45f), Size(w, h * 0.32f), CornerRadius(h * 0.1f))
-    drawPath(Path().apply { moveTo(w * 0.22f, h * 0.46f); lineTo(w * 0.34f, h * 0.15f); lineTo(w * 0.68f, h * 0.15f); lineTo(w * 0.82f, h * 0.46f); close() }, paint.darker(0.8f))
-    drawPath(Path().apply { moveTo(w * 0.3f, h * 0.44f); lineTo(w * 0.38f, h * 0.22f); lineTo(w * 0.5f, h * 0.22f); lineTo(w * 0.5f, h * 0.44f); close() }, Color(0xFF1C2733))
-    drawPath(Path().apply { moveTo(w * 0.54f, h * 0.44f); lineTo(w * 0.54f, h * 0.22f); lineTo(w * 0.65f, h * 0.22f); lineTo(w * 0.74f, h * 0.44f); close() }, Color(0xFF1C2733))
-    for (x in floatArrayOf(0.22f, 0.78f)) {
-        drawCircle(Color(0xFF111214), radius = h * 0.15f, center = Offset(w * x, h * 0.78f))
-        drawCircle(Color(0xFF9CA3AF), radius = h * 0.06f, center = Offset(w * x, h * 0.78f))
-    }
+/** A small 3D view of [car], for the garage and the menu. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(car: CityCar, renderer: CityRenderer) {
+    with(renderer) { renderCarPreview(car, 2.35f, stand = false) }
 }
 
 /** The live town behind the menus. */
@@ -459,7 +431,7 @@ internal fun CityGarageScreen(vm: CityViewModel, accent: Color, onBack: () -> Un
                             modifier = Modifier.width(92.dp).testTag("city_car_${car.name}"),
                         ) {
                             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Canvas(Modifier.width(80.dp).height(38.dp)) { drawCarIcon(car, skins) }
+                                Canvas(Modifier.width(80.dp).height(38.dp)) { drawCarIcon(car, renderer) }
                                 Text(car.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(
                                     when {

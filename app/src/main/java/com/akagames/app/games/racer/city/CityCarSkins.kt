@@ -27,7 +27,7 @@ internal class CarSkins(private val context: Context) {
     fun of(car: CityCar): CarSkin? = synchronized(loaded) { loaded.getOrPut(car) { load(car) } }
 
     private fun load(car: CityCar): CarSkin? = runCatching {
-        val (res, shape) = SHAPES.getValue(car)
+        val (res, shape) = SHAPES[car] ?: return@runCatching null
         val bitmap = BitmapFactory.decodeResource(context.resources, res, BitmapFactory.Options().apply { inScaled = false })
             ?: return@runCatching null
         // A small copy for the outline and the flat colours.
