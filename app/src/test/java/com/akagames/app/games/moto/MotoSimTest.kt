@@ -233,6 +233,25 @@ class MotoSimTest {
     }
 
     @Test
+    fun theGarageHasTwelveBikesInEveryStyle() {
+        assertEquals(12, Bike.entries.size)
+        // Listed from cheapest to dearest, with the free starter first.
+        assertEquals(Bike.entries.sortedBy { it.price }, Bike.entries)
+        assertEquals(0, Bike.Rookie.price)
+        assertEquals(Bike.entries.size, Bike.entries.map { it.label }.toSet().size)
+        assertEquals(BikeStyle.entries.toSet(), Bike.entries.map { it.style }.toSet())
+        // The dearest is the fastest; the garage's stat bars have room for every bike.
+        assertEquals(Bike.Apex, Bike.entries.maxBy { it.topSpeed })
+        for (b in Bike.entries) {
+            assertTrue(b.name, b.topSpeed <= 330f && b.acceleration <= 9f && b.braking <= 12f && b.handling <= 1.4f)
+            assertTrue(b.name, b.blurb.isNotBlank())
+            assertEquals(b, Bike.named(b.name))
+        }
+        // Saves from before the new bikes still load.
+        assertEquals(Bike.Comet, MotoProgress.from(mapOf(MotoProgress.OWNED to "Rookie,Comet", MotoProgress.BIKE to "Comet")).bike)
+    }
+
+    @Test
     fun bikesCostCoinsAndUpgradesStopAtTheTop() {
         val poor = MotoProgress(coins = 300)
         assertFalse(poor.canBuy(Bike.Breeze))

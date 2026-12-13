@@ -1,3 +1,8 @@
+## 1.1.20
+- Moto Rush: six more bikes in the garage, for twelve in all. Dart 250 trail bike (800 coins), Classic 500 café racer (2,200), Ranger 800 adventure bike (2,800), Voyager 1300 tourer (5,000), Pulse E electric streetfighter (9,000) and the Apex X hyperbike (18,000).
+- Each new kind of bike has its own body and its own view over the bars: hand guards and a little LCD on the trail bike, twin round clocks and low clip-ons on the café racer, a tall screen and a colour dash on the adventure bike, and a big fairing with two dials on the tourer.
+- Each bike rides its own way: the trail bike darts between lanes, the tourer is steady at speed, the Pulse E pulls hardest off the line and the Apex X is the fastest of all.
+
 ## 1.1.19
 - A refreshed app icon: the pink AKAgames "A" and game controller now sit on a light cream background, on your home screen, in the app's header, in Settings and on the About page.
 
