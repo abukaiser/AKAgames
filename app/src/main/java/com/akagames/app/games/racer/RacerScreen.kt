@@ -130,8 +130,8 @@ object HighwayDashGame {
     val cityRules = listOf(
         "Each mission has a goal: stop in the green circle, drive through the gates in order, or park in the yellow bay. Follow the arrow at the top and the small map.",
         "Turn the steering wheel with your finger; it straightens up when you let go. Hold GAS to drive and BRAKE to slow down. Tap the lever to switch between D (drive) and R (reverse).",
-        "Beat the clock. Knocks cost damage: at 100% the car is wrecked. The engine uses fuel, more when you press hard, and an empty tank ends the drive.",
-        "Some missions have extra rules: stop at red lights, keep to the right-hand lane, keep under the speed limit, or don't touch anything. Breaking one fails the mission.",
+        "Beat the clock. A light touch only bumps; harder knocks cost damage, and at 100% the car is wrecked. The engine uses fuel, more when you press hard, and an empty tank ends the drive.",
+        "Some missions have extra rules: stop at red lights, keep to the right-hand lane, or keep under the speed limit. Breaking one fails the mission.",
         "Stars: one for finishing, one for time to spare (or fuel to spare on fuel missions), and one for a clean drive with no knocks and no red lights.",
         "Coins pay for new cars and upgrades in the garage. Replays pay half. Finishing a mission opens the next one.",
         "The camera button switches between the chase view and the cockpit. The gear has more settings: steering by wheel, buttons or tilt, speed units, the map, and sound.",
@@ -639,11 +639,19 @@ internal fun Pedal(label: String, tag: String, description: String, w: Int, h: I
             .testTag(tag)
             .semantics { contentDescription = description; role = Role.Button }
             .pointerInput(Unit) {
+                // Held until every finger on the pedal lifts, even if the thumb rolls off its edge.
                 awaitEachGesture {
-                    awaitFirstDown()
+                    awaitFirstDown(requireUnconsumed = false).consume()
                     press(true)
-                    waitForUpOrCancellation()
-                    press(false)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) break
+                        }
+                    } finally {
+                        press(false)
+                    }
                 }
             },
         contentAlignment = Alignment.BottomCenter,

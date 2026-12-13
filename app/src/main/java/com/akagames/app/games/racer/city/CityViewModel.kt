@@ -113,7 +113,7 @@ class CityViewModel(
 
     fun showcase(): CitySim {
         showcaseSim?.let { return it }
-        val s = CitySim(CityMissions.get(1).copy(traffic = 22), CarSpec.of(CityCar.Hatch), random.nextInt())
+        val s = CitySim(CityMissions.get(1).copy(traffic = 22), CarSpec.of(CityCar.Gt), random.nextInt())
         s.teleport(CityMap.width / 2, CityMap.height / 2, 0f)
         showcaseSim = s
         return s
@@ -227,8 +227,8 @@ class CityViewModel(
             return
         }
         // Pedals press in over a moment, so a tap is gentle and a hold is full.
-        s.throttle = if (gasHeld) (if (s.throttle < 0.3f) 0.3f else (s.throttle + dt * 1.4f)) else 0f
-        s.brake = if (brakeHeld) (if (s.brake < 0.4f) 0.4f else (s.brake + dt * 2.5f)) else 0f
+        s.throttle = if (gasHeld) (if (s.throttle < 0.35f) 0.35f else (s.throttle + dt * 1.6f).coerceAtMost(1f)) else 0f
+        s.brake = if (brakeHeld) (if (s.brake < 0.4f) 0.4f else (s.brake + dt * 2.5f).coerceAtMost(1f)) else 0f
         when {
             buttonSteer != 0f -> s.steer = s.steer + (buttonSteer - s.steer).coerceIn(-dt * 2.4f, dt * 2.4f)
             wheelHeld -> s.steer = s.steer + (wheelTarget - s.steer).coerceIn(-dt * 6f, dt * 6f)
