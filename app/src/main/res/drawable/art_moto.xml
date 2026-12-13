@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Evening sky with a low sun -->
+    <path android:fillColor="#3B4F8F" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v40 h-120 v-40 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#F2A66B" android:pathData="M0,36 h120 v24 h-120 Z" />
+    <path android:fillColor="#FFE3B0" android:pathData="M60,44 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
+    <!-- Far hills -->
+    <path android:fillColor="#7A5A7E" android:pathData="M0,58 L0,48 C14,40 26,44 38,48 C50,52 58,42 70,42 C84,42 92,50 104,46 C112,44 116,45 120,46 L120,58 Z" />
+    <!-- Ground with rounded bottom corners -->
+    <path android:fillColor="#4F6B3A" android:pathData="M0,56 h120 v44 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 Z" />
+    <!-- The road running away to the horizon -->
+    <path android:fillColor="#3A3E45" android:pathData="M54,56 L66,56 L120,120 L0,120 Z" />
+    <path android:fillColor="#F2F2EE" android:pathData="M59.3,60 h1.4 l0.8,8 h-3 Z M58.4,74 h3.2 l1.2,12 h-5.6 Z M57,94 h6 l1.6,16 h-9.2 Z" />
+    <path android:fillColor="#9AA3AD" android:pathData="M53,56 L54,56 L2,120 L0,120 L0,117 Z M66,56 L67,56 L120,117 L120,120 L118,120 Z" />
+    <!-- Rider from behind: tyre, tail, body and helmet -->
+    <path android:fillColor="#15171B" android:pathData="M56,92 h8 v18 a4,4 0 0 1 -8,0 Z" />
+    <path android:fillColor="#E8532E" android:pathData="M50,80 C50,74 70,74 70,80 L66,96 L54,96 Z" />
+    <path android:fillColor="#FF3B30" android:pathData="M56,93 h8 v3 h-8 Z" />
+    <path android:fillColor="#1F2937" android:pathData="M48,72 C48,62 72,62 72,72 L70,84 L50,84 Z" />
+    <path android:fillColor="#1F2937" android:pathData="M44,74 L50,70 L52,82 L44,84 Z M76,74 L70,70 L68,82 L76,84 Z" />
+    <path android:fillColor="#E8532E" android:pathData="M60,56 m-7,0 a7,7.5 0 1,0 14,0 a7,7.5 0 1,0 -14,0" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.35" android:pathData="M56,52 C58,50 62,50 64,52 L63,53.5 C61,52.5 59,52.5 57,53.5 Z" />
+</vector>

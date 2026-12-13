@@ -325,7 +325,7 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 
 /** Turns the phone sideways while the game is open, and back upright when you leave. */
 @Composable
-private fun LandscapeWhileShown() {
+internal fun LandscapeWhileShown() {
     val activity = LocalContext.current.activity()
     DisposableEffect(activity) {
         val before = activity?.requestedOrientation

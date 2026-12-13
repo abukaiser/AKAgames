@@ -17,16 +17,17 @@ class GameFilterTest {
     }
 
     @Test fun `categories show only their games`() {
-        assertEquals(listOf("skypatrol", "racer"), ids(GameCategory.Arcade, ""))
+        assertEquals(listOf("skypatrol", "racer", "moto"), ids(GameCategory.Arcade, ""))
         assertEquals(listOf("memory", "numberslide", "blocks"), ids(GameCategory.Puzzle, ""))
         assertEquals(listOf("tictactoe", "spades"), ids(GameCategory.CardsAndBoard, ""))
     }
 
     @Test fun `search matches titles, descriptions and categories, ignoring case`() {
-        assertEquals(listOf("racer"), ids(null, "highway"))
-        assertEquals(listOf("racer"), ids(null, "  TRAFFIC "))
+        assertEquals(listOf("racer", "moto"), ids(null, "highway"))
+        assertEquals(listOf("racer", "moto"), ids(null, "  TRAFFIC "))
+        assertEquals(listOf("moto"), ids(null, "motorbike"))
         assertEquals(listOf("spades"), ids(null, "trump"))
-        assertEquals(listOf("skypatrol", "racer"), ids(null, "arcade"))
+        assertEquals(listOf("skypatrol", "racer", "moto"), ids(null, "arcade"))
         assertEquals(listOf("numberslide", "blocks"), ids(null, "slide"))
         // Every word must match.
         assertEquals(listOf("blocks"), ids(null, "slide block"))

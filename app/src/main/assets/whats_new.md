@@ -1,3 +1,11 @@
+## 1.1.17
+- New game: Moto Rush. Ride a motorbike through highway traffic, seen over your own handlebars, with working mirrors, gloves and a speedo, or from a camera behind the bike. The bike leans into every turn.
+- Three ways to ride: Endless, Two-way (the left lanes come towards you, and riding there scores double) and Time trial (reach each checkpoint before the clock runs out). Each has its own best score.
+- Four places to ride: countryside, a snowy pass, a night city and a desert canyon with tunnels.
+- Squeeze past vehicles at speed for near-miss bonuses, and chain them into combos. Hitting a vehicle ends the ride.
+- Coins from every ride buy six bikes, from a starter 250 and a scooter to a cruiser and three sports bikes, with engine, brake and handling upgrades for each.
+- Steer with the arrow buttons or by tilting the phone.
+
 ## 1.1.16
 - Highway Dash, City Missions: six more cars in the garage, for ten in all. City Hatch (800 coins), Courier Van (1,200), Sedan (1,500), Pickup (2,000), Taxi (3,000) and Coupé (4,000) join Street GT, Volt, Phantom and Formula.
 - Each new car drives its own way. The hatch is nimble and thrifty, the van and pickup shrug off knocks, the taxi is quick off the mark, and the coupé is the fastest car before the supercars.

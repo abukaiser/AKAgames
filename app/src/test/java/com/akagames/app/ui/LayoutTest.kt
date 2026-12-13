@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -82,6 +83,7 @@ class LayoutTest {
         Triple("tictactoe", "ttt_board", "Two Players"),
         Triple("memory", "memory_board", null),
         Triple("racer", "racer_hub", null),
+        Triple("moto", "moto_hub", null),
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("skypatrol", "sky_board", "Start"),
@@ -95,7 +97,7 @@ class LayoutTest {
             compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
             compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
             // Spades opens on its player selection, which has nothing to restart yet.
-            val buttons = if (id == "spades" || id == "racer") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
+            val buttons = if (id == "spades" || id == "racer" || id == "moto") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
             for (label in buttons) {
                 val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
                 val touch = node.touchBoundsInRoot
@@ -220,6 +222,52 @@ class LayoutTest {
         }
         compose.waitForTag("game_library")
         runBlocking { container.gamePrefs.set("skypatrol", "fullscreen", "off") }
+    }
+
+    /** Moto Rush: the garage and the ride both fit a small landscape screen, in both cameras. */
+    private fun checkMotoLandscape(prefix: String) {
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        fun onScreen(tag: String) {
+            val b = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag off screen ($b)", b.left >= root.left && b.right <= root.right && b.top >= root.top && b.bottom <= root.bottom)
+        }
+        compose.openGameFromLibrary("moto", grid = true)
+        compose.waitForTag("moto_hub")
+        shot("${prefix}_moto_garage")
+        compose.onNodeWithTag("moto_bike_Comet").performScrollTo().performClick()
+        compose.onNodeWithText("Needs 12000 coins").assertExists()
+        shot("${prefix}_moto_locked")
+        compose.onNodeWithTag("moto_bike_Rookie").performScrollTo().performClick()
+        onScreen("moto_ride")
+        compose.onNodeWithTag("moto_upgrade_Engine").assertIsDisplayed()
+        // The mode and place chips are at the end of the scrolling list, and scroll sideways.
+        compose.onNodeWithTag("moto_hub_list").performTouchInput { swipeUp() }
+        compose.advance(500)
+        for (tag in listOf("moto_mode_2", "moto_scene_3")) {
+            compose.onNodeWithTag(tag).performScrollTo()
+            compose.advance(200)
+            onScreen(tag)
+        }
+        compose.onNodeWithTag("moto_scene_2").performScrollTo().performClick()
+        compose.onNodeWithTag("moto_ride").performClick()
+        compose.waitForTag("moto_road")
+        onScreen("moto_start")
+        shot("${prefix}_moto_ready")
+        compose.onNodeWithTag("moto_start").performClick()
+        compose.onNodeWithTag("moto_gas").performTouchInput { down(center) }
+        compose.advance(2_500)
+        for (tag in listOf("moto_brake", "moto_gas", "moto_left", "moto_right")) onScreen(tag)
+        for (label in listOf("Back to menu", "Restart", "How to play", "Game settings")) compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("moto_road").description().contains("kilometres an hour"))
+        shot("${prefix}_moto_ride")
+        compose.onNodeWithTag("moto_gas").performTouchInput { up() }
+        compose.onNodeWithContentDescription("Switch to the view from behind").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Switch to the view over the bars").fetchSemanticsNodes().isNotEmpty() }
+        shot("${prefix}_moto_chase")
+        compose.onNodeWithContentDescription("Game settings").performClick()
+        compose.waitForTag("game_settings")
+        shot("${prefix}_moto_settings")
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
     }
 
     /** Highway Dash turns sideways: every control fits on a small landscape screen, in both cameras. */
@@ -348,6 +396,18 @@ class LayoutTest {
     fun highwayDashLandscapeLargeFont() {
         launch(ThemeMode.Light, 1.5f)
         checkRacerLandscape("land_font")
+    }
+
+    @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun motoRushLandscape() {
+        launch(ThemeMode.Dark, 1f)
+        checkMotoLandscape("land")
+    }
+
+    @Test @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun motoRushLandscapeLargeFont() {
+        launch(ThemeMode.Light, 1.5f)
+        checkMotoLandscape("land_font")
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-port-xhdpi")
