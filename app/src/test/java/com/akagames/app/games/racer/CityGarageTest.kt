@@ -27,46 +27,53 @@ class CityGarageTest {
 
     @Test
     fun buyingNeedsCoinsAndSelectsTheCar() {
-        val poor = CityProgress(coins = 1000)
-        assertFalse(poor.canBuy(CityCar.Saloon))
-        assertEquals(poor, poor.buy(CityCar.Saloon))
-        val rich = CityProgress(coins = 2000).buy(CityCar.Saloon)
+        val poor = CityProgress(coins = 2000)
+        assertFalse(poor.canBuy(CityCar.Volt))
+        assertEquals(poor, poor.buy(CityCar.Volt))
+        val rich = CityProgress(coins = 3000).buy(CityCar.Volt)
         assertEquals(500, rich.coins)
-        assertEquals(CityCar.Saloon, rich.car)
-        assertTrue(CityCar.Saloon in rich.owned)
+        assertEquals(CityCar.Volt, rich.car)
+        assertTrue(CityCar.Volt in rich.owned)
         // Can't select a car you don't own.
-        assertEquals(CityCar.Saloon, rich.select(CityCar.Sports).car)
-        assertEquals(CityCar.Hatch, rich.select(CityCar.Hatch).car)
+        assertEquals(CityCar.Volt, rich.select(CityCar.Formula).car)
+        assertEquals(CityCar.Gt, rich.select(CityCar.Gt).car)
     }
 
     @Test
     fun upgradesCostMoreEachLevelAndStopAtTheTop() {
         var p = CityProgress(coins = 10_000)
-        assertEquals(400, p.upgradeCost(CityCar.Hatch, Upgrade.Engine))
-        p = p.upgrade(CityCar.Hatch, Upgrade.Engine)
-        assertEquals(800, p.upgradeCost(CityCar.Hatch, Upgrade.Engine))
-        p = p.upgrade(CityCar.Hatch, Upgrade.Engine).upgrade(CityCar.Hatch, Upgrade.Engine)
-        assertNull(p.upgradeCost(CityCar.Hatch, Upgrade.Engine))
+        assertEquals(400, p.upgradeCost(CityCar.Gt, Upgrade.Engine))
+        p = p.upgrade(CityCar.Gt, Upgrade.Engine)
+        assertEquals(800, p.upgradeCost(CityCar.Gt, Upgrade.Engine))
+        p = p.upgrade(CityCar.Gt, Upgrade.Engine).upgrade(CityCar.Gt, Upgrade.Engine)
+        assertNull(p.upgradeCost(CityCar.Gt, Upgrade.Engine))
         assertEquals(10_000 - 400 - 800 - 1200, p.coins)
-        assertEquals(p, p.upgrade(CityCar.Hatch, Upgrade.Engine))
+        assertEquals(p, p.upgrade(CityCar.Gt, Upgrade.Engine))
         val spec = p.spec()
-        assertTrue(spec.topSpeed > CarSpec.of(CityCar.Hatch).topSpeed)
+        assertTrue(spec.topSpeed > CarSpec.of(CityCar.Gt).topSpeed)
         // Not on a car you don't own.
-        assertEquals(p, p.upgrade(CityCar.Sports, Upgrade.Brakes))
+        assertEquals(p, p.upgrade(CityCar.Formula, Upgrade.Brakes))
     }
 
     @Test
     fun progressSurvivesTheTripThroughPreferences() {
-        val p = CityProgress(coins = 5000)
+        val p = CityProgress(coins = 7000)
             .finish(1, 3, 100).finish(2, 1, 50)
-            .buy(CityCar.Cab)
-            .upgrade(CityCar.Cab, Upgrade.Tyres)
-            .upgrade(CityCar.Hatch, Upgrade.Economy)
+            .buy(CityCar.Phantom)
+            .upgrade(CityCar.Phantom, Upgrade.Tyres)
+            .upgrade(CityCar.Gt, Upgrade.Economy)
         assertEquals(p, CityProgress.from(p.toPrefs()))
         // Junk is ignored.
         val junk = CityProgress.from(mapOf(CityProgress.COINS to "-4", CityProgress.CAR to "Tank", CityProgress.STARS to "x,3:9"))
         assertEquals(0, junk.coins)
-        assertEquals(CityCar.Hatch, junk.car)
+        assertEquals(CityCar.Gt, junk.car)
         assertEquals(3, junk.starsFor(3))
+        // Saves from before the new cars keep what was bought.
+        val old = CityProgress.from(
+            mapOf(CityProgress.OWNED to "Hatch,Cab", CityProgress.CAR to "Cab", CityProgress.UPGRADES to "Cab:1,0,2,0"),
+        )
+        assertEquals(setOf(CityCar.Gt, CityCar.Phantom), old.owned)
+        assertEquals(CityCar.Phantom, old.car)
+        assertEquals(2, old.levels(CityCar.Phantom)[Upgrade.Tyres])
     }
 }

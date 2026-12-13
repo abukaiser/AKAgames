@@ -27,7 +27,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class CitySimTest {
-    private val hatch = CarSpec.of(CityCar.Hatch)
+    private val hatch = CarSpec.of(CityCar.Gt)
 
     private fun quiet(m: Mission) = CitySim(m.copy(traffic = 0), hatch, seed = 3).also { it.start() }
 
@@ -49,6 +49,8 @@ class CitySimTest {
     @Test
     fun reverseGearBacksUpSlowly() {
         val sim = quiet(CityMissions.get(1))
+        // Mid-block, with a clear street behind.
+        sim.teleport(BLOCK + LANE_CENTER, BLOCK + 50f, 0f)
         sim.gear = Gear.Reverse
         sim.throttle = 1f
         repeat(300) { sim.step(CitySim.STEP) }
@@ -69,13 +71,20 @@ class CitySimTest {
     }
 
     @Test
-    fun aCarefulMissionFailsOnTheFirstKnock() {
-        val sim = quiet(CityMissions.get(10))
-        sim.teleport(BLOCK + 2f, 2 * BLOCK + 30f, PI_F / 2)
-        sim.throttle = 1f
-        repeat(180) { sim.step(CitySim.STEP) }
-        assertEquals(CityStatus.Failed, sim.status)
-        assertEquals("You hit something", sim.result?.reason)
+    fun aLightTouchIsFreeAndAKnockNeverEndsTheMission() {
+        // Rolling into a wall at walking pace: a bump, no damage.
+        val slow = quiet(CityMissions.get(10))
+        slow.teleport(BLOCK + 3.5f, 2 * BLOCK + 30f, PI_F / 2, v = 1.5f)
+        repeat(120) { slow.step(CitySim.STEP) }
+        assertEquals(0f, slow.damage)
+        assertEquals(CityStatus.Running, slow.status)
+        // Full throttle into it: damage, but the mission carries on.
+        val fast = quiet(CityMissions.get(10))
+        fast.teleport(BLOCK + 2f, 2 * BLOCK + 30f, PI_F / 2)
+        fast.throttle = 1f
+        repeat(180) { fast.step(CitySim.STEP) }
+        assertTrue(fast.damage > 0f)
+        assertEquals(CityStatus.Running, fast.status)
     }
 
     @Test
@@ -120,7 +129,7 @@ class CitySimTest {
     fun everyMissionStartsOnTheRoadWithItsTargetOnTheRoad() {
         assertEquals(20, CityMissions.all.size)
         assertEquals((1..20).toList(), CityMissions.all.map { it.number })
-        val spec = CarSpec.of(CityCar.Pickup)
+        val spec = CarSpec.of(CityCar.Formula)
         for (m in CityMissions.all) {
             val sim = CitySim(m, spec)
             assertTrue("start of ${m.number}", sim.clearOfWalls(m.start.x, m.start.y, m.start.heading))

@@ -29,7 +29,6 @@ data class Mission(
     val timeLimit: Float,
     /** Fuel at the start, in percent of a tank. */
     val fuel: Float = 100f,
-    val failOnCrash: Boolean = false,
     val failOnRedLight: Boolean = false,
     val keepRight: Boolean = false,
     /** Metres a second; null for no limit. */
@@ -50,7 +49,6 @@ data class Mission(
             }
             add("Time: ${timeLimit.toInt()} s")
             if (fuel < 100f) add("Fuel: only ${fuel.toInt()}% in the tank")
-            if (failOnCrash) add("Don't touch anything")
             if (failOnRedLight) add("Stop at red lights")
             if (keepRight) add("Keep to the right-hand lane")
             speedLimit?.let { add("Speed limit: ${(it * 3.6f).toInt()} km/h") }
@@ -131,9 +129,9 @@ object CityMissions {
             timeLimit = 150f, traffic = 10, reward = 240,
         ),
         Mission(
-            10, "Careful parking", "Park between the other cars without touching anything.",
+            10, "Careful parking", "Park between the other cars. A clean job earns the third star.",
             Goal.Park, lane(1, 2, Dir.North, 20f), bay = freeBay(1, 3, 2),
-            timeLimit = 80f, failOnCrash = true, traffic = 6, reward = 240,
+            timeLimit = 80f, traffic = 6, reward = 240,
         ),
         Mission(
             11, "Night delivery", "Find the drop-off in the dark. Your headlights show the way.",
@@ -141,9 +139,9 @@ object CityMissions {
             timeLimit = 160f, traffic = 10, time = TimeOfDay.Night, reward = 260,
         ),
         Mission(
-            12, "Clean record", "No knocks and no red lights, in evening traffic.",
+            12, "Clean record", "No red lights in evening traffic, and no knocks for three stars.",
             Goal.Reach, lane(0, 5, Dir.South, 14f), listOf(kerb(4, 1, Dir.South, 30f)),
-            timeLimit = 130f, failOnCrash = true, failOnRedLight = true, traffic = 14, time = TimeOfDay.Dusk, reward = 280,
+            timeLimit = 130f, failOnRedLight = true, traffic = 14, time = TimeOfDay.Dusk, reward = 280,
         ),
         Mission(
             13, "Long haul", "Cross the whole town on less than half a tank.",
@@ -157,9 +155,9 @@ object CityMissions {
             timeLimit = 170f, traffic = 14, time = TimeOfDay.Dusk, reward = 320,
         ),
         Mission(
-            15, "Tight fit", "Night-time parking between parked cars. Not a scratch.",
+            15, "Tight fit", "Night-time parking between parked cars. No scratches for three stars.",
             Goal.Park, lane(0, 3, Dir.East, 14f), bay = freeBay(1, 3, 4),
-            timeLimit = 90f, failOnCrash = true, traffic = 8, time = TimeOfDay.Night, reward = 330,
+            timeLimit = 90f, traffic = 8, time = TimeOfDay.Night, reward = 330,
         ),
         Mission(
             16, "Express", "A very short time to cross town. Find the fastest way.",

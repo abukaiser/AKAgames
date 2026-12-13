@@ -306,13 +306,13 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
     }
 
     private fun knock(impact: Float) {
-        if (impact < 0.8f) return
+        // A touch or a slow nudge only bumps the cars apart; real knocks cost damage.
+        if (impact < KNOCK_SPEED) return
         if (elapsed - lastHitAt < 0.35f && impact <= lastImpact) return
         lastImpact = impact
         lastHitAt = elapsed
         hits++
-        damage = (damage + impact * 5f * spec.toughness).coerceAtMost(100f)
-        if (mission.failOnCrash && status == CityStatus.Running) fail("You hit something")
+        damage = (damage + (impact - 1f) * 4f * spec.toughness).coerceAtMost(100f)
     }
 
     fun clearOfWalls(px: Float, py: Float, h: Float): Boolean {
@@ -695,6 +695,8 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
         /** The furthest the front wheels turn, in radians. */
         const val MAX_WHEEL = 0.62f
         const val REVERSE_TOP = 6f
+        /** Slower bumps than this (metres a second) cost no damage. */
+        const val KNOCK_SPEED = 2.2f
         const val FAR = 170f
         const val TRAFFIC_COLORS = 10
         private val SAMPLE_ALONG = floatArrayOf(-1f, 0f, 1f)

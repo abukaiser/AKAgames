@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.lerp
 import com.akagames.app.games.racer.city.CityMap.BLOCK
 import com.akagames.app.games.racer.city.CityMap.LANE
@@ -66,6 +68,14 @@ internal val TRAFFIC_PAINT = listOf(
     Color(0xFF0D9488), Color(0xFFF59E0B), Color(0xFF7C3AED), Color(0xFF65A30D), Color(0xFF9F1239),
 )
 
+private val TRAFFIC_SHAPES = intArrayOf(1, 0, 1, 4, 0, 2, 1, 0)
+private val PARKED_SHAPES = intArrayOf(1, 0, 4, 1, 2, 0)
+
+/** Where the sun shines from: the south-east, fairly high. */
+private const val SUN_X = 0.424f
+private const val SUN_Y = -0.566f
+private const val SUN_Z = 0.707f
+
 private val PARKED_PAINT = listOf(Color(0xFF64748B), Color(0xFFB45309), Color(0xFFE2E8F0), Color(0xFF1E3A8A), Color(0xFF7F1D1D), Color(0xFF3F6212))
 
 /** Light from the sun on each kind of face. */
@@ -84,7 +94,7 @@ private const val FOG_START = 55f
  * the near plane and painted far to near. One of these lives as long as the drive screen, so its
  * buffers are reused every frame.
  */
-internal class CityRenderer {
+internal class CityRenderer(private val skins: CarSkins? = null) {
     // ---- Camera ----
     private var camX = 0f
     private var camY = 0f
@@ -254,10 +264,12 @@ internal class CityRenderer {
 
     fun DrawScope.render(sim: CitySim, view: CityView, time: TimeOfDay, nowNanos: Long) {
         pal = CityPalette.of(time)
+        prepareMeshes()
         val w = size.width
         val h = size.height
         val dt = if (lastNanos == 0L) 0f else ((nowNanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
         lastNanos = nowNanos
+        wheelSpin = (wheelSpin + sim.speed * dt / 0.35f) % (2 * PI_F)
 
         // A knock shakes the camera for a moment.
         val sinceHit = sim.elapsed - sim.lastHitAt
@@ -292,7 +304,7 @@ internal class CityRenderer {
                 val side = -0.35f
                 val px = sim.x + sin(sim.heading) * 0.1f + cos(sim.heading) * side
                 val py = sim.y + cos(sim.heading) * 0.1f - sin(sim.heading) * side
-                setCamera(px + sx * 0.4f, py + sy * 0.4f, 1.22f, sim.heading, 0.05f, w, h, 1.2f, 0.4f)
+                setCamera(px + sx * 0.4f, py + sy * 0.4f, skins?.of(sim.spec.car)?.shape?.eye ?: 1.22f, sim.heading, 0.05f, w, h, 1.2f, 0.4f)
             }
         }
 
@@ -307,6 +319,7 @@ internal class CityRenderer {
     /** The menu's backdrop: the town from above, the camera slowly circling it. */
     fun DrawScope.renderShowcase(sim: CitySim, angle: Float, nowNanos: Long) {
         pal = CityPalette.of(TimeOfDay.Dusk)
+        prepareMeshes()
         val mx = CityMap.width / 2
         val my = CityMap.height / 2
         val r = 118f
@@ -321,6 +334,7 @@ internal class CityRenderer {
     /** One car on a turntable, for the garage. */
     fun DrawScope.renderCarPreview(car: CityCar, angle: Float) {
         pal = CityPalette.of(TimeOfDay.Day)
+        prepareMeshes()
         val d = 7.4f
         setCamera(-sin(angle) * d, -cos(angle) * d, 2.6f, angle, 0.26f, size.width, size.height, 0.95f, 0.27f)
         drawRect(Brush.verticalGradient(listOf(Color(0xFF2A3140), Color(0xFF0F131A))))
@@ -334,7 +348,18 @@ internal class CityRenderer {
             wx[2] = sin(a1) * rr; wy[2] = cos(a1) * rr; wz[2] = 0f
             fill(3, if (k % 2 == 0) Color(0xFF3A4252) else Color(0xFF353C4A))
         }
-        drawCar(0f, 0f, 0f, car.length, car.width, Color(car.paint), 6f, car.shape, Lights.Normal)
+        drawPlayerCar(car, 0f, 0f, 0f, 6f, Lights.Normal, 0f, 0f, 0f)
+    }
+
+    /** For tests: one town car on the turntable. */
+    internal fun DrawScope.renderTownCarPreview(shape: Int, paint: Color, angle: Float, time: TimeOfDay = TimeOfDay.Day) {
+        pal = CityPalette.of(time)
+        prepareMeshes()
+        val d = 7.4f
+        setCamera(-sin(angle) * d, -cos(angle) * d, 2.6f, angle, 0.26f, size.width, size.height, 0.95f, 0.27f)
+        drawRect(Brush.verticalGradient(listOf(pal.skyLow, pal.asphalt)))
+        val length = if (shape == 5) 5.4f else 4.5f
+        drawCar(0f, 0f, 0f, length, if (shape == 5) 2f else 1.85f, paint, 6f, shape, Lights.Brake)
     }
 
     private fun DrawScope.drawSky(w: Float, h: Float) {
@@ -583,7 +608,7 @@ internal class CityRenderer {
                 0 -> drawBuilding(CityMap.buildings[it.index], it.dist)
                 1 -> drawTree(CityMap.trees[it.index], it.dist)
                 2 -> sim.parked[it.index].let { p ->
-                    drawCar(p.x, p.y, p.heading, 4.3f, 1.8f, PARKED_PAINT[it.index % PARKED_PAINT.size], it.dist, shape = it.index % 3, lights = Lights.Off)
+                    drawCar(p.x, p.y, p.heading, 4.3f, 1.8f, PARKED_PAINT[it.index % PARKED_PAINT.size], it.dist, shape = PARKED_SHAPES[it.index % PARKED_SHAPES.size], lights = Lights.Off)
                 }
                 3 -> sim.traffic[it.index].let { t -> drawTraffic(t, it.dist, now) }
                 4 -> drawPlayer(sim, it.dist)
@@ -765,8 +790,8 @@ internal class CityRenderer {
         val blink = t.signal != 0 && ((now / 350_000_000L) % 2L == 0L)
         when (t.kind) {
             2 -> drawBus(t, paint, dist)
-            1 -> drawCar(t.x, t.y, t.heading, t.length, t.width, paint.darker(0.95f), dist, shape = 5, lights = lights)
-            else -> drawCar(t.x, t.y, t.heading, t.length, t.width, paint, dist, shape = t.id % 3, lights = lights)
+            1 -> drawCar(t.x, t.y, t.heading, t.length, t.width, paint.darker(0.95f), dist, shape = 5, lights = lights, spin = t.s / 0.36f)
+            else -> drawCar(t.x, t.y, t.heading, t.length, t.width, paint, dist, shape = TRAFFIC_SHAPES[t.id % TRAFFIC_SHAPES.size], lights = lights, spin = t.s / 0.33f)
         }
         if (blink && dist < 90f) {
             val side = t.signal.toFloat()
@@ -790,7 +815,6 @@ internal class CityRenderer {
             sim.brake > 0.05f -> Lights.Brake
             else -> Lights.Normal
         }
-        val paint = Color(car.paint)
         // Headlight beams on the road at dusk and night.
         if (pal.night || pal.light < 0.8f) {
             val f1 = sin(sim.heading); val f2 = cos(sim.heading)
@@ -809,7 +833,7 @@ internal class CityRenderer {
                 }
             }
         }
-        drawCar(sim.x, sim.y, sim.heading, car.length, car.width, paint, dist, car.shape, lights, wheelAngle = sim.wheelAngle, damage = sim.damage)
+        drawPlayerCar(car, sim.x, sim.y, sim.heading, dist, lights, sim.wheelAngle, wheelSpin, sim.damage)
     }
 
     private fun DrawScope.drawBus(t: TrafficCar, paint: Color, dist: Float) {
@@ -824,54 +848,477 @@ internal class CityRenderer {
         endLights(t.x, t.y, t.heading, hl, hw, 0.6f, if (t.braking) Lights.Brake else Lights.Normal, dist)
     }
 
+    // ---- Cars as smooth meshes ----
+
+    /** True when the canvas can draw coloured triangles; older phones with a GPU canvas paint flat faces instead. */
+    private var canTriangles = true
+    private var flatFaces = false
+    private var wheelSpin = 0f
+    private val plainPaint = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+    private var sv = FloatArray(8192)
+    private var stx = FloatArray(8192)
+    private var sc = IntArray(8192)
+    private var si = ShortArray(12288)
+    private var nVert = 0
+    private var nIdx = 0
+    private var sortKeys = LongArray(2048)
+
+    // The car being drawn: where it is and which way it faces, its colours and lights.
+    private var mx0 = 0f
+    private var my0 = 0f
+    private var mf1 = 0f
+    private var mf2 = 1f
+    private var mr1 = 1f
+    private var mr2 = 0f
+    private var paintR = 0f
+    private var paintG = 0f
+    private var paintB = 0f
+    private var roofR = 0f
+    private var roofG = 0f
+    private var roofB = 0f
+    private var carLights = Lights.Normal
+    private var carDist = 0f
+    private var skinFlat: IntArray? = null
+
+    // One face in world space.
+    private val qx = FloatArray(4)
+    private val qy = FloatArray(4)
+    private val qz = FloatArray(4)
+    private val qnx = FloatArray(4)
+    private val qny = FloatArray(4)
+    private val qnz = FloatArray(4)
+    private val qu = FloatArray(4)
+    private val qv = FloatArray(4)
+
+    /** For tests: paint flat faces as older phones do. */
+    internal var forceFlatFaces = false
+
+    private fun DrawScope.prepareMeshes() {
+        canTriangles = !forceFlatFaces && (android.os.Build.VERSION.SDK_INT >= 29 || !drawContext.canvas.nativeCanvas.isHardwareAccelerated)
+    }
+
+    /** One of your cars: its picture on a raised body if it has one, otherwise a town coupé in its colour. */
+    private fun DrawScope.drawPlayerCar(car: CityCar, x: Float, y: Float, h: Float, dist: Float, lights: Lights, wheelAngle: Float, spin: Float, damage: Float) {
+        val skin = skins?.of(car)
+        if (skin == null) {
+            drawCar(x, y, h, car.length, car.width, Color(car.paint), dist, 4, lights, wheelAngle, damage, spin)
+            return
+        }
+        val m = if (dist < 40f) skin.fine else skin.coarse
+        shadow(x, y, h, m.halfLength, m.halfWidth * 0.92f, dist)
+        val k = if (damage > 40f) 1f - (damage - 40f) / 250f else 1f
+        paintR = k; paintG = k; paintB = k
+        carLights = lights
+        carDist = dist
+        drawMesh(m, x, y, h, wheelAngle, spin, skin)
+        val sh = skin.shape
+        glows(x, y, h, m.halfLength - sh.headAt * sh.length, m.halfLength - sh.tailAt * sh.length, m.halfWidth * sh.lightB, sh.sill + 0.3f, lights, dist)
+    }
+
+    /** A town car: a smooth body lit by the sun and the sky. */
     private fun DrawScope.drawCar(
         x: Float, y: Float, h: Float, length: Float, width: Float, paint: Color, dist: Float,
-        shape: Int, lights: Lights, wheelAngle: Float = 0f, damage: Float = 0f,
+        shape: Int, lights: Lights, wheelAngle: Float = 0f, damage: Float = 0f, spin: Float = 0f,
     ) {
-        val hl = length / 2
-        val hw = width / 2
-        shadow(x, y, h, hl, hw, dist)
-        val glass = if (pal.night) Color(0xFF0B0F17) else Color(0xFF1C2733)
-        // Wheels show below the body when close.
-        if (dist < 45f) {
-            val tyre = Color(0xFF111214)
-            for (fb in floatArrayOf(-1f, 1f)) for (lr in floatArrayOf(-1f, 1f)) {
-                val a = fb * (hl - 0.82f)
-                val turn = if (fb > 0) wheelAngle else 0f
-                val wx0 = x + sin(h) * a + cos(h) * lr * (hw - 0.16f)
-                val wy0 = y + cos(h) * a - sin(h) * lr * (hw - 0.16f)
-                box(wx0, wy0, h + turn, -0.33f, 0.33f, -0.13f, 0.13f, 0f, 0.64f, tyre, dist)
+        val m = CarMeshes.loft(shape, length, width, fine = dist < 32f)
+        shadow(x, y, h, m.halfLength, m.halfWidth, dist)
+        val k = if (damage > 40f) 1f - (damage - 40f) / 300f else 1f
+        paintR = paint.red * k; paintG = paint.green * k; paintB = paint.blue * k
+        if (CarMeshes.blackRoof(shape)) { roofR = 0.06f; roofG = 0.065f; roofB = 0.075f } else { roofR = paintR; roofG = paintG; roofB = paintB }
+        carLights = lights
+        carDist = dist
+        drawMesh(m, x, y, h, wheelAngle, spin, null)
+        glows(x, y, h, m.halfLength, -m.halfLength, m.halfWidth - 0.3f, 0.75f, lights, dist)
+    }
+
+    private fun DrawScope.drawMesh(
+        m: CarMesh, x: Float, y: Float, h: Float, wheelAngle: Float, spin: Float, skin: CarSkin?,
+        /** From the driver's seat: only the faces ahead of this point along the car. */
+        frontOf: Float = Float.NaN,
+    ) {
+        mx0 = x; my0 = y
+        mf1 = sin(h); mf2 = cos(h); mr1 = cos(h); mr2 = -sin(h)
+        val radius = hypot(m.halfLength, m.halfWidth)
+        val seat = !frontOf.isNaN()
+        val near = !seat && depth(x, y, 0.7f) < radius + 1.2f
+        // A canvas without triangles draws your car in a picture of its own first.
+        offscreen = !canTriangles && skin != null && !near && beginOffscreen(m, x, y)
+        // Close to the camera, or on a canvas without triangles: flat faces clipped at the near plane.
+        flatFaces = near || (!canTriangles && !offscreen)
+        skinFlat = if (skin != null) m.flat else null
+        nVert = 0; nIdx = 0
+        if (!seat) {
+            for (f in 0 until m.fixed) meshFace(m, f)
+            for (w in m.wheels) wheel(w, h, wheelAngle, spin, tread = true, face = !m.openWheels)
+            flushMesh(null)
+        }
+
+        var n = 0
+        for (f in m.fixed until m.faces) {
+            if (seat && m.ca[f] < frontOf) continue
+            val cxw = x + mf1 * m.ca[f] + mr1 * m.cb[f]
+            val cyw = y + mf2 * m.ca[f] + mr2 * m.cb[f]
+            val nxw = mf1 * m.fa[f] + mr1 * m.fb[f]
+            val nyw = mf2 * m.fa[f] + mr2 * m.fb[f]
+            if ((camX - cxw) * nxw + (camY - cyw) * nyw + (camZ - m.cz[f]) * m.fz[f] <= 0f) continue
+            val d = (depth(cxw, cyw, m.cz[f]) - m.bias[f]).coerceAtLeast(0f) + 1f
+            if (n == sortKeys.size) sortKeys = sortKeys.copyOf(n * 2)
+            sortKeys[n++] = (java.lang.Float.floatToRawIntBits(d).toLong() shl 32) or f.toLong()
+        }
+        java.util.Arrays.sort(sortKeys, 0, n)
+        for (k in n - 1 downTo 0) meshFace(m, (sortKeys[k] and 0xFFFFFFFFL).toInt())
+        flushMesh(skin)
+
+        if (m.openWheels && !seat) {
+            for (w in m.wheels) wheel(w, h, wheelAngle, spin, tread = false, face = true)
+            flushMesh(null)
+        }
+        if (offscreen) {
+            offscreen = false
+            val bmp = offBitmap ?: return
+            drawIntoCanvas { c ->
+                offSrc.set(0, 0, offW, offH)
+                offDst.set(offX, offY, offX + offW, offY + offH)
+                c.nativeCanvas.drawBitmap(bmp, offSrc, offDst, null)
             }
         }
-        val bodyTop: Float
-        val cabTop: Float
-        val cabBack: Float
-        val cabFront: Float
-        when (shape) {
-            4 -> { bodyTop = 0.78f; cabTop = 1.16f; cabBack = -hl + 1.2f; cabFront = hl - 1.7f }
-            2 -> { bodyTop = 1.0f; cabTop = 1.75f; cabBack = -0.1f; cabFront = hl - 1.3f }
-            5 -> { bodyTop = 1.05f; cabTop = 2.15f; cabBack = -hl + 0.1f; cabFront = hl - 1.1f }
-            1 -> { bodyTop = 0.9f; cabTop = 1.42f; cabBack = -hl + 1.05f; cabFront = hl - 1.45f }
-            else -> { bodyTop = 0.92f; cabTop = 1.5f; cabBack = -hl + 0.45f; cabFront = hl - 1.35f }
+    }
+
+    private var offscreen = false
+    private var offBitmap: android.graphics.Bitmap? = null
+    private val offCanvas = android.graphics.Canvas()
+    private val offSrc = android.graphics.Rect()
+    private val offDst = android.graphics.Rect()
+    private var offX = 0
+    private var offY = 0
+    private var offW = 0
+    private var offH = 0
+
+    /** Sets up a cleared picture covering the car on screen. False if the car can't be framed. */
+    private fun DrawScope.beginOffscreen(m: CarMesh, x: Float, y: Float): Boolean {
+        var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+        for (k in 0 until 8) {
+            val a = if (k and 1 == 0) -m.halfLength - 0.3f else m.halfLength + 0.3f
+            val b = if (k and 2 == 0) -m.halfWidth - 0.3f else m.halfWidth + 0.3f
+            val z = if (k and 4 == 0) 0f else m.height + 0.2f
+            val p = project(x + mf1 * a + mr1 * b, y + mf2 * a + mr2 * b, z) ?: return false
+            x0 = min(x0, p.x); y0 = min(y0, p.y); x1 = max(x1, p.x); y1 = max(y1, p.y)
         }
-        val dented = if (damage > 40f) paint.darker(1f - (damage - 40f) / 300f) else paint
-        box(x, y, h, -hl, hl, -hw, hw, 0.28f, bodyTop, dented, dist, front = 0.08f)
-        if (shape == 2) {
-            // The pickup's open bed: a dark well behind the cab.
-            topFace(x, y, h, -hl + 0.15f, cabBack - 0.1f, -hw + 0.15f, hw - 0.15f, bodyTop + 0.01f, Color(0xFF2A2C30), dist)
+        offX = x0.toInt().coerceIn(0, size.width.toInt())
+        offY = y0.toInt().coerceIn(0, size.height.toInt())
+        offW = (x1.toInt() + 2).coerceIn(0, size.width.toInt()) - offX
+        offH = (y1.toInt() + 2).coerceIn(0, size.height.toInt()) - offY
+        if (offW <= 0 || offH <= 0) return false
+        var bmp = offBitmap
+        if (bmp == null || bmp.width < offW || bmp.height < offH) {
+            bmp = android.graphics.Bitmap.createBitmap(max(offW, bmp?.width ?: 0), max(offH, bmp?.height ?: 0), android.graphics.Bitmap.Config.ARGB_8888)
+            offBitmap = bmp
         }
-        val inset = if (shape == 5) 0.05f else 0.16f
-        cabin(x, y, h, cabBack, cabFront, -hw + inset, hw - inset, bodyTop, cabTop, paint, glass, dist, slope = if (shape == 5) 0.05f else 0.32f)
-        if (shape == 3) {
-            // A roof sign on the cab.
-            box(x, y, h, -0.35f, 0.35f, -0.28f, 0.28f, cabTop, cabTop + 0.3f, Color(0xFFFFF7D1), dist)
+        bmp.eraseColor(0)
+        offCanvas.setBitmap(bmp)
+        return true
+    }
+
+    /** Face [f] of [m], moved into the world. */
+    private fun DrawScope.meshFace(m: CarMesh, f: Int) {
+        val count = m.corners[f].toInt()
+        for (k in 0 until count) {
+            val i = f * 4 + k
+            qx[k] = mx0 + mf1 * m.pa[i] + mr1 * m.pb[i]
+            qy[k] = my0 + mf2 * m.pa[i] + mr2 * m.pb[i]
+            qz[k] = m.pz[i]
+            qnx[k] = mf1 * m.na[i] + mr1 * m.nb[i]
+            qny[k] = mf2 * m.na[i] + mr2 * m.nb[i]
+            qnz[k] = m.nz[i]
+            qu[k] = m.tu[i]; qv[k] = m.tv[i]
         }
-        endLights(x, y, h, hl, hw, (0.28f + bodyTop) / 2 + 0.08f, lights, dist)
+        val mat = m.mat[f].toInt()
+        if (flatFaces && mat == CarMat.SKIN) {
+            val c = skinFlat?.get(f) ?: 0
+            if (c == 0) return
+            emitFlat(count, mat, c)
+        } else emit(count, mat)
+    }
+
+    /** Adds the face in qx.. to the batch, or paints it straight away on a flat-face canvas. */
+    private fun DrawScope.emit(count: Int, mat: Int) {
+        if (flatFaces) {
+            emitFlat(count, mat, 0)
+            return
+        }
+        if (nVert + 4 > sc.size / 2) {
+            sv = sv.copyOf(sv.size * 2); stx = stx.copyOf(stx.size * 2); sc = sc.copyOf(sc.size * 2)
+        }
+        if (nIdx + 6 > si.size) si = si.copyOf(si.size * 2)
+        val base = nVert
+        for (k in 0 until count) {
+            val dx = qx[k] - camX
+            val dy = qy[k] - camY
+            val dz = qz[k] - camZ
+            val vz = dx * fx + dy * fy + dz * fz
+            if (vz < NEAR) { nVert = base; return }
+            val s = focal / vz
+            sv[nVert * 2] = cx + (dx * rx + dy * ry) * s
+            sv[nVert * 2 + 1] = cy - (dx * ux + dy * uy + dz * uz) * s
+            stx[nVert * 2] = qu[k]
+            stx[nVert * 2 + 1] = qv[k]
+            sc[nVert] = shade(mat, qnx[k], qny[k], qnz[k], qx[k], qy[k], qz[k])
+            nVert++
+        }
+        si[nIdx++] = base.toShort(); si[nIdx++] = (base + 1).toShort(); si[nIdx++] = (base + 2).toShort()
+        if (count == 4) { si[nIdx++] = base.toShort(); si[nIdx++] = (base + 2).toShort(); si[nIdx++] = (base + 3).toShort() }
+    }
+
+    /** Paints one face in a single colour, clipped at the near plane. */
+    private fun DrawScope.emitFlat(count: Int, mat: Int, skinColor: Int) {
+        var ax = 0f; var ay = 0f; var az = 0f; var nx = 0f; var ny = 0f; var nz = 0f
+        for (k in 0 until count) {
+            wx[k] = qx[k]; wy[k] = qy[k]; wz[k] = qz[k]
+            ax += qx[k]; ay += qy[k]; az += qz[k]; nx += qnx[k]; ny += qny[k]; nz += qnz[k]
+        }
+        val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+        val lit = shade(mat, nx / l, ny / l, nz / l, ax / count, ay / count, az / count)
+        val argb = if (mat == CarMat.SKIN) {
+            val k = (lit and 0xFF) / 255f
+            (0xFF shl 24) or (((skinColor shr 16 and 0xFF) * k).toInt() shl 16) or (((skinColor shr 8 and 0xFF) * k).toInt() shl 8) or ((skinColor and 0xFF) * k).toInt()
+        } else lit
+        if (build(count)) drawPath(path, Color(argb))
+    }
+
+    private fun DrawScope.flushMesh(skin: CarSkin?) {
+        if (nIdx > 0) {
+            val verts = nVert * 2
+            if (offscreen) {
+                offCanvas.save()
+                offCanvas.translate(-offX.toFloat(), -offY.toFloat())
+                offCanvas.drawVertices(
+                    android.graphics.Canvas.VertexMode.TRIANGLES, verts, sv, 0,
+                    if (skin != null) stx else null, 0, sc, 0, si, 0, nIdx, skin?.paint ?: plainPaint,
+                )
+                offCanvas.restore()
+            } else drawIntoCanvas { c ->
+                c.nativeCanvas.drawVertices(
+                    android.graphics.Canvas.VertexMode.TRIANGLES, verts, sv, 0,
+                    if (skin != null) stx else null, 0, sc, 0, si, 0, nIdx, skin?.paint ?: plainPaint,
+                )
+            }
+        }
+        nVert = 0
+        nIdx = 0
+    }
+
+    /** A wheel: the tread, then (when it faces the camera) the tyre wall and a five-spoke rim. */
+    private fun DrawScope.wheel(w: WheelSpot, h: Float, steer: Float, spin: Float, tread: Boolean, face: Boolean) {
+        val wcx = mx0 + mf1 * w.a + mr1 * w.b
+        val wcy = my0 + mf2 * w.a + mr2 * w.b
+        val r = w.radius
+        if (carDist > 70f) return
+        val hh = h + if (w.steers) steer else 0f
+        val fx1 = sin(hh); val fy1 = cos(hh)
+        val ax1 = cos(hh); val ay1 = -sin(hh)
+        val side = if (w.b >= 0f) 1f else -1f
+        val half = w.width / 2
+        val segs = if (flatFaces || carDist > 30f) 8 else 12
+        if (tread) {
+            for (k in 0 until segs) {
+                val t0 = k * 2 * PI_F / segs
+                val t1 = (k + 1) * 2 * PI_F / segs
+                val tm = (t0 + t1) / 2
+                val nx = fx1 * sin(tm); val ny = fy1 * sin(tm); val nz = cos(tm)
+                if ((camX - wcx - nx * r) * nx + (camY - wcy - ny * r) * ny + (camZ - r - nz * r) * nz <= 0f) continue
+                for (q in 0 until 4) {
+                    val t = if (q == 0 || q == 3) t0 else t1
+                    val s = if (q < 2) -half else half
+                    qx[q] = wcx + fx1 * r * sin(t) + ax1 * s
+                    qy[q] = wcy + fy1 * r * sin(t) + ay1 * s
+                    qz[q] = r + r * cos(t)
+                    qnx[q] = fx1 * sin(t); qny[q] = fy1 * sin(t); qnz[q] = cos(t)
+                }
+                emit(4, CarMat.TYRE)
+            }
+            // The inner wall, seen across the car.
+            val ix = wcx - ax1 * side * half
+            val iy = wcy - ay1 * side * half
+            val inx = -ax1 * side
+            val iny = -ay1 * side
+            if ((camX - ix) * inx + (camY - iy) * iny > 0f) {
+                for (k in 0 until segs) {
+                    val t0 = k * 2 * PI_F / segs
+                    val t1 = (k + 1) * 2 * PI_F / segs
+                    qx[0] = ix; qy[0] = iy; qz[0] = r
+                    qx[1] = ix + fx1 * r * sin(t0); qy[1] = iy + fy1 * r * sin(t0); qz[1] = r + r * cos(t0)
+                    qx[2] = ix + fx1 * r * sin(t1); qy[2] = iy + fy1 * r * sin(t1); qz[2] = r + r * cos(t1)
+                    for (q in 0 until 3) { qnx[q] = inx; qny[q] = iny; qnz[q] = 0f }
+                    emit(3, CarMat.SIDEWALL)
+                }
+            }
+        }
+        if (!face) return
+        val ox = wcx + ax1 * side * half
+        val oy = wcy + ay1 * side * half
+        val nx = ax1 * side
+        val ny = ay1 * side
+        if ((camX - ox) * nx + (camY - oy) * ny <= 0f) return
+        val rim = r * 0.66f
+        val lip = rim * 0.86f
+        fun ring(r0: Float, r1: Float, inset: Float, mat: Int) {
+            for (k in 0 until segs) {
+                val t0 = k * 2 * PI_F / segs + spin
+                val t1 = (k + 1) * 2 * PI_F / segs + spin
+                for (q in 0 until 4) {
+                    val t = if (q == 0 || q == 3) t0 else t1
+                    val rr = if (q < 2) r0 else r1
+                    qx[q] = ox + fx1 * rr * sin(t) - nx * inset
+                    qy[q] = oy + fy1 * rr * sin(t) - ny * inset
+                    qz[q] = r + rr * cos(t)
+                    qnx[q] = nx; qny[q] = ny; qnz[q] = 0f
+                }
+                emit(4, mat)
+            }
+        }
+        ring(r, rim, 0f, CarMat.SIDEWALL)
+        ring(rim, lip, 0.01f, CarMat.RIM)
+        val spokes = 10
+        for (k in 0 until spokes) {
+            val t0 = k * 2 * PI_F / spokes + spin
+            val t1 = (k + 1) * 2 * PI_F / spokes + spin
+            qx[0] = ox - nx * 0.04f; qy[0] = oy - ny * 0.04f; qz[0] = r
+            qx[1] = ox + fx1 * lip * sin(t0) - nx * 0.02f; qy[1] = oy + fy1 * lip * sin(t0) - ny * 0.02f; qz[1] = r + lip * cos(t0)
+            qx[2] = ox + fx1 * lip * sin(t1) - nx * 0.02f; qy[2] = oy + fy1 * lip * sin(t1) - ny * 0.02f; qz[2] = r + lip * cos(t1)
+            for (q in 0 until 3) { qnx[q] = nx; qny[q] = ny; qnz[q] = 0f }
+            emit(3, if (k % 2 == 0) CarMat.RIM else CarMat.GAP)
+        }
+    }
+
+    /**
+     * The colour of a car's surface at a point: sun and sky light, a mirror of the sky that grows at
+     * glancing angles, and a sharp highlight. Pictures only take the shading, as a grey.
+     */
+    private fun shade(mat: Int, nx: Float, ny: Float, nz: Float, px: Float, py: Float, pz: Float): Int {
+        var vx = camX - px
+        var vy = camY - py
+        var vz = camZ - pz
+        val vl = sqrt(vx * vx + vy * vy + vz * vz).coerceAtLeast(1e-4f)
+        vx /= vl; vy /= vl; vz /= vl
+        val ndv = (nx * vx + ny * vy + nz * vz).coerceIn(0f, 1f)
+        val ndl = (nx * SUN_X + ny * SUN_Y + nz * SUN_Z).coerceAtLeast(0f)
+        val light = pal.light
+        if (mat == CarMat.SKIN) {
+            val k = ((0.5f * nz.coerceAtLeast(0f) + 0.5f * ndl) / (0.5f + 0.5f * SUN_Z)).coerceIn(0.32f, 1f)
+            val lv = (k * max(light, 0.62f) * paintR).coerceIn(0f, 1f)
+            val g = (lv * 255f).toInt()
+            return (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+        }
+        // Half-way vector for the highlight.
+        var hx = SUN_X + vx
+        var hy = SUN_Y + vy
+        var hz = SUN_Z + vz
+        val hl = sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(1e-4f)
+        hx /= hl; hy /= hl; hz /= hl
+        val ndh = (nx * hx + ny * hy + nz * hz).coerceAtLeast(0f)
+        val h2 = ndh * ndh; val h4 = h2 * h2; val h8 = h4 * h4; val h16 = h8 * h8; val h32 = h16 * h16; val h64 = h32 * h32
+        // What the surface mirrors: sky above the horizon, dark street below.
+        val rz = 2f * ndv * nz - vz
+        val er: Float; val eg: Float; val eb: Float
+        if (rz > 0f) {
+            val t = (rz * 1.4f).coerceAtMost(1f)
+            er = pal.skyLow.red + (pal.skyTop.red - pal.skyLow.red) * t
+            eg = pal.skyLow.green + (pal.skyTop.green - pal.skyLow.green) * t
+            eb = pal.skyLow.blue + (pal.skyTop.blue - pal.skyLow.blue) * t
+        } else {
+            er = 0.16f * light; eg = 0.17f * light; eb = 0.19f * light
+        }
+        val g1 = 1f - ndv
+        val g2 = g1 * g1
+        var r: Float; var g: Float; var b: Float
+        when (mat) {
+            CarMat.PAINT, CarMat.ROOF -> {
+                val br = if (mat == CarMat.PAINT) paintR else roofR
+                val bg = if (mat == CarMat.PAINT) paintG else roofG
+                val bb = if (mat == CarMat.PAINT) paintB else roofB
+                val diff = (0.36f + 0.22f * nz + 0.62f * ndl) * light
+                val fres = 0.05f + 0.6f * g2 * g2
+                r = br * diff + (er - br * diff) * fres
+                g = bg * diff + (eg - bg * diff) * fres
+                b = bb * diff + (eb - bb * diff) * fres
+                val spec = (h64 * 1.1f + h8 * 0.1f) * light
+                r += spec; g += spec; b += spec
+            }
+            CarMat.GLASS -> {
+                val fres = 0.22f + 0.65f * g2
+                r = 0.04f + (er - 0.04f) * fres
+                g = 0.055f + (eg - 0.055f) * fres
+                b = 0.075f + (eb - 0.075f) * fres
+                val spec = h64 * 1.4f * light
+                r += spec; g += spec; b += spec
+            }
+            CarMat.TRIM -> {
+                val d = (0.5f + 0.5f * ndl) * light
+                val spec = h16 * 0.14f * light
+                r = 0.085f * d + spec; g = 0.09f * d + spec; b = 0.1f * d + spec
+            }
+            CarMat.UNDER -> { r = 0.035f; g = 0.037f; b = 0.04f }
+            CarMat.HEAD -> when (carLights) {
+                Lights.Off -> { r = 0.55f * light + 0.1f; g = 0.58f * light + 0.1f; b = 0.62f * light + 0.1f }
+                else -> { r = 0.93f; g = 0.96f; b = 1f }
+            }
+            CarMat.TAIL -> when (carLights) {
+                Lights.Brake -> { r = 1f; g = 0.14f; b = 0.12f }
+                Lights.Reverse -> { r = 0.95f; g = 0.93f; b = 0.9f }
+                Lights.Off -> { r = 0.32f; g = 0.04f; b = 0.05f }
+                else -> if (pal.night || light < 0.8f) { r = 0.8f; g = 0.08f; b = 0.08f } else { r = 0.55f; g = 0.05f; b = 0.06f }
+            }
+            CarMat.SIGN -> { r = 1f; g = 0.94f; b = 0.68f }
+            CarMat.TYRE -> { val d = (0.45f + 0.55f * ndl) * light; r = 0.06f * d; g = 0.062f * d; b = 0.068f * d }
+            CarMat.SIDEWALL -> { val d = (0.5f + 0.5f * ndl) * light; r = 0.1f * d; g = 0.1f * d; b = 0.11f * d }
+            CarMat.RIM -> {
+                val d = (0.4f + 0.6f * ndl) * light
+                r = 0.7f * d + er * 0.3f + h32 * light
+                g = 0.72f * d + eg * 0.3f + h32 * light
+                b = 0.75f * d + eb * 0.3f + h32 * light
+            }
+            else -> { r = 0.05f; g = 0.05f; b = 0.055f }
+        }
+        if (carDist > FOG_START && mat != CarMat.HEAD && mat != CarMat.TAIL) {
+            val t = fogAt(carDist)
+            r += (pal.haze.red - r) * t; g += (pal.haze.green - g) * t; b += (pal.haze.blue - b) * t
+        }
+        return (0xFF shl 24) or ((r.coerceIn(0f, 1f) * 255f).toInt() shl 16) or ((g.coerceIn(0f, 1f) * 255f).toInt() shl 8) or (b.coerceIn(0f, 1f) * 255f).toInt()
+    }
+
+    /** Soft glows round the head and tail lights: [aFront] and [aBack] along the car, [b] out to each side. */
+    private fun DrawScope.glows(x: Float, y: Float, h: Float, aFront: Float, aBack: Float, b: Float, z: Float, lights: Lights, dist: Float) {
+        if (dist > 110f || lights == Lights.Off) return
+        val dusk = pal.night || pal.light < 0.8f
+        val f1 = sin(h); val f2 = cos(h)
+        val r1 = cos(h); val r2 = -sin(h)
+        val alongCam = (camX - x) * f1 + (camY - y) * f2
+        val front = alongCam > 0
+        if (front && !dusk) return
+        if (!front && !dusk && lights != Lights.Brake) return
+        val a = if (front) aFront else aBack
+        val col = when {
+            front -> Color(0xFFFFF6D5)
+            lights == Lights.Brake -> Color(0xFFFF2A2A)
+            lights == Lights.Reverse -> Color(0xFFF5F5F5)
+            else -> Color(0xFFB71C1C)
+        }
+        for (side in floatArrayOf(-1f, 1f)) {
+            val px = x + f1 * a + r1 * b * side
+            val py = y + f2 * a + r2 * b * side
+            val c = project(px, py, z) ?: continue
+            val s = focal / max(depth(px, py, z), NEAR)
+            val rad = max(2f, (if (front) 0.8f else 0.42f) * s)
+            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = if (pal.night) 0.5f else 0.34f), col.copy(alpha = 0f)), center = c, radius = rad), radius = rad, center = c)
+        }
     }
 
     private fun DrawScope.shadow(x: Float, y: Float, h: Float, hl: Float, hw: Float, dist: Float) {
         if (dist > 120f) return
-        groundBox(x + 0.12f, y - 0.1f, h, hl + 0.15f, hw + 0.15f, Color.Black.copy(alpha = if (pal.night) 0.35f else 0.28f), 0.05f)
+        val a = if (pal.night) 0.13f else 0.1f
+        groundBox(x + 0.12f, y - 0.1f, h, hl + 0.35f, hw + 0.3f, Color.Black.copy(alpha = a), 0.04f)
+        groundBox(x + 0.1f, y - 0.08f, h, hl + 0.1f, hw + 0.08f, Color.Black.copy(alpha = a), 0.045f)
+        groundBox(x + 0.08f, y - 0.06f, h, hl - 0.2f, hw - 0.15f, Color.Black.copy(alpha = a * 1.5f), 0.05f)
     }
 
     /** An oriented box from a0..a1 along the heading, b0..b1 across, z0..z1 up. */
@@ -907,78 +1354,6 @@ internal class CityRenderer {
             quad(px(a0, b0), py(a0, b0), z1, px(a1 - front, b0), py(a1 - front, b0), z1, px(a1 - front, b1), py(a1 - front, b1), z1, px(a0, b1), py(a0, b1), z1)
             fill(4, shaded(color.lighter(0.06f), SHADE_ROOF, dist))
         }
-    }
-
-    private fun DrawScope.topFace(x: Float, y: Float, h: Float, a0: Float, a1: Float, b0: Float, b1: Float, z: Float, color: Color, dist: Float) {
-        if (camZ <= z) return
-        val f1 = sin(h); val f2 = cos(h)
-        val r1 = cos(h); val r2 = -sin(h)
-        quad(
-            x + f1 * a0 + r1 * b0, y + f2 * a0 + r2 * b0, z,
-            x + f1 * a1 + r1 * b0, y + f2 * a1 + r2 * b0, z,
-            x + f1 * a1 + r1 * b1, y + f2 * a1 + r2 * b1, z,
-            x + f1 * a0 + r1 * b1, y + f2 * a0 + r2 * b1, z,
-        )
-        fill(4, shaded(color, 1f, dist))
-    }
-
-    /** The cabin: glass sides with a sloping windscreen and rear window, and a painted roof. */
-    private fun DrawScope.cabin(
-        x: Float, y: Float, h: Float, a0: Float, a1: Float, b0: Float, b1: Float, z0: Float, z1: Float,
-        paint: Color, glass: Color, dist: Float, slope: Float,
-    ) {
-        val f1 = sin(h); val f2 = cos(h)
-        val r1 = cos(h); val r2 = -sin(h)
-        fun px(a: Float, b: Float) = x + f1 * a + r1 * b
-        fun py(a: Float, b: Float) = y + f2 * a + r2 * b
-        val ta0 = a0 + slope * 0.7f
-        val ta1 = a1 - slope * 1.6f
-        val tb0 = b0 + 0.08f
-        val tb1 = b1 - 0.08f
-        val toCamX = camX - x
-        val toCamY = camY - y
-        val alongCam = toCamX * f1 + toCamY * f2
-        val acrossCam = toCamX * r1 + toCamY * r2
-        val g = glass
-        // Windscreen faces forward and up; visible from in front or from above it.
-        val frontVisible = alongCam > a1 || (camZ > z1 && alongCam > ta1)
-        val backVisible = alongCam < a0 || (camZ > z1 && alongCam < ta0)
-        if (backVisible) {
-            quad(px(a0, b0), py(a0, b0), z0, px(a0, b1), py(a0, b1), z0, px(ta0, tb1), py(ta0, tb1), z1, px(ta0, tb0), py(ta0, tb0), z1)
-            fill(4, shaded(g, 0.9f, dist))
-        }
-        if (frontVisible) {
-            quad(px(a1, b0), py(a1, b0), z0, px(a1, b1), py(a1, b1), z0, px(ta1, tb1), py(ta1, tb1), z1, px(ta1, tb0), py(ta1, tb0), z1)
-            fill(4, shaded(g, 1.05f, dist))
-        }
-        if (acrossCam > b1) {
-            wx[0] = px(a0, b1); wy[0] = py(a0, b1); wz[0] = z0
-            wx[1] = px(a1, b1); wy[1] = py(a1, b1); wz[1] = z0
-            wx[2] = px(ta1, tb1); wy[2] = py(ta1, tb1); wz[2] = z1
-            wx[3] = px(ta0, tb1); wy[3] = py(ta0, tb1); wz[3] = z1
-            fill(4, shaded(g, 0.95f, dist))
-            pillar(px((a0 + a1) / 2, b1), py((a0 + a1) / 2, b1), px((ta0 + ta1) / 2, tb1), py((ta0 + ta1) / 2, tb1), z0, z1, paint, dist)
-        } else if (acrossCam < b0) {
-            wx[0] = px(a0, b0); wy[0] = py(a0, b0); wz[0] = z0
-            wx[1] = px(a1, b0); wy[1] = py(a1, b0); wz[1] = z0
-            wx[2] = px(ta1, tb0); wy[2] = py(ta1, tb0); wz[2] = z1
-            wx[3] = px(ta0, tb0); wy[3] = py(ta0, tb0); wz[3] = z1
-            fill(4, shaded(g, 0.95f, dist))
-            pillar(px((a0 + a1) / 2, b0), py((a0 + a1) / 2, b0), px((ta0 + ta1) / 2, tb0), py((ta0 + ta1) / 2, tb0), z0, z1, paint, dist)
-        }
-        if (camZ > z1) {
-            quad(px(ta0, tb0), py(ta0, tb0), z1, px(ta1, tb0), py(ta1, tb0), z1, px(ta1, tb1), py(ta1, tb1), z1, px(ta0, tb1), py(ta0, tb1), z1)
-            fill(4, shaded(paint.lighter(0.04f), SHADE_ROOF, dist))
-        }
-    }
-
-    /** The door pillar in the middle of a side window. */
-    private fun DrawScope.pillar(x0: Float, y0: Float, x1: Float, y1: Float, z0: Float, z1: Float, paint: Color, dist: Float) {
-        if (dist > 60f) return
-        val a = project(x0, y0, z0) ?: return
-        val b = project(x1, y1, z1) ?: return
-        val s = focal / max(depth(x0, y0, z0), NEAR)
-        drawLine(shaded(paint, 0.85f, dist), a, b, strokeWidth = max(1f, 0.1f * s))
     }
 
     private fun DrawScope.sideBand(x: Float, y: Float, h: Float, a0: Float, a1: Float, hw: Float, z0: Float, z1: Float, color: Color, dist: Float) {
@@ -1042,6 +1417,20 @@ internal class CityRenderer {
     private fun DrawScope.drawCockpit(sim: CitySim, w: Float, h: Float) {
         val car = sim.spec.car
         val paint = Color(car.paint)
+        val skin = skins?.of(car)
+        if (skin != null) {
+            // The front of your own car, in front of you.
+            val k = if (sim.damage > 40f) 1f - (sim.damage - 40f) / 250f else 1f
+            paintR = k; paintG = k; paintB = k
+            carLights = Lights.Normal
+            carDist = 0f
+            drawMesh(skin.fine, sim.x, sim.y, sim.heading, sim.wheelAngle, 0f, skin, frontOf = 0.55f)
+        } else drawBonnet(sim, paint)
+        drawDashboard(w, h)
+    }
+
+    private fun DrawScope.drawBonnet(sim: CitySim, paint: Color) {
+        val car = sim.spec.car
         // The bonnet, in the world, in front of you.
         val f1 = sin(sim.heading); val f2 = cos(sim.heading)
         val r1 = cos(sim.heading); val r2 = -sin(sim.heading)
@@ -1055,6 +1444,9 @@ internal class CityRenderer {
             sim.x + f1 * a1 - r1 * (hw - 0.15f), sim.y + f2 * a1 - r2 * (hw - 0.15f), 0.86f,
         )
         fill(4, shaded(paint.darker(0.78f), 0.95f, 0f))
+    }
+
+    private fun DrawScope.drawDashboard(w: Float, h: Float) {
         // Dashboard, pillars and roof lining.
         val dash = Color(0xFF16181C)
         val dashTop = h * 0.8f

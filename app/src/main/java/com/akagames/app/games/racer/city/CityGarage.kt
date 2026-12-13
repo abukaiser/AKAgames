@@ -16,17 +16,24 @@ enum class CityCar(
     val thirst: Float,
     /** Multiplies the damage from a knock. */
     val toughness: Float,
+    /** The size it hits things with, in metres. */
     val length: Float,
     val width: Float,
-    /** Roof and cabin shape for the drawing: 0 hatchback, 1 saloon, 2 pickup, 3 cab, 4 sports. */
-    val shape: Int,
+    /** The main colour, for the map, the bonnet in the cockpit and the icons. */
     val paint: Long,
 ) {
-    Hatch("Hatchback", 0, 30f, 4.2f, 8f, 1.0f, 0.9f, 1.0f, 3.9f, 1.75f, 0, 0xFF3B82F6),
-    Saloon("Saloon", 1500, 36f, 5.0f, 8.8f, 1.05f, 1.0f, 1.0f, 4.5f, 1.85f, 1, 0xFFE5E7EB),
-    Pickup("Pickup", 3200, 34f, 4.8f, 8.4f, 0.92f, 1.25f, 0.6f, 5.0f, 1.95f, 2, 0xFFB91C1C),
-    Cab("City Cab", 5000, 38f, 5.6f, 9.4f, 1.12f, 0.95f, 0.9f, 4.5f, 1.85f, 3, 0xFFFACC15),
-    Sports("Sports", 9000, 50f, 7.4f, 11f, 1.22f, 1.3f, 1.1f, 4.3f, 1.9f, 4, 0xFF16A34A),
+    Gt("Street GT", 0, 34f, 5.2f, 8.6f, 1.05f, 0.95f, 0.9f, 4.4f, 2.05f, 0xFFEA6A1F),
+    Volt("Volt", 2500, 40f, 6.2f, 9.4f, 1.1f, 1.05f, 1.0f, 4.5f, 2.15f, 0xFF1D4ED8),
+    Phantom("Phantom", 5500, 45f, 7.0f, 10.2f, 1.16f, 1.15f, 1.05f, 4.6f, 2.1f, 0xFFE9E6F2),
+    Formula("Formula", 9000, 52f, 8.2f, 11.5f, 1.28f, 1.3f, 1.25f, 4.8f, 2.05f, 0xFFA3E635),
+    ;
+
+    companion object {
+        /** Saves from before these cars map to the nearest new one. */
+        private val LEGACY = mapOf("Hatch" to Gt, "Saloon" to Volt, "Pickup" to Volt, "Cab" to Phantom, "Sports" to Formula)
+
+        fun named(name: String?): CityCar? = entries.firstOrNull { it.name == name } ?: LEGACY[name]
+    }
 }
 
 /** Each car has its own upgrades, three levels each. */
@@ -80,8 +87,8 @@ data class CarSpec(
 data class CityProgress(
     val coins: Int = 0,
     val stars: Map<Int, Int> = emptyMap(),
-    val owned: Set<CityCar> = setOf(CityCar.Hatch),
-    val car: CityCar = CityCar.Hatch,
+    val owned: Set<CityCar> = setOf(CityCar.Gt),
+    val car: CityCar = CityCar.Gt,
     val upgrades: Map<CityCar, Map<Upgrade, Int>> = emptyMap(),
 ) {
     val totalStars get() = stars.values.sum()
@@ -130,7 +137,7 @@ data class CityProgress(
         const val UPGRADES = "city_upgrades"
 
         fun from(map: Map<String, String>): CityProgress {
-            val owned = map[OWNED]?.split(",")?.mapNotNull { n -> CityCar.entries.firstOrNull { it.name == n } }?.toSet().orEmpty() + CityCar.Hatch
+            val owned = map[OWNED]?.split(",")?.mapNotNull { n -> CityCar.named(n) }?.toSet().orEmpty() + CityCar.Gt
             val stars = map[STARS]?.split(",")?.mapNotNull { e ->
                 val (k, v) = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val m = k.toIntOrNull() ?: return@mapNotNull null
@@ -139,14 +146,14 @@ data class CityProgress(
             }?.toMap().orEmpty()
             val upgrades = map[UPGRADES]?.split(";")?.mapNotNull { e ->
                 val parts = e.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
-                val c = CityCar.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+                val c = CityCar.named(parts[0]) ?: return@mapNotNull null
                 val levels = parts[1].split(",").mapIndexedNotNull { i, v ->
                     val u = Upgrade.entries.getOrNull(i) ?: return@mapIndexedNotNull null
                     u to (v.toIntOrNull() ?: 0).coerceIn(0, Upgrade.MAX)
-                }.toMap()
+                }.filter { it.second > 0 }.toMap()
                 c to levels
             }?.toMap().orEmpty()
-            val car = CityCar.entries.firstOrNull { it.name == map[CAR] }?.takeIf { it in owned } ?: CityCar.Hatch
+            val car = CityCar.named(map[CAR])?.takeIf { it in owned } ?: CityCar.Gt
             return CityProgress(
                 coins = (map[COINS]?.toIntOrNull() ?: 0).coerceAtLeast(0),
                 stars = stars,

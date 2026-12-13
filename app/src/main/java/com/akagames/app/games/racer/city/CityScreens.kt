@@ -67,6 +67,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -87,6 +89,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -111,6 +115,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 private val Gold = GamePanelColors.Gold
@@ -191,6 +196,7 @@ internal fun RacerHub(
 ) {
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
+    val skins = rememberCarSkins()
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
             Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"))
@@ -223,7 +229,7 @@ internal fun RacerHub(
                 ModeCard(
                     "GARAGE", "${p.owned.size} of ${CityCar.entries.size} cars · ${p.car.label}",
                     "racer_mode_garage", accent, Modifier.weight(1f), onGarage,
-                ) { drawCarIcon(Color(p.car.paint)) }
+                ) { drawCarIcon(p.car, skins) }
             }
         }
     }
@@ -284,6 +290,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoadIcon() {
     drawRoundRect(Color(0xFFEF4444), Offset(w * 0.56f, h * 0.55f), Size(h * 0.3f, h * 0.36f), CornerRadius(4f))
 }
 
+/** Your car's own picture, turned to face right; a drawn car if the picture is missing. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(car: CityCar, skins: CarSkins) {
+    val bmp = skins.of(car)?.bitmap ?: return drawCarIcon(Color(car.paint))
+    val image = bmp.asImageBitmap()
+    val scale = min(size.width / bmp.height, size.height / bmp.width)
+    val dw = bmp.width * scale
+    val dh = bmp.height * scale
+    rotate(90f, center) {
+        drawImage(
+            image, IntOffset.Zero, IntSize(bmp.width, bmp.height),
+            IntOffset((center.x - dw / 2).toInt(), (center.y - dh / 2).toInt()), IntSize(dw.toInt(), dh.toInt()),
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(paint: Color) {
     val h = size.height
     val w = h * 2f
@@ -300,7 +322,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(paint: 
 /** The live town behind the menus. */
 @Composable
 internal fun Showcase(vm: CityViewModel, modifier: Modifier) {
-    val renderer = remember { CityRenderer() }
+    val skins = rememberCarSkins()
+    val renderer = remember { CityRenderer(skins) }
     val sim = remember(vm) { vm.showcase() }
     val start = remember { System.nanoTime() }
     Canvas(modifier) {
@@ -389,7 +412,8 @@ internal fun CityGarageScreen(vm: CityViewModel, accent: Color, onBack: () -> Un
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
     var shown by remember { mutableStateOf(p.car) }
-    val renderer = remember { CityRenderer() }
+    val skins = rememberCarSkins()
+    val renderer = remember { CityRenderer(skins) }
     val start = remember { System.nanoTime() }
     CappedFont {
         Row(Modifier.fillMaxSize().background(Color(0xFF0B0F17)).testTag("city_garage")) {
@@ -435,7 +459,7 @@ internal fun CityGarageScreen(vm: CityViewModel, accent: Color, onBack: () -> Un
                             modifier = Modifier.width(92.dp).testTag("city_car_${car.name}"),
                         ) {
                             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Canvas(Modifier.width(72.dp).height(30.dp)) { drawCarIcon(Color(car.paint)) }
+                                Canvas(Modifier.width(80.dp).height(38.dp)) { drawCarIcon(car, skins) }
                                 Text(car.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(
                                     when {
@@ -532,7 +556,8 @@ internal fun CityDrive(
 ) {
     val hud by vm.hud.collectAsStateLifecycle()
     val sim = vm.sim ?: return
-    val renderer = remember(sim) { CityRenderer() }
+    val skins = rememberCarSkins()
+    val renderer = remember(sim) { CityRenderer(skins) }
     val tilt = settings.steering == CitySteering.Tilt && tiltAvailable
     CityTilt(active = tilt && hud.status == CityStatus.Running && !dialogOpen, speed = settings.tiltSpeed, onTilt = vm::tilt)
     val unit = settings.units
@@ -571,8 +596,8 @@ internal fun CityDrive(
                     GearLever(hud.gear, accent, vm::toggleGear)
                     var braking by remember { mutableStateOf(false) }
                     var gassing by remember { mutableStateOf(false) }
-                    Pedal("BRAKE", "city_brake", "Brake, hold to slow down", 84, 70, braking, Color(0xFFE5484D)) { braking = it; vm.brake(it) }
-                    Pedal("GAS", "city_gas", "Gas, hold to drive", 64, 102, gassing, Color(0xFF34D399)) { gassing = it; vm.gas(it) }
+                    Pedal("BRAKE", "city_brake", "Brake, hold to slow down", 92, 78, braking, Color(0xFFE5484D)) { braking = it; vm.brake(it) }
+                    Pedal("GAS", "city_gas", "Gas, hold to drive", 76, 116, gassing, Color(0xFF34D399)) { gassing = it; vm.gas(it) }
                 }
             }
             when (hud.status) {
