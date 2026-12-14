@@ -1,6 +1,9 @@
 package com.akagames.app.games.racer
 
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.min
+import kotlin.math.max
 import kotlin.random.Random
 
 /**
@@ -58,6 +61,8 @@ data class RacerState(
     val gas: Boolean = false,
     /** Held steering, -1 (left) to 1 (right), applied every step; see [RacerRules.STEER_SPEED]. */
     val steering: Float = 0f,
+    /** How fast the car is moving across the road, in field units a second: eased towards the steering, so it glides. */
+    val sideSpeed: Float = 0f,
     /** Where the car was after the last step, and how hard it is turning (-1..1); for the steering wheel. */
     val lastX: Float = playerX,
     val lean: Float = 0f,
@@ -115,6 +120,10 @@ object RacerRules {
     const val GAS_ACCELERATION = 48f
     /** Field units a second at full held steering. */
     const val STEER_SPEED = 46f
+    /** How quickly the sideways speed follows the steering, per second: about a tenth of a second to get most of the way. */
+    const val SIDE_EASE = 9f
+    /** Near the edge of the road the sideways speed is at most this many times the room left, a second. */
+    const val EDGE_EASE = 4f
     /** Field units a second for each km/h. */
     const val SCROLL = 0.6f
     /** A close pass leaves less than this gap, in field units. */
@@ -180,7 +189,17 @@ object RacerRules {
         val target = if (s.braking) BRAKE_SPEED else if (s.gas) boostSpeed(time) else topSpeed(time)
         val speed = if (s.speed < target) (s.speed + (if (s.gas) GAS_ACCELERATION else ACCELERATION) * dt).coerceAtMost(target)
         else (s.speed - (if (s.braking) BRAKING else ACCELERATION) * dt).coerceAtLeast(target)
-        val steered = if (s.steering != 0f) steer(s, s.steering * STEER_SPEED * dt) else s
+        // The car's sideways speed eases towards what the steering asks for, so it glides into a turn
+        // and out of it rather than jerking; against the edge of the road it stops.
+        val wantSide = s.steering * STEER_SPEED
+        var side = s.sideSpeed + (wantSide - s.sideSpeed) * (1f - exp(-dt * SIDE_EASE))
+        // Nearing the edge of the road it slows and stops at the edge, rather than stopping dead there.
+        val half = PLAYER_WIDTH / 2
+        // (It only ever slows the car: it never pushes it.)
+        if (side < 0f) side = max(side, -max(0f, s.playerX - ROAD_LEFT - half) * EDGE_EASE)
+        if (side > 0f) side = min(side, max(0f, ROAD_RIGHT - half - s.playerX) * EDGE_EASE)
+        if (abs(side) < 0.05f && wantSide == 0f) side = 0f
+        val steered = if (side != 0f) steer(s, side * dt) else s
         val turning = ((steered.playerX - s.lastX) / dt / 40f).coerceIn(-1f, 1f)
         val lean = s.lean + (turning - s.lean) * 0.2f
         val travelled = speed * SCROLL * dt
@@ -290,6 +309,7 @@ object RacerRules {
             braking = if (crashed) false else s.braking,
             gas = if (crashed) false else s.gas,
             steering = if (crashed) 0f else s.steering,
+            sideSpeed = if (crashed) 0f else side,
             playerX = steered.playerX,
             lastX = steered.playerX,
             lean = if (crashed) 0f else lean,

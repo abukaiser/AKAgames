@@ -4,11 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.akagames.app.games.hd.Pictures3D
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.view.Surface as ViewSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,7 +68,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.games.hd.FilamentSurface
+import com.akagames.app.games.tilt.PhoneTilt
 import com.akagames.app.games.moto.hd.GarageStage
 import com.akagames.app.games.moto.hd.MotoRoad3D
 import com.akagames.app.games.racer.GlassIcon
@@ -212,7 +207,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
         MotoEngineSound(vm, hud, sound)
     }
     val tilt = settings.controls == MotoControls.Tilt && tiltAvailable
-    MotoTilt(active = riding && tilt && hud.status == MotoStatus.Running && !showSettings, speed = settings.tiltSpeed, onTilt = vm::tilt)
+    PhoneTilt(active = riding && tilt && hud.status == MotoStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::tilt)
 
     fun leaveRide() {
         vm.unload()
@@ -784,63 +779,6 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
         onDispose {
             sound.stopLoop(stream[0])
             stream[0] = 0
-        }
-    }
-}
-
-/** How far to lean the phone, in m/s² of gravity across the screen, for full steering. */
-internal fun fullLean(speed: TiltSpeed) = when (speed) {
-    TiltSpeed.Low -> 5.2f
-    TiltSpeed.Medium -> 3.9f
-    TiltSpeed.High -> 2.8f
-}
-
-/** Steering from a tilt reading [g] when the phone was held at [level]: a small dead zone, then straight up to full lock. */
-internal fun tiltSteer(g: Float, level: Float, speed: TiltSpeed): Float {
-    val d = g - level
-    val dead = 0.35f
-    if (abs(d) < dead) return 0f
-    return ((abs(d) - dead) / (fullLean(speed) - dead)).coerceIn(0f, 1f) * (if (d > 0) 1f else -1f)
-}
-
-/**
- * Tilt steering for a phone held sideways: lowering the right edge steers right. The way the phone
- * is held when the ride starts or resumes counts as straight ahead.
- */
-@Composable
-private fun MotoTilt(active: Boolean, speed: TiltSpeed, onTilt: (Float) -> Unit) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val tilt by rememberUpdatedState(onTilt)
-    val currentSpeed by rememberUpdatedState(speed)
-    DisposableEffect(active, context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (!active || manager == null || sensor == null) return@DisposableEffect onDispose { }
-        val listener = object : SensorEventListener {
-            var g = 0f
-            var level = Float.NaN
-
-            fun across(e: SensorEvent) = when (view.display?.rotation) {
-                ViewSurface.ROTATION_90 -> -e.values[1]
-                ViewSurface.ROTATION_270 -> e.values[1]
-                ViewSurface.ROTATION_180 -> -e.values[0]
-                else -> e.values[0]
-            }
-
-            override fun onSensorChanged(event: SensorEvent) {
-                val now = across(event)
-                if (level.isNaN()) { g = now; level = now; return }
-                g += (now - g) * 0.5f
-                tilt(tiltSteer(g, level, currentSpeed))
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose {
-            manager.unregisterListener(listener)
-            tilt(0f)
         }
     }
 }

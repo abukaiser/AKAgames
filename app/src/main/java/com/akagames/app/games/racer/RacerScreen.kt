@@ -3,17 +3,13 @@ package com.akagames.app.games.racer
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.akagames.app.games.hd.Pictures3D
+import com.akagames.app.games.tilt.PhoneTilt
 import com.akagames.app.theme.hudPanel
 import com.akagames.app.theme.darkLook
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.view.Surface as ViewSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import com.akagames.app.games.hd.Filament3D
@@ -77,7 +73,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
@@ -98,7 +93,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import com.akagames.app.games.racer.city.CityViewModel
 import com.akagames.app.GameRegistry
-import com.akagames.app.games.skypatrol.SkyTiltRules
 import com.akagames.app.games.skypatrol.TiltSpeed
 import com.akagames.app.games.skypatrol.rememberHasTiltSensor
 import com.akagames.app.sound.Sfx
@@ -209,7 +203,7 @@ object HighwayDashGame {
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
         val tiltAvailable = rememberHasTiltSensor()
         val tilt = settings.controls == RacerControls.Tilt && tiltAvailable
-        WheelTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steer)
+        PhoneTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steering)
         RacerSoundEffects(game, sound, haptics)
         EngineSound(game, sound)
 
@@ -336,50 +330,6 @@ internal fun LandscapeWhileShown() {
         val before = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { activity?.requestedOrientation = before ?: ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-    }
-}
-
-/**
- * Tilt steering for a phone held sideways, like a steering wheel: lowering the right edge steers
- * right. The way the phone is held when the round starts or resumes counts as straight ahead.
- */
-@Composable
-private fun WheelTilt(active: Boolean, speed: TiltSpeed, onSteer: (Float) -> Unit) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val steer by rememberUpdatedState(onSteer)
-    val currentSpeed by rememberUpdatedState(speed)
-    DisposableEffect(active, context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (!active || manager == null || sensor == null) return@DisposableEffect onDispose { }
-        val listener = object : SensorEventListener {
-            var g = 0f
-            var level = Float.NaN
-            var last = 0L
-
-            /** Gravity along the screen's own x axis, whichever way the phone is turned. */
-            fun across(e: SensorEvent) = when (view.display?.rotation) {
-                ViewSurface.ROTATION_90 -> -e.values[1]
-                ViewSurface.ROTATION_270 -> e.values[1]
-                ViewSurface.ROTATION_180 -> -e.values[0]
-                else -> e.values[0]
-            }
-
-            override fun onSensorChanged(event: SensorEvent) {
-                val now = across(event)
-                if (level.isNaN()) { g = now; level = now; last = event.timestamp; return }
-                g += (now - g) * 0.55f
-                val dt = ((event.timestamp - last) / 1e9f).coerceIn(0f, 0.05f)
-                last = event.timestamp
-                val (dx, _) = SkyTiltRules.move(g, 0f, level, 0f, currentSpeed, dt)
-                if (dx != 0f) steer(dx * 0.8f)
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { manager.unregisterListener(listener) }
     }
 }
 

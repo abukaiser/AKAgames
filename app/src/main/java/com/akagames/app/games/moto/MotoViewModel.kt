@@ -189,8 +189,12 @@ class MotoViewModel(
             if (s.status == MotoStatus.Running) {
                 s.throttle = gasHeld
                 s.brake = brakeHeld
-                val want = if (buttonSteer != 0f || tiltSteer.isNaN()) buttonSteer else tiltSteer
-                s.steer += (want - s.steer).coerceIn(-dt * 5f, dt * 5f)
+                if (buttonSteer != 0f || tiltSteer.isNaN()) {
+                    s.steer += (buttonSteer - s.steer).coerceIn(-dt * 5f, dt * 5f)
+                } else {
+                    // Tilting eases the bars round, smoothly.
+                    s.steer += (tiltSteer - s.steer) * (1f - kotlin.math.exp(-dt * 8f))
+                }
             }
             val wasOver = s.isOver
             s.advance(dt)

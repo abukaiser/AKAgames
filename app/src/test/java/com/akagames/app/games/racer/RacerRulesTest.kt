@@ -74,18 +74,24 @@ class RacerRulesTest {
     @Test fun `holding an arrow steers smoothly, and the wheel turns with the car`() {
         val s = quiet()
         val held = run(RacerRules.steering(s, 1f), 0.2f)
-        assertEquals(s.playerX + RacerRules.STEER_SPEED * 0.2f, held.playerX, 0.5f)
+        // The car glides into the turn: a little behind full speed at first, then at full speed.
+        val moved = held.playerX - s.playerX
+        assertTrue("moved $moved", moved > RacerRules.STEER_SPEED * 0.2f * 0.5f && moved < RacerRules.STEER_SPEED * 0.2f)
+        assertEquals(RacerRules.STEER_SPEED, run(RacerRules.steering(s, 1f), 0.35f).sideSpeed, 2.5f)
         assertTrue(held.lean > 0.3f)
         val left = run(RacerRules.steering(held, -1f), 0.2f)
         assertTrue(left.playerX < held.playerX)
         assertTrue(left.lean < 0f)
         // Letting go straightens the wheel; the held amount is kept within -1..1.
+        // Letting go, the car glides a little further, then holds its line.
         val straight = run(RacerRules.steering(left, 0f), 1f)
-        assertEquals(left.playerX, straight.playerX, 0.01f)
+        assertEquals(left.playerX, straight.playerX, RacerRules.STEER_SPEED / RacerRules.SIDE_EASE + 0.5f)
+        assertEquals(0f, straight.sideSpeed, 0f)
+        assertEquals(straight.playerX, run(straight, 1f).playerX, 0f)
         assertEquals(0f, straight.lean, 0.05f)
         assertEquals(1f, RacerRules.steering(s, 5f).steering)
         // Held steering still keeps the car on the road.
-        assertEquals(RacerRules.ROAD_RIGHT - RacerRules.PLAYER_WIDTH / 2, run(RacerRules.steering(s, 1f), 3f).playerX)
+        assertEquals(RacerRules.ROAD_RIGHT - RacerRules.PLAYER_WIDTH / 2, run(RacerRules.steering(s, 1f), 3f).playerX, 0.01f)
     }
 
     @Test fun `the 3D road bends gently and the scenery blends between scenes`() {
