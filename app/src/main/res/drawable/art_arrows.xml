@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Night board with a dotted grid -->
+    <path android:fillColor="#1E1B4B" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#4C4A8A" android:pathData="M17.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M17.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M17.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M17.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M17.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M17.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M33.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M49.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M65.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M81.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,20 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,36 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,52 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,68 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,84 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 M97.5,100 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <!-- Bent arrows waiting their turn -->
+    <path android:strokeColor="#F8FAFC" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20,84 V36 H50" />
+    <path android:fillColor="#F8FAFC" android:pathData="M60,36 L49,28 L49,44 Z" />
+    <path android:strokeColor="#F8FAFC" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M36,100 H84 V70" />
+    <path android:fillColor="#F8FAFC" android:pathData="M84,60 L76,71 L92,71 Z" />
+    <path android:strokeColor="#F8FAFC" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M102,104 V84" />
+    <path android:fillColor="#F8FAFC" android:pathData="M102,74 L94,85 L110,85 Z" />
+    <!-- The free arrow sliding out to the right -->
+    <path android:strokeColor="#F472B6" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M52,76 V52 H98" />
+    <path android:fillColor="#F472B6" android:pathData="M110,52 L97,43 L97,61 Z" />
+    <path android:strokeColor="#F472B6" android:strokeAlpha="0.5" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M66,44 H82 M70,60 H88" />
+</vector>

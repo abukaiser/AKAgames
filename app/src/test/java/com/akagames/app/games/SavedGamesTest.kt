@@ -3,6 +3,10 @@ package com.akagames.app.games
 import com.akagames.app.FakeRecordStore
 import com.akagames.app.MainDispatcherRule
 import com.akagames.app.data.SavedGame
+import com.akagames.app.games.arrows.ArrowTap
+import com.akagames.app.games.arrows.ArrowsDifficulty
+import com.akagames.app.games.arrows.ArrowsRules
+import com.akagames.app.games.arrows.ArrowsViewModel
 import com.akagames.app.games.blocks.BlocksLevels
 import com.akagames.app.games.blocks.BlocksRules
 import com.akagames.app.games.blocks.BlocksViewModel
@@ -176,5 +180,38 @@ class SavedGamesTest {
         assertEquals(1, again.state.value.game!!.moves)
         assertFalse(again.resume(values + ("level" to "99999")))
         assertNotNull(vm.snapshot())
+    }
+
+    @Test fun `arrow out keeps the arrows gone, the hearts and the hints`() = runTest(main.dispatcher) {
+        val vm = ArrowsViewModel(FakeRecordStore())
+        assertNull(vm.snapshot())
+        vm.open(ArrowsDifficulty.Hard, 4)
+        // Opening again keeps the level that is open.
+        vm.open(ArrowsDifficulty.Easy, 1)
+        assertNull(vm.snapshot())
+        var g = vm.state.value.game!!
+        assertEquals(ArrowsDifficulty.Hard, g.level.difficulty)
+        val free = ArrowsRules.free(g)!!
+        vm.tap(free.head)
+        assertTrue(vm.state.value.last is ArrowTap.Out)
+        g = vm.state.value.game!!
+        val grid = ArrowsRules.occupancy(g)
+        val blocked = g.arrows.first { !ArrowsRules.canLeave(g, it, grid) }
+        vm.tap(blocked.head)
+        assertTrue(vm.state.value.last is ArrowTap.Bumped)
+        vm.hint()
+        assertNotNull(vm.state.value.hint)
+        g = vm.state.value.game!!
+        assertEquals(2, g.hearts)
+        assertEquals(ArrowsRules.HINTS - 1, g.hintsLeft)
+        val (values, about) = vm.snapshot()!!
+        assertEquals("Hard level 4, ${g.left} arrows left", about)
+        val again = ArrowsViewModel(FakeRecordStore())
+        assertTrue(again.resume(throughText(values)))
+        assertEquals(g, again.state.value.game)
+        assertFalse(again.resume(values + ("gone" to "9999")))
+        assertFalse(again.resume(values + ("hearts" to "0")))
+        assertFalse(again.resume(values + ("difficulty" to "Silly")))
+        advanceUntilIdle()
     }
 }

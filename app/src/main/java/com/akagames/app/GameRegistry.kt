@@ -3,6 +3,7 @@ package com.akagames.app
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
+import com.akagames.app.games.arrows.ArrowOutGame
 import com.akagames.app.games.blocks.BlockEscapeGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
@@ -100,6 +101,16 @@ object GameRegistry {
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level solved" else "$it levels solved" },
             content = { onExit -> BlockEscapeGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = ArrowOutGame.ID,
+            title = "Arrow Out",
+            description = "Tap the arrows off the board, each in turn, without a bump.",
+            artwork = R.drawable.art_arrows,
+            accent = Accents.Pink,
+            category = GameCategory.Puzzle,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level cleared" else "$it levels cleared" },
+            content = { onExit -> ArrowOutGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SkyPatrolGame.ID,

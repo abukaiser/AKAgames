@@ -1,3 +1,6 @@
+## 1.1.36
+- New puzzle game, Arrow Out: tap the arrows off the board one by one. An arrow can only leave if its way to the edge is clear, so find the right order. A bump costs a heart, and you have three, plus three hints a level. Easy, Normal and Hard each have endless levels that grow as you go, some shaped like a heart, a diamond or a circle, and every level can be cleared.
+
 ## 1.1.35
 - Save your game and carry on later: in Spades, Tic-Tac-Toe, Memory Match, Number Slide and Block Escape, pressing Back mid-game asks "Save this game?". Next time you open the game, it asks whether to continue where you left off or start a new game. Spades comes back with the same table, cards, bids and scores.
 - Smoother tilt in City Missions: a full lean turns the car at a steady rate at any speed, so it no longer whips round at speed or sways with your hands, and the wheel eases round to where you lean.
