@@ -36,8 +36,8 @@ android {
         applicationId = providers.gradleProperty("akagames.applicationId").getOrElse("com.akagames.app")
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "1.1.20"
+        versionCode = 40
+        versionName = "1.1.21"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
