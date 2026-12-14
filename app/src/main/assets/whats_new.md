@@ -1,3 +1,9 @@
+## 1.1.33
+- Calm, smooth tilt steering in Highway Run, City Missions and Moto Rush: no more weaving about when you hold the phone. The game reads the phone's gravity sensor, ignores shaky hands and jolts, and "straight ahead" is how you hold the phone when the drive starts.
+- Smooth as butter: the Highway Run car glides into a turn and back out of it, and slows gently near the edge of the road instead of stopping dead. In City Missions and Moto Rush the wheel and handlebars ease round to where you lean.
+- In Highway Run, tilting is never quicker than holding an arrow, and the 3D car turns without twitching.
+- Moto Rush tilt now goes the same way as the other games: lower the right edge of the phone to steer right.
+
 ## 1.1.32
 - No more black 3D screen: the 3D road, town and bikes are now drawn inside the app's own screen, instead of on a separate layer behind it that some phones kept hidden.
 - If the 3D picture still doesn't appear within a few seconds, or comes out black, the game switches to the classic drawing by itself, so you always see the road. Settings › Graphics then says what went wrong.

@@ -1,6 +1,5 @@
 package com.akagames.app.games.moto
 
-import com.akagames.app.games.skypatrol.TiltSpeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -294,20 +293,6 @@ class MotoSimTest {
         assertEquals(Bike.Rookie, junk.bike)
         assertEquals(BikeUpgrade.MAX, junk.levels(Bike.Breeze)[BikeUpgrade.Engine])
         assertNull(junk.levels(Bike.Breeze)[BikeUpgrade.Brakes])
-    }
-
-    @Test
-    fun tiltHasADeadZoneThenSteersToFullLock() {
-        assertEquals(0f, tiltSteer(0.3f, 0f, TiltSpeed.Medium), 0f)
-        assertEquals(0f, tiltSteer(2.2f, 2f, TiltSpeed.Medium), 0f)
-        assertEquals(1f, tiltSteer(9f, 0f, TiltSpeed.Medium), 0f)
-        assertEquals(-1f, tiltSteer(-9f, 0f, TiltSpeed.Medium), 0f)
-        val half = tiltSteer(2f, 0f, TiltSpeed.Medium)
-        assertTrue(half > 0.3f && half < 0.7f)
-        // Measured from how the phone was held.
-        assertEquals(half, tiltSteer(3f, 1f, TiltSpeed.Medium), 1e-5f)
-        // A higher sensitivity needs less lean.
-        assertTrue(tiltSteer(2f, 0f, TiltSpeed.High) > tiltSteer(2f, 0f, TiltSpeed.Low))
     }
 
     @Test

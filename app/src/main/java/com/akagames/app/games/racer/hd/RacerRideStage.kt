@@ -78,7 +78,8 @@ internal class RacerRideStage(
         playerD = (state.playerX - RacerRules.CENTER_LINE) * LAT
         // Which way the car points: along the road, turned a little by how fast it moves across it.
         val across = if (crashed) 0f else (state.playerX - state.lastX) * LAT / RacerRules.STEP
-        yaw = atan2(across, max(state.speed / 3.6f, 4f))
+        // Eased towards, so the car turns smoothly rather than twitching from one frame to the next.
+        yaw += (atan2(across, max(state.speed / 3.6f, 4f)) - yaw) * 0.2f
         return true
     }
 

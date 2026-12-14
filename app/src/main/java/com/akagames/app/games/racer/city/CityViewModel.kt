@@ -110,6 +110,8 @@ class CityViewModel(
     private var brakeHeld = false
     private var wheelHeld = false
     private var wheelTarget = 0f
+    /** The wheel is being turned by tilting the phone, which follows a little more gently than a finger. */
+    private var tilting = false
     /** -1, 0 or 1 while a steering button is held. */
     private var buttonSteer = 0f
 
@@ -181,6 +183,7 @@ class CityViewModel(
     /** The wheel being turned by a finger: -1 to 1. */
     fun wheel(amount: Float) {
         wheelHeld = true
+        tilting = false
         wheelTarget = amount.coerceIn(-1f, 1f)
         sim?.steer = wheelTarget
     }
@@ -193,11 +196,12 @@ class CityViewModel(
     /** Tilt steering sets the wheel directly. */
     fun tilt(amount: Float) {
         wheelHeld = true
+        tilting = true
         wheelTarget = amount.coerceIn(-1f, 1f)
     }
 
     private fun resetControls() {
-        gasHeld = false; brakeHeld = false; wheelHeld = false; wheelTarget = 0f; buttonSteer = 0f
+        gasHeld = false; brakeHeld = false; wheelHeld = false; tilting = false; wheelTarget = 0f; buttonSteer = 0f
     }
 
     private fun startLoop() {
@@ -236,6 +240,8 @@ class CityViewModel(
         s.brake = if (brakeHeld) (if (s.brake < 0.4f) 0.4f else (s.brake + dt * 2.5f).coerceAtMost(1f)) else 0f
         when {
             buttonSteer != 0f -> s.steer = s.steer + (buttonSteer - s.steer).coerceIn(-dt * 2.4f, dt * 2.4f)
+            // Tilting eases the wheel round, smoothly; a finger turns it directly.
+            wheelHeld && tilting -> s.steer += (wheelTarget - s.steer) * (1f - kotlin.math.exp(-dt * 7f))
             wheelHeld -> s.steer = s.steer + (wheelTarget - s.steer).coerceIn(-dt * 6f, dt * 6f)
             // The wheel unwinds faster at speed, like a real one.
             else -> {

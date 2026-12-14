@@ -12,13 +12,9 @@ import com.akagames.app.games.racer.city.hd.CityDrive3D
 import com.akagames.app.games.racer.city.hd.CityGarageStage
 import com.akagames.app.games.racer.city.hd.CityDriveStage
 import com.akagames.app.games.hd.FilamentSurface
+import com.akagames.app.games.tilt.PhoneTilt
 
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.view.Surface as ViewSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -87,7 +83,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -568,7 +563,7 @@ internal fun CityDrive(
     var hdFailed by remember(sim) { mutableStateOf(false) }
     val hd = settings.graphics == RacerGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed
     val tilt = settings.steering == CitySteering.Tilt && tiltAvailable
-    CityTilt(active = tilt && hud.status == CityStatus.Running && !dialogOpen, speed = settings.tiltSpeed, onTilt = vm::tilt)
+    PhoneTilt(active = tilt && hud.status == CityStatus.Running && !dialogOpen, speed = settings.tiltSpeed, onSteer = vm::tilt)
     val unit = settings.units
     val speedShown = (hud.speed * unit.factor).toInt()
     val description = "City Missions. Mission ${hud.mission}, $speedShown ${if (unit == SpeedUnit.Kmh) "kilometres an hour" else "miles an hour"}, " +
@@ -1081,48 +1076,3 @@ internal fun CitySettingsDialog(
     }
 }
 
-/**
- * Tilt steering: the phone is the wheel. How it's held when the drive starts counts as straight;
- * lowering the right edge steers right, further for a sharper turn.
- */
-@Composable
-private fun CityTilt(active: Boolean, speed: TiltSpeed, onTilt: (Float) -> Unit) {
-    val context = LocalContext.current
-    val view = LocalView.current
-    val tilt by rememberUpdatedState(onTilt)
-    val range = when (speed) { TiltSpeed.Low -> 4.6f; TiltSpeed.Medium -> 3.4f; TiltSpeed.High -> 2.4f }
-    val currentRange by rememberUpdatedState(range)
-    DisposableEffect(active, context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (!active || manager == null || sensor == null) return@DisposableEffect onDispose { }
-        val listener = object : SensorEventListener {
-            var g = Float.NaN
-            var level = Float.NaN
-
-            fun across(e: SensorEvent) = when (view.display?.rotation) {
-                ViewSurface.ROTATION_90 -> -e.values[1]
-                ViewSurface.ROTATION_270 -> e.values[1]
-                ViewSurface.ROTATION_180 -> -e.values[0]
-                else -> e.values[0]
-            }
-
-            override fun onSensorChanged(event: SensorEvent) {
-                val now = across(event)
-                if (level.isNaN()) { g = now; level = now; return }
-                g += (now - g) * 0.35f
-                val v = (level - g) / currentRange
-                // A little dead zone in the middle so straight is easy to hold.
-                val shaped = if (abs(v) < 0.06f) 0f else v - 0.06f * kotlin.math.sign(v)
-                tilt(shaped.coerceIn(-1f, 1f))
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose {
-            manager.unregisterListener(listener)
-            tilt(0f)
-        }
-    }
-}
