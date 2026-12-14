@@ -1,3 +1,7 @@
+## 1.1.30
+- Fixed a black screen in Highway Run's 3D on some phones: starting a run from the Highway Dash menu could leave the road black, with only the buttons showing. All the 3D screens now share one 3D engine, so going from one to the next no longer cuts the next one off.
+- If a phone still shows the 3D picture as black, the game notices within about a second and switches to the classic drawing.
+
 ## 1.1.29
 - The small pictures of every car and bike are now drawn in 3D, matching how they look on the road: all ten City Missions cars, the three Highway Run cars and the twelve Moto Rush bikes, in the garage lists, on the menu's Garage card and in Highway Run's car choice.
 - The Street GT, Volt, Phantom and Formula have sharper wheels: a black tyre wall, a silver rim and a dark hub.

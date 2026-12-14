@@ -2,7 +2,13 @@ package com.akagames.app.games.racer.city.hd
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.akagames.app.games.hd.FilamentStage
 import com.akagames.app.games.hd.RenderCheckKit
+import com.akagames.app.games.racer.RacerCar
+import com.akagames.app.games.racer.RacerRules
+import com.akagames.app.games.racer.RacerView
+import com.akagames.app.games.racer.RoadMode
+import com.akagames.app.games.racer.VIEW_FIELD_HEIGHT
 import com.akagames.app.games.racer.city.CarSkins
 import com.akagames.app.games.racer.city.CarSpec
 import com.akagames.app.games.racer.city.CityCar
@@ -11,12 +17,16 @@ import com.akagames.app.games.racer.city.CityMissions
 import com.akagames.app.games.racer.city.CitySim
 import com.akagames.app.games.racer.city.CityView
 import com.akagames.app.games.racer.city.TimeOfDay
+import com.akagames.app.games.racer.hd.RacerRideStage
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.nio.ByteBuffer
 
 /**
  * Draws City Missions' 3D town into images, off the phone: by day, at dusk and at night, from
@@ -89,6 +99,33 @@ class CityRenderCheck {
         val px = stage.renderOffscreen(w, h, 3) { sim.advance(1f / 30f) }
         RenderCheckKit.save("showcase", w, h, px)
         stage.destroy()
+    }
+
+    /**
+     * Leaving the hub for the highway: the run opens while the hub's town is still up, then the hub
+     * closes. Both draw with the one engine, and the run still draws after the hub has gone.
+     */
+    @Test
+    fun hubThenRun() {
+        assumeTrue(RenderCheckKit.jni != null && RenderCheckKit.wanted("hub_then_run"))
+        RenderCheckKit.load()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sim = CitySim(CityMissions.get(1).copy(traffic = 12), CarSpec.of(CityCar.Gt), seed = 9)
+        val hub = CityDriveStage(context, { sim }, { CityView.Chase }, TimeOfDay.Dusk, CityCar.Gt, null, showcase = true)
+        val w = 480
+        val h = 216
+        hub.renderOffscreen(w, h, 2) { sim.advance(1f / 30f) }
+        val state = RacerRules.start(RacerRules.newGame(RoadMode.OneWay, VIEW_FIELD_HEIGHT))
+        val run = RacerRideStage(context, { state }, { RacerView.Chase }, RacerCar.Coupe)
+        assertSame(hub.engine, run.engine)
+        run.renderOffscreen(w, h, 2)
+        hub.destroy()
+        val px = run.renderOffscreen(w, h, 2)
+        RenderCheckKit.save("hub_then_run", w, h, px)
+        val row = ByteBuffer.allocateDirect(w * 4)
+        for (i in 0 until w * 4) row.put(px.get(h / 2 * w * 4 + i))
+        assertFalse(FilamentStage.isBlack(row, w))
+        run.destroy()
     }
 
     @Test
