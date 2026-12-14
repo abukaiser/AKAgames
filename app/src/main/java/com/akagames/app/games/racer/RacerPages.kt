@@ -109,7 +109,7 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
                     onPage(RacerPage.Drive)
                 },
             )
-            RacerPage.Garage -> CityGarageScreen(city, accent, onBack = { onPage(RacerPage.Hub) })
+            RacerPage.Garage -> CityGarageScreen(city, accent, hd = settings.graphics == RacerGraphics.HD, onBack = { onPage(RacerPage.Hub) })
             RacerPage.Drive -> CityDrive(
                 vm = city,
                 settings = settings,

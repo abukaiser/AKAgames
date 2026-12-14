@@ -1,3 +1,9 @@
+## 1.1.27
+- City Missions' garage now shows your chosen car in 3D, turning slowly on a lit turntable, as it looks on the road.
+- The Street GT, Volt, Phantom and Formula now show their full paint jobs in 3D, in the garage and on the road. Before, they came out dark.
+- Your own car no longer shows its indicator lamps lit beside it.
+- Settings › Graphics › Classic still gives the lighter drawing, in the garage too.
+
 ## 1.1.26
 - City Missions in full 3D, drawn with Google Filament: streets with kerbs, lane lines, zebra crossings and car parks, buildings with windows and shop fronts, parks with trees, street lamps and glowing traffic lights.
 - 3D cars, vans and buses drive the town with working brake lights and indicators, and the car parks are full of parked cars.

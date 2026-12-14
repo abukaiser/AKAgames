@@ -3,6 +3,8 @@ package com.akagames.app.games.racer.city
 import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.games.racer.RacerGraphics
 import com.akagames.app.games.racer.city.hd.CityDrive3D
+import com.akagames.app.games.racer.city.hd.CityGarageStage
+import com.akagames.app.games.hd.FilamentSurface
 
 import android.content.Context
 import android.hardware.Sensor
@@ -384,20 +386,33 @@ private fun MissionTile(m: Mission, stars: Int, open: Boolean, accent: Color, on
 // ---------------------------------------------------------------- Garage
 
 @Composable
-internal fun CityGarageScreen(vm: CityViewModel, accent: Color, onBack: () -> Unit) {
+internal fun CityGarageScreen(vm: CityViewModel, accent: Color, hd: Boolean = false, onBack: () -> Unit) {
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
     var shown by remember { mutableStateOf(p.car) }
     val skins = rememberCarSkins()
     val renderer = remember { CityRenderer(skins) }
     val start = remember { System.nanoTime() }
+    var hdFailed by remember { mutableStateOf(false) }
     CappedFont {
         Row(Modifier.fillMaxSize().background(Color(0xFF0B0F17)).testTag("city_garage")) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                Canvas(Modifier.fillMaxSize().semantics { contentDescription = "${shown.label}, turning on the stand" }) {
-                    vm.frame.longValue
-                    val angle = ((System.nanoTime() - start) / 1e9f) * 0.5f + 2.3f
-                    with(renderer) { renderCarPreview(shown, angle) }
+                val standModifier = Modifier.fillMaxSize().semantics { contentDescription = "${shown.label}, turning on the stand" }
+                if (hd && Filament3D.available(LocalContext.current) && !hdFailed) {
+                    // The car in 3D, as it drives.
+                    val carNow by rememberUpdatedState(shown)
+                    FilamentSurface(
+                        key = Unit,
+                        create = { ctx -> CityGarageStage(ctx, skins) { carNow } },
+                        onFailed = { hdFailed = true },
+                        modifier = standModifier,
+                    )
+                } else {
+                    Canvas(standModifier) {
+                        vm.frame.longValue
+                        val angle = ((System.nanoTime() - start) / 1e9f) * 0.5f + 2.3f
+                        with(renderer) { renderCarPreview(shown, angle) }
+                    }
                 }
                 Row(Modifier.align(Alignment.TopStart).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlassIcon("Back", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
