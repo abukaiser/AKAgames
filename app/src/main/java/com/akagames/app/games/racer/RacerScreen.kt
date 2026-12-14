@@ -225,6 +225,8 @@ object HighwayDashGame {
             val controls = controlsRef
             Stage(
                 game = game,
+                drawn = ui.drawn,
+                live = { vm.state.value.drawn },
                 settings = settings,
                 accent = accent,
                 best = bestShown,
@@ -339,6 +341,10 @@ private class CameraFollow { var lat = Float.NaN }
 @Composable
 private fun Stage(
     game: RacerState,
+    /** What to draw this frame: [game], a little way back towards the step before (see [RacerRules.between]). */
+    drawn: RacerState,
+    /** The same, read when the 3D view draws a frame, without waiting for the screen to be redrawn. */
+    live: () -> RacerState,
     settings: RacerSettings,
     accent: Color,
     best: Int,
@@ -382,20 +388,20 @@ private fun Stage(
                     steer(amount.x / (size.width / RacerRules.WIDTH))
                 }
             }
-        if (hd) RacerRoad3D(game, settings.view, settings.car, onFailed = { hdFailed = true }, modifier = roadModifier) else Canvas(roadModifier) {
-            val playerLat = (game.playerX - RacerRules.CENTER_LINE) * LAT
-            if (follow.lat.isNaN() || game.status == RacerStatus.Ready) follow.lat = playerLat
+        if (hd) RacerRoad3D(drawn, live, settings.view, settings.car, onFailed = { hdFailed = true }, modifier = roadModifier) else Canvas(roadModifier) {
+            val playerLat = (drawn.playerX - RacerRules.CENTER_LINE) * LAT
+            if (follow.lat.isNaN() || drawn.status == RacerStatus.Ready) follow.lat = playerLat
             follow.lat += (playerLat * 0.85f - follow.lat) * 0.12f
-            val frame = buildFrame(game, settings.view, settings.car, size.width, size.height, follow.lat)
-            val crash = if (game.isOver) (1f - game.crashAge / 1.2f).coerceAtLeast(0f) else 0f
-            val buzz = if (game.status == RacerStatus.Running && settings.view == RacerView.Cockpit) game.speed / RacerRules.MAX_SPEED * 1.4f else 0f
-            val sx = (crash * 18f + buzz) * kotlin.math.sin(game.time * 47f + game.crashAge * 61f)
-            val sy = (crash * 14f + buzz) * kotlin.math.cos(game.time * 53f + game.crashAge * 57f)
+            val frame = buildFrame(drawn, settings.view, settings.car, size.width, size.height, follow.lat)
+            val crash = if (drawn.isOver) (1f - drawn.crashAge / 1.2f).coerceAtLeast(0f) else 0f
+            val buzz = if (drawn.status == RacerStatus.Running && settings.view == RacerView.Cockpit) drawn.speed / RacerRules.MAX_SPEED * 1.4f else 0f
+            val sx = (crash * 18f + buzz) * kotlin.math.sin(drawn.time * 47f + drawn.crashAge * 61f)
+            val sy = (crash * 14f + buzz) * kotlin.math.cos(drawn.time * 53f + drawn.crashAge * 57f)
             translate(sx, sy) {
                 drawWorld(frame)
                 if (settings.view == RacerView.Cockpit) drawCockpit(frame)
             }
-            if (game.isOver) drawCrashEffects(frame)
+            if (drawn.isOver) drawCrashEffects(frame)
         }
 
         val density = LocalDensity.current

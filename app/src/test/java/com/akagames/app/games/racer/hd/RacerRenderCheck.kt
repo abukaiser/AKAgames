@@ -50,6 +50,8 @@ class RacerRenderCheck {
     private class Shot(
         val name: String, val km: Float, val view: RacerView, val car: RacerCar,
         val mode: RoadMode = RoadMode.OneWay, val crashed: Boolean = false,
+        /** Held steering, to see the car mid lane change. */
+        val steer: Float? = null,
     )
 
     @Test
@@ -68,6 +70,8 @@ class RacerRenderCheck {
             Shot("city_cockpit", 10.2f, RacerView.Cockpit, RacerCar.Coupe, RoadMode.TwoWay),
             Shot("city_chase", 10.6f, RacerView.Chase, RacerCar.Muscle, RoadMode.TwoWay),
             Shot("crash_chase", 1.2f, RacerView.Chase, RacerCar.Coupe, crashed = true),
+            Shot("lane_change_chase", 1.4f, RacerView.Chase, RacerCar.Coupe, steer = 0.7f),
+            Shot("lane_change_cockpit", 1.4f, RacerView.Cockpit, RacerCar.Coupe, steer = -0.7f),
         )
         for (shot in shots) {
             if (!RenderCheckKit.wanted(shot.name)) continue
@@ -81,11 +85,12 @@ class RacerRenderCheck {
             val ahead = state.vehicles.filterNot { abs(it.x - state.playerX) < 9f && state.playerY - it.y in -25f..120f }
             state = state.copy(distance = shot.km * 1000f / RacerRules.metres(1f), speed = 150f, vehicles = ahead)
             if (shot.crashed) state = state.copy(status = RacerStatus.Crashed, crashAge = 0.6f, speed = 0f, lean = 0.6f)
+            shot.steer?.let { state = state.copy(playerX = RacerRules.CENTER_LINE, steering = it, sideSpeed = it * RacerRules.STEER_SPEED) }
             val stage = RacerRideStage(context, { state }, { shot.view }, shot.car)
             val w = 960
             val h = 432
             val px = stage.renderOffscreen(w, h, 3) {
-                state = RacerRules.step(drive(state), random)
+                state = RacerRules.step(if (shot.steer != null) state else drive(state), random)
             }
             RenderCheckKit.save(shot.name, w, h, px)
             stage.destroy()

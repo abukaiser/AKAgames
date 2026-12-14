@@ -24,17 +24,19 @@ import com.akagames.app.games.racer.drawSpeedStreaks
 @Composable
 internal fun RacerRoad3D(
     game: RacerState,
+    /** The game as it is right now, read by the 3D view on each of its frames. */
+    live: () -> RacerState,
     view: RacerView,
     car: RacerCar,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gameNow by rememberUpdatedState(game)
+    val liveNow by rememberUpdatedState(live)
     val viewNow by rememberUpdatedState(view)
     Box(modifier) {
         FilamentSurface(
             key = car,
-            create = { ctx -> RacerRideStage(ctx, { gameNow }, { viewNow }, car) },
+            create = { ctx -> RacerRideStage(ctx, { liveNow() }, { viewNow }, car) },
             onFailed = onFailed,
             modifier = Modifier.fillMaxSize(),
         )
