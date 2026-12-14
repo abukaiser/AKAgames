@@ -99,4 +99,4 @@ The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pa
 `-Pmoto3d.shots=countryside_chase,desert_rider` to draw only some, and `-Pmoto3d.metres=` to ride
 further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,
 `into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on; City Missions'
-are `day_chase.ppm`, `night_cockpit.ppm`, `park_chase.ppm`, `tour_chase.ppm`, `garage_gt.ppm` and so on.
+are `day_chase.ppm`, `night_cockpit.ppm`, `park_chase.ppm`, `tour_chase.ppm`, `showcase.ppm`, `garage_gt.ppm` and so on.

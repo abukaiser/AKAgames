@@ -1,3 +1,7 @@
+## 1.1.28
+- Behind the Highway Dash menu you now see City Missions' town in 3D at dusk, with traffic driving its streets, while the camera slowly circles high above it.
+- Settings › Graphics › Classic still gives the lighter drawing, on the menu too.
+
 ## 1.1.27
 - City Missions' garage now shows your chosen car in 3D, turning slowly on a lit turntable, as it looks on the road.
 - The Street GT, Volt, Phantom and Formula now show their full paint jobs in 3D, in the garage and on the road. Before, they came out dark.

@@ -10,6 +10,7 @@ import com.akagames.app.games.racer.city.CityMap
 import com.akagames.app.games.racer.city.CityMissions
 import com.akagames.app.games.racer.city.CitySim
 import com.akagames.app.games.racer.city.CityView
+import com.akagames.app.games.racer.city.TimeOfDay
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Draws City Missions' 3D town into images, off the phone: by day, at dusk and at night, from
  * behind and from the driver's seat, with a car drawn from its picture and town cars, and with the
- * bay and gate markers, and the garage's turntable; see [RenderCheckKit] for how to run it.
+ * bay and gate markers, the menus' town from above, and the garage's turntable; see [RenderCheckKit] for how to run it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -72,6 +73,22 @@ class CityRenderCheck {
             RenderCheckKit.save(shot.name, w, h, px)
             stage.destroy()
         }
+    }
+
+    @Test
+    fun showcase() {
+        assumeTrue(RenderCheckKit.jni != null && RenderCheckKit.wanted("showcase"))
+        RenderCheckKit.load()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sim = CitySim(CityMissions.get(1).copy(traffic = 22), CarSpec.of(CityCar.Gt), seed = 9)
+        sim.teleport(CityMap.width / 2, CityMap.height / 2, 0f)
+        repeat(90) { sim.advance(1f / 30f) }
+        val stage = CityDriveStage(context, { sim }, { CityView.Chase }, TimeOfDay.Dusk, CityCar.Gt, null, showcase = true)
+        val w = 960
+        val h = 432
+        val px = stage.renderOffscreen(w, h, 3) { sim.advance(1f / 30f) }
+        RenderCheckKit.save("showcase", w, h, px)
+        stage.destroy()
     }
 
     @Test
