@@ -86,6 +86,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
+import com.akagames.app.games.moto.hd.Filament3D
+import com.akagames.app.games.moto.hd.FilamentSurface
+import com.akagames.app.games.moto.hd.GarageStage
+import com.akagames.app.games.moto.hd.MotoRoad3D
 import com.akagames.app.games.racer.GlassIcon
 import com.akagames.app.games.racer.LandscapeWhileShown
 import com.akagames.app.games.racer.Pedal
@@ -289,6 +293,7 @@ private fun MotoHub(
     var shown by remember(p.bike) { mutableStateOf(p.bike) }
     val renderer = remember { MotoRenderer() }
     val start = remember { System.nanoTime() }
+    var hdFailed by remember { mutableStateOf(false) }
     val best by rememberBest(MotoRushGame.recordId(settings.mode))
     CappedFont {
         Row(Modifier.fillMaxSize().background(Color(0xFF0B0F17)).testTag("moto_hub")) {
@@ -298,13 +303,22 @@ private fun MotoHub(
                     GlassIcon("Back to games", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
                     Text("MOTO RUSH", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.padding(start = 8.dp))
                 }
-                Canvas(
-                    Modifier.weight(1f).fillMaxWidth().clipToBounds()
-                        .semantics { contentDescription = "${shown.label}, turning on the stand" },
-                ) {
-                    vm.frame.longValue
-                    val angle = ((System.nanoTime() - start) / 1e9f) * 0.5f + 2.3f
-                    with(renderer) { renderPreview(shown, angle) }
+                val standModifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
+                    .semantics { contentDescription = "${shown.label}, turning on the stand" }
+                if (settings.graphics == MotoGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed) {
+                    val bikeNow by rememberUpdatedState(shown)
+                    FilamentSurface(
+                        key = Unit,
+                        create = { ctx -> GarageStage(ctx) { bikeNow } },
+                        onFailed = { hdFailed = true },
+                        modifier = standModifier,
+                    )
+                } else {
+                    Canvas(standModifier) {
+                        vm.frame.longValue
+                        val angle = ((System.nanoTime() - start) / 1e9f) * 0.5f + 2.3f
+                        with(renderer) { renderPreview(shown, angle) }
+                    }
                 }
                 Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
                     Text(shown.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -499,6 +513,9 @@ private fun MotoRide(
     onMenu: () -> Unit,
 ) {
     val renderer = remember { MotoRenderer() }
+    // 3D unless it is turned off, cannot start here, or has failed during this ride.
+    var hdFailed by remember { mutableStateOf(false) }
+    val hd = settings.graphics == MotoGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed
     val description = "Moto Rush. Score ${hud.score}, ${hud.kmh} kilometres an hour, ${formatKm(hud.metres)}." + when (hud.status) {
         MotoStatus.Ready -> " Press Start to ride."
         MotoStatus.Paused -> " Paused."
@@ -508,10 +525,16 @@ private fun MotoRide(
     }
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            Canvas(Modifier.fillMaxSize().testTag("moto_road").semantics { contentDescription = description }) {
-                vm.frame.longValue
-                val sim = vm.sim ?: return@Canvas
-                with(renderer) { render(sim, settings.view, System.nanoTime()) }
+            val roadModifier = Modifier.fillMaxSize().testTag("moto_road").semantics { contentDescription = description }
+            val sim = vm.sim
+            if (hd && sim != null) {
+                MotoRoad3D(sim, { vm.sim }, settings.view, vm.frame, onFailed = { hdFailed = true }, modifier = roadModifier)
+            } else {
+                Canvas(roadModifier) {
+                    vm.frame.longValue
+                    val s = vm.sim ?: return@Canvas
+                    with(renderer) { render(s, settings.view, System.nanoTime()) }
+                }
             }
             RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
             if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
@@ -839,6 +862,15 @@ private fun MotoSettingsDialog(
             { onSave(MotoSettings.VIEW, MotoView.entries[it].name) },
             note = if (settings.view == MotoView.Rider) "Over your handlebars" else "From just behind the bike",
         )
+        if (Filament3D.available(LocalContext.current)) {
+            SettingChoiceRow(
+                "Graphics",
+                MotoGraphics.entries.map { it.label },
+                settings.graphics.ordinal,
+                { onSave(MotoSettings.GRAPHICS, MotoGraphics.entries[it].name) },
+                note = if (settings.graphics == MotoGraphics.HD) "Full 3D with light and shadow" else "Lighter drawing for older phones",
+            )
+        }
         SettingChoiceRow(
             "Steering",
             MotoControls.entries.map { it.label },

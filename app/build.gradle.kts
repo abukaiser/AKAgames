@@ -36,9 +36,11 @@ android {
         applicationId = providers.gradleProperty("akagames.applicationId").getOrElse("com.akagames.app")
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "1.1.23"
+        versionCode = 43
+        versionName = "1.1.24"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Filament's native libraries, for phones only: 64- and 32-bit ARM.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -74,7 +76,13 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.maxHeapSize = "2g" }
+            all { test ->
+                test.maxHeapSize = "2g"
+                // Off-phone renders of the 3D ride (see MotoRenderCheck); skipped unless given.
+                listOf("moto3d.jni", "moto3d.out", "moto3d.shots", "moto3d.metres").forEach { key ->
+                    providers.gradleProperty(key).orNull?.let { test.systemProperty(key, it) }
+                }
+            }
         }
     }
 }
@@ -95,6 +103,10 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    // Google Filament draws Moto Rush in 3D. Its Java classes need no Kotlin, so its newer
+    // Kotlin standard library is left out in favour of the app's own.
+    implementation(libs.filament.android) { exclude(group = "org.jetbrains.kotlin") }
+    implementation(libs.filament.gltfio) { exclude(group = "org.jetbrains.kotlin") }
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

@@ -47,11 +47,7 @@ internal fun scenePalette(scene: MotoScene) = when (scene) {
     )
 }
 
-private fun hash(a: Int, b: Int): Int {
-    var h = a * 374761393 + b * 668265263
-    h = (h xor (h ushr 13)) * 1274126177
-    return (h xor (h ushr 16)) and 0x7FFFFFFF
-}
+private fun hash(a: Int, b: Int): Int = MotoCourse.hash(a, b)
 
 /**
  * Draws Moto Rush with the shared 3D engine. The road is laid out from the bike forwards and
@@ -476,28 +472,9 @@ internal class MotoRenderer : Scene3D(null) {
 
     // ---------------------------------------------------------------- tunnels, bridges and the roadside
 
-    /** The tunnel at [s], as its start, or null. Desert only, after the first kilometre. */
-    private fun tunnelAt(s: Float): Float? {
-        if (scene != MotoScene.Desert) return null
-        val k = floor(s / TUNNEL_EVERY).toInt()
-        for (j in k - 1..k) {
-            if (j < 1 || hash(j, 41) % 3 == 0) continue
-            val start = j * TUNNEL_EVERY + 300f
-            if (s >= start && s <= start + TUNNEL_LENGTH) return start
-        }
-        return null
-    }
+    private fun tunnelAt(s: Float): Float? = MotoCourse.tunnelAt(scene, s)
 
-    private fun tunnelsIn(s0: Float, s1: Float, out: (Float) -> Unit) {
-        if (scene != MotoScene.Desert) return
-        val k0 = floor(s0 / TUNNEL_EVERY).toInt() - 1
-        val k1 = floor(s1 / TUNNEL_EVERY).toInt()
-        for (j in k0..k1) {
-            if (j < 1 || hash(j, 41) % 3 == 0) continue
-            val start = j * TUNNEL_EVERY + 300f
-            if (start + TUNNEL_LENGTH >= s0 && start <= s1) out(start)
-        }
-    }
+    private inline fun tunnelsIn(s0: Float, s1: Float, out: (Float) -> Unit) = MotoCourse.tunnelsIn(scene, s0, s1, out)
 
     private fun addItem(kind: Int, s: Float, d: Float, seed: Int, car: MotoCar? = null, bias: Float = 0f) {
         if (itemCount == itemKind.size) {
@@ -544,30 +521,21 @@ internal class MotoRenderer : Scene3D(null) {
             addItem(K_PORTAL, start + TUNNEL_LENGTH, 0f, 1, bias = 4f)
         }
         // Bridges over the road in the countryside and the snow.
-        if (scene == MotoScene.Countryside || scene == MotoScene.Snow) {
-            val k0 = floor(s0 / BRIDGE_EVERY).toInt()
-            for (k in k0..floor(s1 / BRIDGE_EVERY).toInt()) {
-                if (k < 1 || hash(k, 51) % 2 == 0) continue
-                val bs = k * BRIDGE_EVERY + 200f
-                if (bs in s0..s1) addItem(K_BRIDGE, bs, 0f, k, bias = 3f)
-            }
-        }
+        MotoCourse.bridgesIn(scene, s0, s1) { bs -> addItem(K_BRIDGE, bs, 0f, (bs / BRIDGE_EVERY).toInt(), bias = 3f) }
         if (sim.mode == MotoMode.TimeTrial) {
             val cs = sim.nextCheckpoint.toFloat()
             if (cs in s0..s1) addItem(K_GANTRY, cs, 0f, 0, bias = 2f)
         }
 
         // The roadside: a slot every ten metres on each side.
-        val slot = 10f
+        val slot = MotoCourse.SLOT
         var k = floor(s0 / slot).toInt()
         while (k * slot < s1) {
-            val a = k * slot
-            if (!(tunnelFrom.isFinite() && a > tunnelFrom - 30f && a < tunnelFrom + TUNNEL_LENGTH + 5f)) {
+            if (!MotoCourse.clearedForTunnel(k, tunnelFrom)) {
                 for (side in intArrayOf(-1, 1)) {
-                    val hsh = hash(k, side + 5 + scene.ordinal * 7)
-                    val off = rail + 3f + (hsh shr 8) % 1600 / 100f
-                    val kind = roadsideKind(hsh % 100, side, a)
-                    if (kind != 0) addItem(kind, a + (hsh shr 4) % 6, side * (if (kind == K_LAMP) rail + 1.2f else if (kind == K_TOWER) rail + 8f + (hsh shr 8) % 800 / 100f else off), hsh)
+                    val hsh = MotoCourse.slotHash(scene, k, side)
+                    val kind = MotoCourse.slotKind(scene, k, side, hsh)
+                    if (kind != 0) addItem(kind, MotoCourse.slotS(k, hsh), MotoCourse.slotD(kind, side, hsh), hsh)
                 }
             }
             k++
@@ -587,34 +555,6 @@ internal class MotoRenderer : Scene3D(null) {
                 K_GANTRY -> drawGantry(itemS[i], dist)
                 else -> drawRoadside(itemKind[i], itemS[i], itemD[i], itemSeed[i], dist)
             }
-        }
-    }
-
-    /** What stands at a roadside slot, from a number 0..99. 0 for nothing. */
-    private fun roadsideKind(r: Int, side: Int, s: Float): Int = when (scene) {
-        MotoScene.Countryside -> when {
-            r < 22 -> K_PINE
-            r < 44 -> K_TREE
-            r < 50 -> K_HOUSE
-            r < 56 && side > 0 -> K_POLE
-            else -> 0
-        }
-        MotoScene.Snow -> when {
-            r < 40 -> K_SNOWPINE
-            r < 50 -> K_ROCK
-            r < 55 -> K_CABIN
-            else -> 0
-        }
-        MotoScene.City -> when {
-            r < 55 -> K_TOWER
-            r < 85 && ((s / 10f).toInt() % 3 == 0) -> K_LAMP
-            else -> 0
-        }
-        MotoScene.Desert -> when {
-            r < 14 -> K_CACTUS
-            r < 30 -> K_ROCK
-            r < 34 -> K_PALM
-            else -> 0
         }
     }
 
@@ -1516,9 +1456,8 @@ internal class MotoRenderer : Scene3D(null) {
     companion object {
         private const val MAX_SAMPLES = 200
         private const val BEHIND = 30f
-        private const val TUNNEL_EVERY = 1400f
-        private const val TUNNEL_LENGTH = 170f
-        private const val BRIDGE_EVERY = 900f
+        private const val TUNNEL_LENGTH = MotoCourse.TUNNEL_LENGTH
+        private const val BRIDGE_EVERY = MotoCourse.BRIDGE_EVERY
 
         private const val K_CAR = 1
         private const val K_PLAYER = 2
@@ -1527,16 +1466,16 @@ internal class MotoRenderer : Scene3D(null) {
         private const val K_PORTAL = 5
         private const val K_BRIDGE = 6
         private const val K_GANTRY = 7
-        private const val K_PINE = 10
-        private const val K_TREE = 11
-        private const val K_HOUSE = 12
-        private const val K_POLE = 13
-        private const val K_SNOWPINE = 14
-        private const val K_ROCK = 15
-        private const val K_CABIN = 16
-        private const val K_TOWER = 17
-        private const val K_LAMP = 18
-        private const val K_CACTUS = 19
-        private const val K_PALM = 20
+        private const val K_PINE = MotoCourse.PINE
+        private const val K_TREE = MotoCourse.TREE
+        private const val K_HOUSE = MotoCourse.HOUSE
+        private const val K_POLE = MotoCourse.POLE
+        private const val K_SNOWPINE = MotoCourse.SNOWPINE
+        private const val K_ROCK = MotoCourse.ROCK
+        private const val K_CABIN = MotoCourse.CABIN
+        private const val K_TOWER = MotoCourse.TOWER
+        private const val K_LAMP = MotoCourse.LAMP
+        private const val K_CACTUS = MotoCourse.CACTUS
+        private const val K_PALM = MotoCourse.PALM
     }
 }

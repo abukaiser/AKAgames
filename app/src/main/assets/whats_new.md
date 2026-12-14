@@ -1,3 +1,10 @@
+## 1.1.24
+- Moto Rush in full 3D, drawn with Google Filament. Every bike now carries a helmeted rider who leans with it, and the road is filled with 3D cars, taxis, SUVs, vans, lorries and buses whose brake lights and indicators work.
+- Each place has its own 3D scenery: pines and farmhouses in the countryside, snowy pines and cabins on the pass, towers and street lamps in the night city, and cacti, palms and red rocks in the desert canyon, with tunnels, bridges and hills on the horizon.
+- Sunlight casts real shadows, the sky lights the scene, headlights and street lamps light the road at night, and your eyes adjust going into and out of tunnels.
+- The garage shows your bike, with its rider, turning on a lit stand.
+- If your phone struggles, choose Settings › Graphics › Classic for the lighter drawing. Phones that cannot draw 3D use it automatically.
+
 ## 1.1.23
 - A new home-screen icon: the AKAgames logo, cut out cleanly with no background or shadow, centred on plain white. Android 13's themed icons get a matching one-colour version of the same size.
 

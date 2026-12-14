@@ -27,6 +27,9 @@ import kotlin.random.Random
 /** Steer by tilting the phone, or with buttons. */
 enum class MotoControls(val label: String) { Tilt("TILT"), Buttons("BUTTONS") }
 
+/** Drawn in 3D by Filament, or by the lighter classic renderer. */
+enum class MotoGraphics(val label: String) { HD("3D HD"), Classic("CLASSIC") }
+
 /** Moto Rush's own options. */
 data class MotoSettings(
     val sound: SoundPrefs = SoundPrefs(),
@@ -35,6 +38,7 @@ data class MotoSettings(
     val tiltSpeed: TiltSpeed = TiltSpeed.Medium,
     val mode: MotoMode = MotoMode.Endless,
     val scene: MotoScene = MotoScene.Countryside,
+    val graphics: MotoGraphics = MotoGraphics.HD,
 ) {
     companion object {
         const val VIEW = "view"
@@ -42,6 +46,7 @@ data class MotoSettings(
         const val TILT_SPEED = "tiltspeed"
         const val MODE = "mode"
         const val SCENE = "scene"
+        const val GRAPHICS = "graphics"
 
         fun from(map: Map<String, String>) = MotoSettings(
             sound = SoundPrefs.from(map),
@@ -50,6 +55,7 @@ data class MotoSettings(
             tiltSpeed = TiltSpeed.entries.firstOrNull { it.name == map[TILT_SPEED] } ?: TiltSpeed.Medium,
             mode = MotoMode.entries.firstOrNull { it.name == map[MODE] } ?: MotoMode.Endless,
             scene = MotoScene.entries.firstOrNull { it.name == map[SCENE] } ?: MotoScene.Countryside,
+            graphics = MotoGraphics.entries.firstOrNull { it.name == map[GRAPHICS] } ?: MotoGraphics.HD,
         )
     }
 }
