@@ -1,5 +1,8 @@
 package com.akagames.app.games.moto
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.akagames.app.games.hd.Pictures3D
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -352,7 +355,7 @@ private fun MotoHub(
                             modifier = Modifier.width(92.dp).testTag("moto_bike_${bike.name}"),
                         ) {
                             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Canvas(Modifier.width(80.dp).height(44.dp)) { with(renderer) { renderPreview(bike, 2.2f, stand = false) } }
+                                Image(painterResource(Pictures3D.of(bike)), contentDescription = null, modifier = Modifier.width(80.dp).height(44.dp))
                                 Text(bike.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(
                                     when {

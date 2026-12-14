@@ -1,5 +1,11 @@
 package com.akagames.app.games.racer.city
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
+import com.akagames.app.games.hd.Pictures3D
+import com.akagames.app.games.hd.drawPictureAtStart
 import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.games.racer.RacerGraphics
 import com.akagames.app.games.racer.city.hd.CityDrive3D
@@ -200,7 +206,7 @@ internal fun RacerHub(
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
     val skins = rememberCarSkins()
-    val iconRenderer = remember { CityRenderer(skins) }
+    val garagePicture = ImageBitmap.imageResource(Pictures3D.of(p.car))
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
             Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"), hd)
@@ -233,7 +239,7 @@ internal fun RacerHub(
                 ModeCard(
                     "GARAGE", "${p.owned.size} of ${CityCar.entries.size} cars · ${p.car.label}",
                     "racer_mode_garage", accent, Modifier.weight(1f), onGarage,
-                ) { drawCarIcon(p.car, iconRenderer) }
+                ) { drawPictureAtStart(garagePicture) }
             }
         }
     }
@@ -294,10 +300,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoadIcon() {
     drawRoundRect(Color(0xFFEF4444), Offset(w * 0.56f, h * 0.55f), Size(h * 0.3f, h * 0.36f), CornerRadius(4f))
 }
 
-/** A small 3D view of [car], for the garage and the menu. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(car: CityCar, renderer: CityRenderer) {
-    with(renderer) { renderCarPreview(car, 2.35f, stand = false) }
-}
 
 /** The live town behind the menus. */
 @Composable
@@ -463,7 +465,7 @@ internal fun CityGarageScreen(vm: CityViewModel, accent: Color, hd: Boolean = fa
                             modifier = Modifier.width(92.dp).testTag("city_car_${car.name}"),
                         ) {
                             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Canvas(Modifier.width(80.dp).height(38.dp)) { drawCarIcon(car, renderer) }
+                                Image(painterResource(Pictures3D.of(car)), contentDescription = null, modifier = Modifier.width(80.dp).height(38.dp))
                                 Text(car.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(
                                     when {
