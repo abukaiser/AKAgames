@@ -1,3 +1,6 @@
+## 1.1.22
+- The home-screen icon's logo is now sized to 75% of the icon's width and 73% of its height, so it fits every icon shape, round ones included, without being cut off.
+
 ## 1.1.21
 - The home-screen icon is bigger: the AKAgames logo now fills about 84% of the icon.
 
