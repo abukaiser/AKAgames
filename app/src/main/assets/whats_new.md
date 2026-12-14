@@ -1,3 +1,7 @@
+## 1.1.32
+- No more black 3D screen: the 3D road, town and bikes are now drawn inside the app's own screen, instead of on a separate layer behind it that some phones kept hidden.
+- If the 3D picture still doesn't appear within a few seconds, or comes out black, the game switches to the classic drawing by itself, so you always see the road. Settings › Graphics then says what went wrong.
+
 ## 1.1.31
 - Fixed City Missions freezing after "Next": the 3D view stayed stuck on your car in the old green circle while the new mission ran unseen, so the car never seemed to move. Each new mission now gets a fresh 3D view.
 - The same fix covers Moto Rush when a new ride changes the place or the bike.

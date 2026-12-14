@@ -238,7 +238,7 @@ The game now appears in the grid, the list and "Play again", opens through the s
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs 247 JVM tests (the nine 3D checks are skipped unless Filament for the computer is given):
+`./gradlew testDebugUnitTest` runs 248 JVM tests (the ten 3D checks are skipped unless Filament for the computer is given):
 
 - **Rules:** Tic-Tac-Toe (all 8 lines, draws, a win on the ninth move, opponent win/block/legal moves), Memory Match (move counting, mismatch lock, completion), Number Slide (legal moves only, 2,000 shuffled boards checked for solvability with an inversion-parity check, BFS-solved boards).
 - **View models** with virtual time: the computer's move is cancelled by restart or by leaving the screen, the memory mismatch delay is cancelled by restart.

@@ -80,6 +80,9 @@ internal class CityDriveStage(
     /** The brightness of an unlit surface on screen: the Unlit material ignores the exposure, so 1 is full white and more glows. */
     private val unit = 1f
 
+    /** The menus' town and a mission are told apart, so one failing leaves the other in 3D. */
+    override val kind get() = if (showcase) "${javaClass.name}.showcase" else javaClass.name
+
     private val built = ArrayList<StaticMesh.Built>()
     private val meshes = ArrayList<DynamicMesh>()
     private lateinit var dome: DynamicMesh
