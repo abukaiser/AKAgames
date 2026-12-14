@@ -1,6 +1,9 @@
 package com.akagames.app.games.racer
 
 import android.os.SystemClock
+import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
@@ -15,7 +18,48 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-data class RacerUiState(val game: RacerState, val newBest: Boolean = false)
+/**
+ * [game] is the game itself; [shown] is what to draw this frame, a little way between the last two
+ * steps (see [RacerRules.between]), or null to draw [game] as it is.
+ */
+data class RacerUiState(val game: RacerState, val newBest: Boolean = false, val shown: RacerState? = null) {
+    val drawn: RacerState get() = shown ?: game
+}
+
+/**
+ * Runs the game's steps to keep up with the screen's frames, and says what to draw on each frame.
+ * The game moves in steps of [RacerRules.STEP], following the clock, not the frames: a slow frame
+ * runs extra steps (at most [MAX_STEPS]), so the game never drops into slow motion on a busy phone.
+ * Each frame is drawn the right way between the last two steps, so it moves on evenly at 60, 90
+ * or 120 frames a second.
+ */
+internal class RacerFrames(start: RacerState) {
+    private var last = -1L
+    private var owed = 0f
+    private var before = start
+
+    /** The frame at [nanos]: steps [current] on with [step] as far as is due; the game, and what to draw. */
+    fun frame(nanos: Long, current: RacerState, step: (RacerState) -> RacerState): Pair<RacerState, RacerState> {
+        if (last >= 0L) owed = (owed + (nanos - last) / 1e9f).coerceAtMost(MAX_STEPS * RacerRules.STEP)
+        last = nanos
+        var next = current
+        var steps = 0
+        while (owed >= RacerRules.STEP && steps < MAX_STEPS) {
+            before = next
+            next = step(next)
+            owed -= RacerRules.STEP
+            steps++
+            // The crash is shown from the moment it happens.
+            if (next.isOver && !before.isOver) { owed = 0f; break }
+        }
+        return next to RacerRules.between(before, next, owed / RacerRules.STEP)
+    }
+
+    companion object {
+        /** At most this many steps catch up in one frame. */
+        const val MAX_STEPS = 6
+    }
+}
 
 class RacerViewModel(
     private val records: GameRecordStore,
@@ -47,7 +91,7 @@ class RacerViewModel(
         if (_state.value.game.status != RacerStatus.Running) return
         loop?.cancel()
         loop = null
-        _state.update { it.copy(game = RacerRules.pause(it.game)) }
+        _state.update { it.copy(game = RacerRules.pause(it.game), shown = null) }
     }
 
     fun steer(dx: Float) {
@@ -83,32 +127,21 @@ class RacerViewModel(
 
     private fun startLoop() {
         loop?.cancel()
-        loop = viewModelScope.launch {
-            // Steps follow the clock, not the frames: a slow frame runs extra steps so the game
-            // never drops into slow motion on a busy phone.
-            var last = SystemClock.uptimeMillis()
-            var owed = 0f
+        loop = viewModelScope.launch(frameContext()) {
+            // Wakes once for every frame the screen shows: see RacerFrames.
+            val frames = RacerFrames(_state.value.game)
+            var scored = false
             while (isActive) {
-                delay(FRAME_MS)
-                val now = SystemClock.uptimeMillis()
-                owed = (owed + (now - last) / 1000f).coerceAtMost(MAX_STEPS * RacerRules.STEP)
-                last = now
-                var next = _state.value.game
-                var steps = 0
-                while (owed >= RacerRules.STEP * 0.5f && steps < MAX_STEPS && !next.isOver) {
-                    next = RacerRules.step(next, random)
-                    owed -= RacerRules.STEP
-                    steps++
-                }
-                _state.update { it.copy(game = next) }
+                val now = withFrameNanos { it }
+                val (next, shown) = frames.frame(now, _state.value.game) { RacerRules.step(it, random) }
+                _state.update { it.copy(game = next, shown = shown) }
                 if (next.isOver) {
-                    onCrash(next)
-                    // Let the crash play out, then stop.
-                    while (isActive && _state.value.game.crashAge < 3f) {
-                        delay(FRAME_MS)
-                        _state.update { it.copy(game = RacerRules.step(it.game, random)) }
+                    if (!scored) {
+                        scored = true
+                        onCrash(next)
                     }
-                    break
+                    // Let the crash play out, then stop.
+                    if (next.crashAge >= 3f) break
                 }
             }
         }
@@ -121,8 +154,19 @@ class RacerViewModel(
     }
 
     companion object {
-        const val FRAME_MS = 16L
-        /** At most this many steps catch up in one frame. */
-        const val MAX_STEPS = 6
+        /**
+         * On a phone the loop wakes once per screen frame. Under Robolectric the display sends frames
+         * back to back, so a plain 60 Hz clock is used there.
+         */
+        private fun frameContext() =
+            if (android.os.Build.FINGERPRINT == "robolectric") kotlinx.coroutines.Dispatchers.Main + FallbackClock
+            else AndroidUiDispatcher.Main
+
+        private object FallbackClock : MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                delay(16)
+                return onFrame(SystemClock.uptimeMillis() * 1_000_000L)
+            }
+        }
     }
 }

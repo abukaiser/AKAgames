@@ -76,10 +76,12 @@ internal class RacerRideStage(
         twoWay = state.mode == RoadMode.TwoWay
         crashed = state.status == RacerStatus.Crashed
         playerD = (state.playerX - RacerRules.CENTER_LINE) * LAT
-        // Which way the car points: along the road, turned a little by how fast it moves across it.
-        val across = if (crashed) 0f else (state.playerX - state.lastX) * LAT / RacerRules.STEP
-        // Eased towards, so the car turns smoothly rather than twitching from one frame to the next.
-        yaw += (atan2(across, max(state.speed / 3.6f, 4f)) - yaw) * 0.2f
+        // Which way the car points: along the road, turned gently towards where it is gliding to. The
+        // sideways speed already eases in and out, so the car noses into a lane change and straightens
+        // out of it smoothly; half the true angle, and never more than about 8 degrees, so it never swerves.
+        val across = if (crashed || state.status != RacerStatus.Running) 0f else state.sideSpeed * LAT
+        val heading = (atan2(across, max(state.speed / 3.6f, 8f)) * 0.5f).coerceIn(-MAX_YAW, MAX_YAW)
+        yaw += (heading - yaw) * 0.25f
         return true
     }
 
@@ -224,6 +226,8 @@ internal class RacerRideStage(
     companion object {
         /** Where new traffic comes into view, in metres ahead. */
         private const val APPEAR = 158f
+        /** The most your car turns from the road's direction when changing lane, in radians. */
+        private const val MAX_YAW = 0.15f
         private val CARS = listOf("hatch", "saloon", "coupe", "hatch", "suv", "saloon", "taxi", "coupe2")
 
         fun sceneryOf(scene: RoadScene) = when (scene) {

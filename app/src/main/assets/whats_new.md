@@ -1,3 +1,7 @@
+## 1.1.34
+- Highway Run glides smoothly on every phone: the road, the traffic and your car move on evenly on every frame, at 60, 90 or 120 frames a second. Before, the game ran on its own timer, out of step with the screen, which gave a small shudder, most of all when steering.
+- In 3D your car now points a little into a lane change and straightens out after it, instead of sliding sideways.
+
 ## 1.1.33
 - Calm, smooth tilt steering in Highway Run, City Missions and Moto Rush: no more weaving about when you hold the phone. The game reads the phone's gravity sensor, ignores shaky hands and jolts, and "straight ahead" is how you hold the phone when the drive starts.
 - Smooth as butter: the Highway Run car glides into a turn and back out of it, and slows gently near the edge of the road instead of stopping dead. In City Missions and Moto Rush the wheel and handlebars ease round to where you lean.

@@ -328,6 +328,35 @@ object RacerRules {
         )
     }
 
+    /**
+     * What to draw [t] (0..1) of the way from step [a] to the step after it, [b]: where your car,
+     * the road and the traffic are between the two. The game moves in steps of [STEP], but the
+     * screen shows frames at its own rate (60, 90 or 120 a second), so a frame usually falls
+     * between two steps; drawn this way, every frame moves on by the same amount and nothing
+     * shudders. Only positions are blended: everything else is [b]'s.
+     */
+    fun between(a: RacerState, b: RacerState, t: Float): RacerState {
+        if (a.status != b.status || t >= 1f) return b
+        val k = t.coerceAtLeast(0f)
+        fun mix(x: Float, y: Float) = x + (y - x) * k
+        val before = a.vehicles.associateBy { it.id }
+        val x = mix(a.playerX, b.playerX)
+        return b.copy(
+            playerX = x,
+            lastX = x,
+            sideSpeed = mix(a.sideSpeed, b.sideSpeed),
+            lean = mix(a.lean, b.lean),
+            speed = mix(a.speed, b.speed),
+            distance = mix(a.distance, b.distance),
+            time = mix(a.time, b.time),
+            crashAge = mix(a.crashAge, b.crashAge),
+            vehicles = b.vehicles.map { v ->
+                val w = before[v.id] ?: return@map v
+                v.copy(x = mix(w.x, v.x), y = mix(w.y, v.y))
+            },
+        )
+    }
+
     private fun agePopups(popups: List<RacerPopup>) = popups.map { it.copy(age = it.age + STEP, y = it.y - 12f * STEP) }.filter { it.age < 1.1f }
 
     fun sameDirectionLanes(mode: RoadMode) = if (mode == RoadMode.TwoWay) 2 until LANES else 0 until LANES
