@@ -13,6 +13,8 @@ import android.hardware.SensorManager
 import android.view.Surface as ViewSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import com.akagames.app.games.hd.Filament3D
+import com.akagames.app.games.racer.hd.RacerRoad3D
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -413,19 +415,21 @@ private fun Stage(
         }
     val steer by rememberUpdatedState(onSteer)
     val follow = remember { CameraFollow() }
+    // 3D unless it is turned off, cannot start here, or has failed during this drive.
+    var hdFailed by remember { mutableStateOf(false) }
+    val hd = settings.graphics == RacerGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Canvas(
-            Modifier
-                .fillMaxSize()
-                .testTag("racer_road")
-                .semantics { contentDescription = description }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, amount ->
-                        change.consume()
-                        steer(amount.x / (size.width / RacerRules.WIDTH))
-                    }
-                },
-        ) {
+        val roadModifier = Modifier
+            .fillMaxSize()
+            .testTag("racer_road")
+            .semantics { contentDescription = description }
+            .pointerInput(Unit) {
+                detectDragGestures { change, amount ->
+                    change.consume()
+                    steer(amount.x / (size.width / RacerRules.WIDTH))
+                }
+            }
+        if (hd) RacerRoad3D(game, settings.view, settings.car, onFailed = { hdFailed = true }, modifier = roadModifier) else Canvas(roadModifier) {
             val playerLat = (game.playerX - RacerRules.CENTER_LINE) * LAT
             if (follow.lat.isNaN() || game.status == RacerStatus.Ready) follow.lat = playerLat
             follow.lat += (playerLat * 0.85f - follow.lat) * 0.12f
@@ -778,6 +782,15 @@ private fun RacerSettingsDialog(
             note = if (roundActive) "Applies from your next drive" else "Two-way: the left lanes are oncoming, for double points. Each road keeps its own best",
         )
         CarChoice(settings.car) { onSave(RacerSettings.CAR, it.name) }
+        if (Filament3D.available(LocalContext.current)) {
+            SettingChoiceRow(
+                "Graphics",
+                RacerGraphics.entries.map { it.label },
+                settings.graphics.ordinal,
+                { onSave(RacerSettings.GRAPHICS, RacerGraphics.entries[it].name) },
+                note = if (settings.graphics == RacerGraphics.HD) "Full 3D with light and shadow" else "Lighter drawing for older phones",
+            )
+        }
         SettingChoiceRow(
             "Steering",
             RacerControls.entries.map { it.label },

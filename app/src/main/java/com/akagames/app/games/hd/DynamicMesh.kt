@@ -1,4 +1,4 @@
-package com.akagames.app.games.moto.hd
+package com.akagames.app.games.hd
 
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
@@ -162,6 +162,12 @@ internal class DynamicMesh(
         ib.put(ix, 0, maxOf(ni, 3))
         ib.flip()
         indexBuffer.setBuffer(engine, ib)
+    }
+
+    /** Draws with [mi] from now on. */
+    fun material(mi: MaterialInstance) {
+        val rm = engine.renderableManager
+        rm.setMaterialInstanceAt(rm.getInstance(entity), 0, mi)
     }
 
     /** Moves the whole mesh, for the sky dome that turns with the world. */

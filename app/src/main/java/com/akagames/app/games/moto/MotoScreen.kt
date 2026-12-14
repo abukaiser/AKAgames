@@ -86,8 +86,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
-import com.akagames.app.games.moto.hd.Filament3D
-import com.akagames.app.games.moto.hd.FilamentSurface
+import com.akagames.app.games.hd.Filament3D
+import com.akagames.app.games.hd.FilamentSurface
 import com.akagames.app.games.moto.hd.GarageStage
 import com.akagames.app.games.moto.hd.MotoRoad3D
 import com.akagames.app.games.racer.GlassIcon

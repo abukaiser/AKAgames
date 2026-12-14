@@ -1,4 +1,4 @@
-package com.akagames.app.games.moto.hd
+package com.akagames.app.games.hd
 
 import android.content.Context
 import android.graphics.Bitmap

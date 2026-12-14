@@ -1,5 +1,6 @@
 package com.akagames.app.games.moto.hd
 
+import com.akagames.app.games.hd.*
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.akagames.app.games.moto.Bike
@@ -8,49 +9,27 @@ import com.akagames.app.games.moto.MotoMode
 import com.akagames.app.games.moto.MotoScene
 import com.akagames.app.games.moto.MotoSim
 import com.akagames.app.games.moto.MotoView
-import com.google.android.filament.Engine
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 import kotlin.math.abs
 
 /**
  * Draws the 3D ride and garage into images, off the phone, with Filament built for this computer
- * and a software Vulkan driver. Skipped unless `-Pmoto3d.jni=<folder with libfilament-jni.so and
- * libgltfio-jni.so>` is given; the images go to `-Pmoto3d.out` (default build/moto3d).
+ * and a software Vulkan driver; see [RenderCheckKit] for how to run it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class MotoRenderCheck {
-    private val jni = System.getProperty("moto3d.jni")?.takeIf { it.isNotBlank() }
-    private val out = File(System.getProperty("moto3d.out")?.takeIf { it.isNotBlank() } ?: "build/moto3d").also { it.mkdirs() }
+    private val jni = RenderCheckKit.jni
 
-    private fun load() {
-        System.load("$jni/libfilament-jni.so")
-        System.load("$jni/libgltfio-jni.so")
-        Filament3D.backend = Engine.Backend.VULKAN
-    }
+    private fun load() = RenderCheckKit.load()
 
-    /** Writes a plain PPM picture. (Read back through Vulkan, the rows already run top-down.) */
-    private fun save(name: String, w: Int, h: Int, rgba: java.nio.ByteBuffer) {
-        val px = ByteArray(w * h * 3)
-        for (y in 0 until h) for (x in 0 until w) {
-            val o = (y * w + x) * 4
-            val p = (y * w + x) * 3
-            px[p] = rgba.get(o)
-            px[p + 1] = rgba.get(o + 1)
-            px[p + 2] = rgba.get(o + 2)
-        }
-        File(out, "$name.ppm").outputStream().use {
-            it.write("P6\n$w $h\n255\n".toByteArray())
-            it.write(px)
-        }
-    }
+    private fun save(name: String, w: Int, h: Int, rgba: java.nio.ByteBuffer) = RenderCheckKit.save(name, w, h, rgba)
 
     /** Steers towards whichever lane is clear furthest ahead. */
     private fun autopilot(sim: MotoSim): Float {
@@ -72,7 +51,6 @@ class MotoRenderCheck {
         assumeTrue(jni != null)
         load()
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val shots = (System.getProperty("moto3d.shots") ?: "all").split(",")
         val cases = listOf(
             Triple(MotoScene.Countryside, MotoView.Rider, Bike.Rookie),
             Triple(MotoScene.Countryside, MotoView.Chase, Bike.Raptor),
@@ -84,7 +62,7 @@ class MotoRenderCheck {
         )
         for ((scene, view, bike) in cases) {
             val name = "${scene.name.lowercase()}_${view.name.lowercase()}"
-            if ("all" !in shots && name !in shots) continue
+            if (!RenderCheckKit.wanted(name)) continue
             val mode = if (scene == MotoScene.City) MotoMode.TwoWay else MotoMode.Endless
             val sim = MotoSim(mode, scene, BikeSpec.of(bike), 5)
             sim.start()

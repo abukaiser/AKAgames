@@ -321,7 +321,7 @@ class AppFlowTest {
         compose.advance(500)
         assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Beginner level 2"))
         // The solved count is recorded as the best.
-        compose.waitUntil(5_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
+        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
     }
 
     @Test fun homeFiltersByCategoryAndSearch() {

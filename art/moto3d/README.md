@@ -1,6 +1,6 @@
-# Moto Rush 3D art
+# Moto Rush and Highway Dash 3D art
 
-The Blender scripts that build the 3D models Moto Rush draws with Filament. They write glTF binaries
+The Blender scripts that build the 3D models Moto Rush and Highway Dash's Highway Run draw with Filament. They write glTF binaries
 (`.glb`) and textures into `app/src/main/assets/moto3d/`.
 
 ## What is ours and what is borrowed
@@ -11,6 +11,7 @@ The Blender scripts that build the 3D models Moto Rush draws with Filament. They
 | The rider (`RiderBody`, `RiderArms` in each bike) | Quaternius, *Animated Men* pack (`Smooth_Male_LongSleeve`), posed, dressed and given a helmet in `rider.py` | CC0 |
 | Cars, taxi, SUV, van (`car_*.glb`) | Quaternius, *Cars* and *Public Transport* packs, resized and given our materials in `traffic.py` | CC0 |
 | Lorry and bus | Modelled here in `traffic.py` | Ours |
+| Highway Dash's player cars (`player_*.glb`) | Bodies from Quaternius' *Cars* pack (as for the traffic); cockpit, steering wheel, dials, mirror and rally kit modelled here in `player.py` | CC0 / ours |
 | Trees, bushes, rocks, palms | Quaternius, *Ultimate Stylized Nature* pack (meshes and smaller copies of its textures), in `scenery.py` | CC0 |
 | Houses, cabin, towers, lamp, pole, cacti, tunnel mouth, bridge, gantry, far hills | Modelled here in `scenery.py` | Ours |
 | Road and ground textures (`tex/`) | Generated in `scenery.py` | Ours |
@@ -35,6 +36,7 @@ Then, from this folder:
 ```
 python bikes.py              # all bikes with the rider
 python traffic.py            # traffic
+python player.py             # Highway Dash's coupe, muscle and rally cars (or name some)
 python scenery.py            # textures, plants, buildings, props, hills, materials.glb
 python scenery.py plants     # or just one group: tex plants buildings props hills donor
 python preview.py ../../app/src/main/assets/moto3d/bike_sport.glb /tmp/sport.png front34
@@ -51,6 +53,9 @@ rider's own view, from the `Eye` node).
   `Trim`, so the game can recolour every bike.
 - Cars have `Paint` (recoloured per car), `CarHead`, `CarTail` (brightened when braking) and the
   objects `BlinkL` and `BlinkR` (shown while indicating).
+- The player cars also have `Dash`, `Wheel` and the needles `NeedleSpeed` and `NeedleRev`, which
+  the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. Their glass
+  (`PlayerGlass`) is one-sided, so from inside you see out through it.
 - The tunnel mouth faces -Y, towards the rider coming in. The lamp's arm reaches towards -X.
 - `materials.glb` holds one small quad per material (`Asphalt`, `Ground`, `Paint`, `Metal`, `Matte`,
   `Glow`); the game borrows these materials for the road it builds itself, and sets the textures in
@@ -58,7 +63,8 @@ rider's own view, from the `Eye` node).
 
 ## Checking the 3D view off the phone
 
-`MotoRenderCheck` (in the app's unit tests) draws the ride in every scene and the garage into
+`MotoRenderCheck` (in the app's unit tests) draws the ride in every scene and the garage, and
+`RacerRenderCheck` Highway Run in every place, from both cameras, into
 pictures, using Filament built for a Linux computer and Mesa's software Vulkan driver (lavapipe).
 Filament no longer ships desktop Java libraries, so `filament-desktop/CMakeLists.txt` builds its
 Android JNI bridge against a desktop Filament of the same version as the app's (see
@@ -80,8 +86,10 @@ Then, from the repository root:
 
 ```
 ./gradlew testDebugUnitTest --tests '*MotoRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
+./gradlew testDebugUnitTest --tests '*RacerRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
 ```
 
 The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pass
 `-Pmoto3d.shots=countryside_chase,desert_rider` to draw only some, and `-Pmoto3d.metres=` to ride
-further before drawing.
+further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,
+`into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on.
