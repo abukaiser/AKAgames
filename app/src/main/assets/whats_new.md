@@ -1,3 +1,7 @@
+## 1.1.31
+- Fixed City Missions freezing after "Next": the 3D view stayed stuck on your car in the old green circle while the new mission ran unseen, so the car never seemed to move. Each new mission now gets a fresh 3D view.
+- The same fix covers Moto Rush when a new ride changes the place or the bike.
+
 ## 1.1.30
 - Fixed a black screen in Highway Run's 3D on some phones: starting a run from the Highway Dash menu could leave the road black, with only the buttons showing. All the 3D screens now share one 3D engine, so going from one to the next no longer cuts the next one off.
 - If a phone still shows the 3D picture as black, the game notices within about a second and switches to the classic drawing.
