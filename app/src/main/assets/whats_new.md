@@ -1,3 +1,6 @@
+## 1.1.21
+- The home-screen icon is bigger: the AKAgames logo now fills about 84% of the icon.
+
 ## 1.1.20
 - Moto Rush: six more bikes in the garage, for twelve in all. Dart 250 trail bike (800 coins), Classic 500 café racer (2,200), Ranger 800 adventure bike (2,800), Voyager 1300 tourer (5,000), Pulse E electric streetfighter (9,000) and the Apex X hyperbike (18,000).
 - Each new kind of bike has its own body and its own view over the bars: hand guards and a little LCD on the trail bike, twin round clocks and low clip-ons on the café racer, a tall screen and a colour dash on the adventure bike, and a big fairing with two dials on the tourer.
