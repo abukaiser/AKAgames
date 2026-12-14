@@ -122,6 +122,23 @@ class SpadesViewModel(
         drive()
     }
 
+    /** Carries on with a [game] that was saved, at the same table with the same [players]. */
+    fun resume(game: SpadesState, players: List<Player>) {
+        driver?.cancel()
+        target = game.target
+        house = game.house
+        undoTo = null
+        _state.update { SpadesUiState(game, deal = it.deal + 1, players = players, inLobby = false) }
+        drive()
+    }
+
+    /** The game in progress, to save when you leave; null in the lobby or once the game is over. */
+    fun snapshot(): Pair<Map<String, String>, String>? {
+        val ui = _state.value
+        if (ui.inLobby || ui.game.phase == SpadesPhase.GameOver) return null
+        return SpadesSave.write(ui.game, ui.players) to SpadesSave.about(ui.game, ui.players)
+    }
+
     /** Back to the player selection; the game in progress is dropped. */
     fun toLobby() {
         driver?.cancel()

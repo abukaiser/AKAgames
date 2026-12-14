@@ -72,7 +72,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import com.akagames.app.data.SavedGame
 import com.akagames.app.theme.LocalDarkTheme
+import kotlinx.coroutines.launch
 import com.akagames.app.theme.currentLook
 import com.akagames.app.theme.styleBackdrop
 import com.akagames.app.theme.stylePanel
@@ -99,7 +102,7 @@ class GameControls internal constructor(
  * or the result panel.
  *
  * Back and Restart ask for confirmation while [roundActive] is true; once a round has ended they act
- * immediately. [onInterrupt] is called whenever a dialog covers the board, so timed games can pause.
+ * immediately. With [save], Back asks instead whether to save the game to carry on later. [onInterrupt] is called whenever a dialog covers the board, so timed games can pause.
  *
  * With [fullBleed] the board fills everything under the header, edge to edge, and the game draws
  * its own stats and hint; the controls area then only shows the result panel.
@@ -120,6 +123,8 @@ fun GameScaffold(
     actions: @Composable RowScope.(GameControls) -> Unit = {},
     topBar: (@Composable (GameControls) -> Unit)? = null,
     onInterrupt: () -> Unit = {},
+    /** Lets Back, mid-round, offer to save the game for later; see [GameSave] and [ContinueSavedGame]. */
+    save: GameSave? = null,
     stats: @Composable FlowRowScope.() -> Unit = {},
     controls: @Composable ColumnScope.() -> Unit = {},
     board: @Composable (side: Dp) -> Unit,
@@ -237,7 +242,42 @@ fun GameScaffold(
         }
     }
 
-    pending?.let { action ->
+    val container = appContainer()
+    val saving = pending == PendingAction.Leave && save != null
+    if (saving && save != null) {
+        AlertDialog(
+            modifier = Modifier.testTag("save_game"),
+            onDismissRequest = { pending = null },
+            title = { Text("Save this game?") },
+            text = { Text("Save it to carry on from here next time you open the game, or leave without saving.") },
+            // Three choices, one under the other, so they fit on a narrow screen and with large text.
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            pending = null
+                            val snapshot = save.snapshot()
+                            if (snapshot != null) {
+                                val (values, about) = snapshot
+                                container.background.launch { SavedGame.save(container.gamePrefs, save.gameId, values, about) }
+                            }
+                            onExit()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Save") }
+                    TextButton(onClick = {
+                        pending = null
+                        onExit()
+                    }) { Text("Don't save") }
+                    TextButton(onClick = { pending = null }) { Text("Keep playing") }
+                }
+            },
+        )
+    }
+
+    pending?.takeIf { !saving }?.let { action ->
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(if (action == PendingAction.Leave) "Leave this round?" else "Restart this round?") },

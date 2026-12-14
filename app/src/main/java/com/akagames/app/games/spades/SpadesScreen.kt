@@ -106,7 +106,9 @@ import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
 import com.akagames.app.theme.NumberStyle
+import com.akagames.app.ui.ContinueSavedGame
 import com.akagames.app.ui.GameControls
+import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.GameSound
@@ -180,6 +182,7 @@ object SpadesGame {
             onExit = onExit,
             fullBleed = true,
             topBar = { controls -> SideEffect { controlsRef = controls } },
+            save = GameSave(ID, vm::snapshot),
         ) { _ ->
             val controls = controlsRef
             // Text on the table follows the system font size up to 1.3×, so a large font can't push
@@ -208,6 +211,15 @@ object SpadesGame {
                 } else {
                     Table(ui, settings, vm, onMenu = { sheet = Sheet.Menu })
                 }
+            }
+        }
+
+        // Waits for the options, which hold your name, before offering a saved game.
+        if (prefs != null) {
+            ContinueSavedGame(ID) { saved ->
+                val (game, players) = SpadesSave.read(saved, settings.yourName) ?: return@ContinueSavedGame false
+                vm.resume(game, players)
+                true
             }
         }
 

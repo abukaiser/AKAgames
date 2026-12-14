@@ -74,6 +74,39 @@ class BlocksViewModel(private val records: GameRecordStore) : ViewModel() {
         }
     }
 
+    /** The level in progress, to save when you leave; null if there is none. */
+    fun snapshot(): Pair<Map<String, String>, String>? {
+        val ui = _state.value
+        val g = ui.game ?: return null
+        if (g.moves == 0 || g.isSolved) return null
+        val values = mapOf(
+            "level" to g.level.index.toString(),
+            "blocks" to BlocksRules.encode(g.blocks),
+            "moves" to g.moves.toString(),
+            "history" to g.history.joinToString(",") { BlocksRules.encode(it) },
+            "hints" to ui.hintsUsed.toString(),
+        )
+        return values to "${g.level.pack.label} level ${g.level.number}, ${g.moves} ${if (g.moves == 1) "move" else "moves"} in"
+    }
+
+    /** Carries on with a saved level; false if [v] is not one. */
+    fun resume(v: Map<String, String>): Boolean {
+        val level = v["level"]?.toIntOrNull()?.let { BlocksLevels.all.getOrNull(it) } ?: return false
+        val start = BlocksRules.parse(level.layout)
+        fun same(blocks: List<Block>) = blocks.map { Triple(it.id, it.length, it.horizontal) } == start.map { Triple(it.id, it.length, it.horizontal) }
+        val blocks = v["blocks"]?.takeIf { it.length == Block.N * Block.N }?.let { runCatching { BlocksRules.parse(it) }.getOrNull() } ?: return false
+        val history = v["history"]?.let { h ->
+            if (h.isEmpty()) emptyList() else h.split(',').map { runCatching { BlocksRules.parse(it) }.getOrNull() ?: return false }
+        } ?: return false
+        if (!same(blocks) || history.any { !same(it) }) return false
+        val moves = v["moves"]?.toIntOrNull() ?: return false
+        hintJob?.cancel()
+        _state.update {
+            it.copy(game = BlocksState(level, blocks, moves, history), pack = level.pack, hint = null, hintsUsed = v["hints"]?.toIntOrNull() ?: 0)
+        }
+        return true
+    }
+
     /** The level after the current one in the same pack, or null at the end of the pack. */
     fun nextLevel(): BlocksLevel? {
         val level = _state.value.game?.level ?: return null

@@ -4,6 +4,7 @@ import com.akagames.app.games.racer.city.CityMap.BLOCK
 import com.akagames.app.games.racer.city.CityMap.LANE_CENTER
 import com.akagames.app.games.racer.city.CityMap.ROAD_HALF
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -215,7 +216,7 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
         val hasFuel = fuel > 0f
         val gas = if (hasFuel) throttle else 0f
         // The wheels follow the steering wheel at a limited rate.
-        val wantAngle = steer * MAX_WHEEL * (1f / (1f + abs(speed) / 22f))
+        val wantAngle = steer * maxWheel(speed)
         val rate = 3.2f * dt
         wheelAngle += (wantAngle - wheelAngle).coerceIn(-rate, rate)
 
@@ -695,6 +696,24 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
         /** The furthest the front wheels turn, in radians. */
         const val MAX_WHEEL = 0.62f
         const val REVERSE_TOP = 6f
+        /** The fastest tilting the phone turns the car, in radians a second: a street corner in a little over a second. */
+        const val TILT_YAW = 1.3f
+
+        /**
+         * How much of the steering wheel's travel a full lean of the phone gives at [speed] (m/s) with
+         * [handling]: all of it when slow, for tight corners and parking, and less the faster you go,
+         * so the car never turns faster than [TILT_YAW]. Without it, the same lean that eases you round
+         * a corner at walking pace would whip the car round at speed, and every wobble of the hands
+         * would swing it about.
+         */
+        fun tiltReach(speed: Float, handling: Float): Float {
+            val v = abs(speed)
+            if (v < 0.5f) return 1f
+            // The wheel angle that turns at TILT_YAW: yaw = v / WHEELBASE * tan(angle) * handling.
+            val angle = atan(TILT_YAW * WHEELBASE / (v * handling))
+            val full = maxWheel(v)
+            return (angle / full).coerceIn(0f, 1f)
+        }
         /** Slower bumps than this (metres a second) cost no damage. */
         const val KNOCK_SPEED = 2.2f
         const val FAR = 170f
@@ -702,6 +721,9 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
         private val SAMPLE_ALONG = floatArrayOf(-1f, 0f, 1f)
         private val SAMPLE_ACROSS = floatArrayOf(-1f, 1f)
         private val CORNERS = floatArrayOf(-1f, 1f)
+
+        /** How far the front wheels turn at full steering at [speed]: less the faster you go. */
+        fun maxWheel(speed: Float) = MAX_WHEEL / (1f + abs(speed) / 22f)
 
         fun wrap(a: Float): Float {
             var h = a

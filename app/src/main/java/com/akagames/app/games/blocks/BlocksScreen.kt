@@ -86,6 +86,8 @@ import com.akagames.app.pluralMoves
 import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.SoundPrefs
 import com.akagames.app.ui.StatChip
@@ -157,6 +159,7 @@ object BlockEscapeGame {
             lastMoves[0] = m
         }
 
+        ContinueSavedGame(ID) { vm.resume(it) }
         GameScaffold(
             title = definition.title,
             accent = accent,
@@ -165,6 +168,7 @@ object BlockEscapeGame {
             result = null,
             onRestart = { if (game != null) vm.reset() },
             onExit = onExit,
+            save = GameSave(ID, vm::snapshot),
             hint = when {
                 game == null -> "Choose a level. Solve one to open the next."
                 game.isSolved -> null

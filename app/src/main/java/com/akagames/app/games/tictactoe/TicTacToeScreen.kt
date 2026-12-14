@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.ResultKind
 import com.akagames.app.ui.RoundResult
@@ -67,6 +69,7 @@ object TicTacToeGame {
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
 
+        ContinueSavedGame(ID) { vm.resume(it) }
         GameScaffold(
             title = definition.title,
             accent = accent,
@@ -75,6 +78,7 @@ object TicTacToeGame {
             result = resultFor(ui),
             onRestart = vm::restart,
             onExit = onExit,
+            save = GameSave(ID, vm::snapshot),
             hint = turnText(ui),
             stats = {
                 StatChip("X", if (ui.mode == TicTacToeMode.VsComputer) "You" else "Player 1", accent)

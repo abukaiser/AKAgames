@@ -240,8 +240,12 @@ class CityViewModel(
         s.brake = if (brakeHeld) (if (s.brake < 0.4f) 0.4f else (s.brake + dt * 2.5f).coerceAtMost(1f)) else 0f
         when {
             buttonSteer != 0f -> s.steer = s.steer + (buttonSteer - s.steer).coerceIn(-dt * 2.4f, dt * 2.4f)
-            // Tilting eases the wheel round, smoothly; a finger turns it directly.
-            wheelHeld && tilting -> s.steer += (wheelTarget - s.steer) * (1f - kotlin.math.exp(-dt * 7f))
+            // Tilting eases the wheel round, smoothly, and never further than turns the car at a steady
+            // rate (see CitySim.tiltReach), so it glides round corners at any speed; a finger turns it directly.
+            wheelHeld && tilting -> {
+                val target = wheelTarget * CitySim.tiltReach(s.speed, s.spec.handling)
+                s.steer += (target - s.steer) * (1f - kotlin.math.exp(-dt * TILT_EASE))
+            }
             wheelHeld -> s.steer = s.steer + (wheelTarget - s.steer).coerceIn(-dt * 6f, dt * 6f)
             // The wheel unwinds faster at speed, like a real one.
             else -> {
@@ -304,6 +308,9 @@ class CityViewModel(
     }
 
     companion object {
+        /** How quickly the wheel follows the tilt, per second: about a fifth of a second to get most of the way. */
+        const val TILT_EASE = 5f
+
         /** Full reward the first time, half on replays, more for more stars. */
         fun coinsFor(m: Mission, stars: Int, first: Boolean): Int {
             val base = m.reward * (0.5f + 0.25f * stars)

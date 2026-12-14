@@ -29,6 +29,11 @@ class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[stringPreferencesKey("game.$gameId.$key")] = value }
     }
 
+    /** Removes [keys], in one write. */
+    suspend fun remove(gameId: String, vararg keys: String) {
+        dataStore.edit { prefs -> keys.forEach { prefs.remove(stringPreferencesKey("game.$gameId.$it")) } }
+    }
+
     /** Several values in one write, so readers never see half of them. */
     suspend fun setAll(gameId: String, values: Map<String, String>) {
         dataStore.edit { prefs -> values.forEach { (k, v) -> prefs[stringPreferencesKey("game.$gameId.$k")] = v } }

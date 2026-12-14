@@ -33,6 +33,8 @@ import com.akagames.app.pluralMoves
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
 import com.akagames.app.theme.NumberStyle
+import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.ResultKind
 import com.akagames.app.ui.RoundResult
@@ -60,6 +62,7 @@ object NumberSlideGame {
         val accent = definition.accent.resolve(LocalDarkTheme.current)
         val game = ui.game
 
+        ContinueSavedGame(ID) { vm.resume(it) }
         GameScaffold(
             title = definition.title,
             accent = accent,
@@ -70,6 +73,7 @@ object NumberSlideGame {
             } else null,
             onRestart = vm::restart,
             onExit = onExit,
+            save = GameSave(ID, vm::snapshot),
             hint = if (game.isSolved) null else "Tap a tile next to the gap to slide it.",
             stats = {
                 StatChip("Moves", game.moves.toString(), accent)
