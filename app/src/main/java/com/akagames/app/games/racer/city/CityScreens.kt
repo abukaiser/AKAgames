@@ -1064,7 +1064,7 @@ internal fun CitySettingsDialog(
             SettingChoiceRow(
                 "Graphics", RacerGraphics.entries.map { it.label }, settings.graphics.ordinal,
                 { onSave(CitySettings.GRAPHICS, RacerGraphics.entries[it].name) },
-                note = if (settings.graphics == RacerGraphics.HD) "Full 3D with light and shadow" else "Lighter drawing for older phones",
+                note = Filament3D.graphicsNote(settings.graphics == RacerGraphics.HD),
             )
         }
         SettingSection("Sound")

@@ -871,7 +871,7 @@ private fun MotoSettingsDialog(
                 MotoGraphics.entries.map { it.label },
                 settings.graphics.ordinal,
                 { onSave(MotoSettings.GRAPHICS, MotoGraphics.entries[it].name) },
-                note = if (settings.graphics == MotoGraphics.HD) "Full 3D with light and shadow" else "Lighter drawing for older phones",
+                note = Filament3D.graphicsNote(settings.graphics == MotoGraphics.HD),
             )
         }
         SettingChoiceRow(

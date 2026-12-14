@@ -5,9 +5,10 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.Surface
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -84,6 +85,33 @@ internal object Filament3D {
     fun started(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(STARTING, false).apply()
     }
+
+    /** The kinds of 3D screen that failed since the app started: they show the classic drawing until it restarts. */
+    private val gaveUp = HashSet<String>()
+
+    /** Why 3D last stopped, for the Graphics setting; null while it has not. */
+    var problem: String? = null
+        private set
+
+    internal fun report(stage: FilamentStage, why: String) {
+        gaveUp += stage.kind
+        problem = why
+    }
+
+    internal fun gaveUpOn(stage: FilamentStage) = stage.kind in gaveUp
+
+    @VisibleForTesting
+    internal fun forget() {
+        gaveUp.clear()
+        problem = null
+    }
+
+    /** The note under the Graphics setting: what 3D does, or why this phone is showing the classic drawing. */
+    fun graphicsNote(hd: Boolean): String = when {
+        !hd -> "Lighter drawing for older phones"
+        problem != null -> "3D stopped on a screen ($problem): that screen uses the classic drawing until the app restarts"
+        else -> "Full 3D with light and shadow"
+    }
 }
 
 /**
@@ -112,7 +140,7 @@ internal object SharedEngine {
 }
 
 /**
- * The shared Filament engine drawing into one SurfaceView, a frame at a time on the main thread. Subclasses
+ * The shared Filament engine drawing into one TextureView, a frame at a time on the main thread. Subclasses
  * build their scene in [setUp], move it in [update] and free what they made in [tearDown].
  *
  * If anything goes wrong, [failed] is set and drawing stops; the screen then falls back to the
@@ -129,12 +157,15 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
     private val displayHelper = DisplayHelper(context)
     private var swapChain: SwapChain? = null
-    private var surfaceView: SurfaceView? = null
+    private var surfaceView: TextureView? = null
     private var running = false
     private var ready = false
     private var destroyed = false
     private var drawn = false
     private var frames = 0
+    private var skipped = 0
+    /** When the stage last began waiting for its first frame; 0 once one is drawn. */
+    private var waitingSince = 0L
     private var blackRows = 0
     private var rowsBack = 0
     private val main = Handler(Looper.getMainLooper())
@@ -166,11 +197,19 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     /** Called when the drawing area changes size. */
     protected open fun resized(width: Int, height: Int) = Unit
 
-    /** The SurfaceView this stage draws into. For checks. */
-    @VisibleForTesting
-    internal val shownIn: SurfaceView? get() = surfaceView
+    /** Which kind of 3D screen this is: one that failed shows the classic drawing until the app restarts. */
+    internal open val kind: String get() = javaClass.name
 
-    fun attach(surface: SurfaceView) {
+    /** The view this stage draws into. For checks. */
+    @VisibleForTesting
+    internal val shownIn: TextureView? get() = surfaceView
+
+    /**
+     * Draws into [surface]. A TextureView is drawn in its place among the other views, so what
+     * Filament draws is what shows: a SurfaceView is a separate layer behind the window, seen
+     * through a hole the window must leave for it, and on some phones it stayed hidden.
+     */
+    fun attach(surface: TextureView) {
         surfaceView = surface
         uiHelper.renderCallback = this
         uiHelper.attachTo(surface)
@@ -179,6 +218,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     fun resume() {
         if (running || destroyed) return
         running = true
+        if (frames == 0) waitingSince = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
     }
 
@@ -190,6 +230,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     private fun fail(t: Throwable) {
         if (failed != null) return
         failed = t
+        Filament3D.report(this, t.message ?: t.javaClass.simpleName)
         pause()
         onFailed?.invoke(t)
     }
@@ -197,17 +238,26 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     override fun doFrame(frameTimeNanos: Long) {
         if (!running || destroyed) return
         Choreographer.getInstance().postFrameCallback(this)
+        if (waitingSince != 0L && SystemClock.uptimeMillis() - waitingSince > NO_FRAME_MS) {
+            fail(IllegalStateException(noFrame()))
+            return
+        }
         val sc = swapChain ?: return
         if (!uiHelper.isReadyToRender) return
         try {
             if (!ready) {
                 setUp()
                 ready = true
+                // Loading can take a while on a slow phone: the wait for a frame starts now.
+                waitingSince = SystemClock.uptimeMillis()
             }
             update(frameTimeNanos)
-            if (renderer.beginFrame(sc, frameTimeNanos)) {
+            if (!renderer.beginFrame(sc, frameTimeNanos)) {
+                skipped++
+            } else {
                 renderer.render(view)
                 frames++
+                waitingSince = 0L
                 if (frames == FIRST_LOOK || frames == SECOND_LOOK) lookForBlack()
                 renderer.endFrame()
                 if (!drawn) {
@@ -218,6 +268,14 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         } catch (t: Throwable) {
             fail(t)
         }
+    }
+
+    /** Why no frame came, in a few words, for the Graphics setting. */
+    private fun noFrame() = when {
+        swapChain == null -> "no drawing surface"
+        !uiHelper.isReadyToRender -> "surface not ready"
+        !ready -> "scene not built"
+        else -> "no frame drawn, $skipped skipped"
     }
 
     /**
@@ -321,6 +379,9 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         private const val FIRST_LOOK = 60
         private const val SECOND_LOOK = 600
 
+        /** How long to wait for the first frame before showing the classic drawing instead. */
+        private const val NO_FRAME_MS = 4_000L
+
         /** True if every pixel of the RGBA [row], [w] wide, is black or nearly so. */
         @VisibleForTesting
         internal fun isBlack(row: ByteBuffer, w: Int): Boolean {
@@ -345,7 +406,7 @@ internal fun <T : FilamentStage> FilamentSurface(
     modifier: Modifier = Modifier,
     onStage: (T) -> Unit = {},
 ) {
-    // A new key gets a new stage and a new SurfaceView for it: kept, the old view would stay tied
+    // A new key gets a new stage and a new TextureView for it: kept, the old view would stay tied
     // to the old stage, showing its last frame while the new one draws nowhere.
     key(key) {
         FilamentSurfaceFor(key, create, onFailed, modifier, onStage)
@@ -367,7 +428,16 @@ private fun <T : FilamentStage> FilamentSurfaceFor(
         try {
             val app = context.applicationContext ?: context
             Filament3D.starting(app)
-            create(app)
+            create(app).let { stage ->
+                // Failed here before since the app started: straight to the classic drawing.
+                // (Closing it clears the start mark.)
+                if (Filament3D.gaveUpOn(stage)) {
+                    stage.destroy()
+                    null
+                } else {
+                    stage
+                }
+            }
         } catch (t: Throwable) {
             null
         }
@@ -394,5 +464,5 @@ private fun <T : FilamentStage> FilamentSurfaceFor(
             stage.destroy()
         }
     }
-    AndroidView(factory = { ctx -> SurfaceView(ctx).also { stage.attach(it) } }, modifier = modifier)
+    AndroidView(factory = { ctx -> TextureView(ctx).also { stage.attach(it) } }, modifier = modifier)
 }
