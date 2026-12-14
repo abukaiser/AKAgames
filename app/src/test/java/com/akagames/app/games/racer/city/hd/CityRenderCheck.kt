@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Draws City Missions' 3D town into images, off the phone: by day, at dusk and at night, from
  * behind and from the driver's seat, with a car drawn from its picture and town cars, and with the
- * bay and gate markers; see [RenderCheckKit] for how to run it.
+ * bay and gate markers, and the garage's turntable; see [RenderCheckKit] for how to run it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -70,6 +70,24 @@ class CityRenderCheck {
             val h = 432
             val px = stage.renderOffscreen(w, h, 3) { sim.advance(1f / 30f) }
             RenderCheckKit.save(shot.name, w, h, px)
+            stage.destroy()
+        }
+    }
+
+    @Test
+    fun garage() {
+        assumeTrue(RenderCheckKit.jni != null)
+        RenderCheckKit.load()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val skins = CarSkins(context)
+        for (car in listOf(CityCar.Gt, CityCar.Formula, CityCar.Taxi, CityCar.Courier, CityCar.Coupe)) {
+            val name = "garage_${car.name.lowercase()}"
+            if (!RenderCheckKit.wanted(name)) continue
+            val stage = CityGarageStage(context, skins) { car }
+            val w = 640
+            val h = 480
+            val px = stage.renderOffscreen(w, h, 3)
+            RenderCheckKit.save(name, w, h, px)
             stage.destroy()
         }
     }

@@ -88,15 +88,8 @@ internal class CityDriveStage(
     private val carHeads = HashSet<MaterialInstance>()
     private val lengths = HashMap<String, Float>()
 
-    // Your car: a model, or a body raised from its picture.
-    private var playerProp: Prop? = null
-    private var playerModel = ""
-    private var skinBody: StaticMesh.Built? = null
-    private var skinNose: StaticMesh.Built? = null
-    private var skinMesh: CarMesh? = null
-    private var wheelMesh: DynamicMesh? = null
-    /** The bonnet seen over the dashboard of a town car, from the driver's seat. */
-    private var bonnet: StaticMesh.Built? = null
+    // Your car, and the dashboard seen from the driver's seat.
+    private lateinit var player: CityCarModel
     private lateinit var rig: FilamentAsset
     private val rigParts = HashMap<String, Int>()
     private val rigRest = HashMap<Int, FloatArray>()
@@ -116,7 +109,6 @@ internal class CityDriveStage(
 
     private val m = FloatArray(16)
     private val m2 = FloatArray(16)
-    private val carWorld = FloatArray(16)
 
     // ---------------------------------------------------------------- set up
 
@@ -495,39 +487,7 @@ internal class CityDriveStage(
     // ---------------------------------------------------------------- your car
 
     private fun setUpPlayer(paint: MaterialInstance, ground: MaterialInstance) {
-        val skin = if (car.fromPicture) skins?.of(car) else null
-        if (skin != null) {
-            // The picture on its raised body, and the wheels built each frame.
-            val tex = kit.texture(skin.bitmap)
-            val skinMat = kit.copy(ground, "Skin").apply {
-                setParameter("baseColorMap", tex, GltfKit.clamped())
-                // The picture's own colours, with a painted shine.
-                baseColor(floatArrayOf(1f, 1f, 1f))
-                setParameter("roughnessFactor", 0.6f)
-                setParameter("metallicFactor", 0f)
-            }
-            val parts = kit.copy(paint, "CarParts")
-            val mesh = skin.fine
-            skinMesh = mesh
-            skinBody = buildSkin(mesh, skin.bitmap.width.toFloat(), skin.bitmap.height.toFloat(), skinMat, parts, Float.NaN)
-            skinNose = buildSkin(mesh, skin.bitmap.width.toFloat(), skin.bitmap.height.toFloat(), skinMat, parts, 0.55f)
-            wheelMesh = DynamicMesh(engine, 2000, parts, scene, castShadows = true).also { meshes += it }
-        } else {
-            playerModel = if (car.fromPicture) "coupe" else when (car.body) {
-                0 -> "hatch"
-                1 -> "saloon"
-                2 -> "suv"
-                3 -> "taxi"
-                4 -> "coupe"
-                else -> "van"
-            }
-            val inst = kit.loadMany("car_$playerModel.glb", 1)[0]
-            lengths["player"] = inst.asset.boundingBox.halfExtent[2] * 2f
-            val prop = carProp(engine, kit, scene, inst, "player", carHeads)
-            prop.paint?.baseColor(linear(car.paint))
-            playerProp = prop
-            bonnet = buildBonnet(kit.copy(paint, "Bonnet").apply { baseColor(linear(car.paint)) })
-        }
+        player = CityCarModel(engine, kit, scene, car, skins, paint, ground, carHeads)
         rig = kit.load("cockpit_city.glb")
         val tm = engine.transformManager
         for (name in listOf("Dash", "Wheel", "NeedleSpeed", "NeedleRev")) {
@@ -538,56 +498,6 @@ internal class CityDriveStage(
             val e = rigParts[name] ?: continue
             rigRest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
         }
-    }
-
-    /**
-     * Your picture car's body in its own frame: the picture on its skin, the rest in its colours.
-     * With [frontOf] set, only the faces ahead of that point, for the view from the driver's seat.
-     */
-    private fun buildSkin(mesh: CarMesh, bw: Float, bh: Float, skinMat: MaterialInstance, partsMat: MaterialInstance, frontOf: Float): StaticMesh.Built? {
-        val skin = StaticMesh()
-        val parts = StaticMesh()
-        skin.color(1f, 1f, 1f)
-        for (f in 0 until mesh.faces) {
-            // From the seat: only the nose below the eye, so the screen and roof don't hide the road.
-            if (!frontOf.isNaN() && (mesh.ca[f] < frontOf || mesh.cz[f] > eyeHeight() - 0.22f)) continue
-            val mat = mesh.mat[f].toInt()
-            val target = if (mat == CarMat.SKIN) skin else parts
-            if (mat != CarMat.SKIN) target.color(partColor(mat))
-            target.normal(mesh.fb[f], mesh.fa[f], mesh.fz[f])
-            val n = mesh.corners[f].toInt()
-            val i = f * 4
-            fun px(k: Int) = mesh.pb[i + min(k, n - 1)]
-            fun py(k: Int) = mesh.pa[i + min(k, n - 1)]
-            fun pz(k: Int) = mesh.pz[i + min(k, n - 1)]
-            fun u(k: Int) = mesh.tu[i + min(k, n - 1)] / bw
-            fun v(k: Int) = mesh.tv[i + min(k, n - 1)] / bh
-            // The body's faces wind the other way once a (forward) becomes y and b (right) x.
-            target.quad(
-                px(3), py(3), pz(3), u(3), v(3), px(2), py(2), pz(2), u(2), v(2),
-                px(1), py(1), pz(1), u(1), v(1), px(0), py(0), pz(0), u(0), v(0),
-            )
-        }
-        val a = skin.build(engine, scene, skinMat, castShadows = frontOf.isNaN())
-        val b = parts.build(engine, scene, partsMat, castShadows = frontOf.isNaN())
-        b?.let { built += it }
-        a?.let { built += it }
-        // The two halves move together: the parts follow the skin in [placeSkin].
-        if (a != null && b != null) skinPartners[a] = b
-        return a
-    }
-
-    private val skinPartners = HashMap<StaticMesh.Built, StaticMesh.Built>()
-
-    private fun partColor(mat: Int): Int = when (mat) {
-        CarMat.GLASS -> 0x10161E
-        CarMat.TRIM -> 0x1C1E22
-        CarMat.UNDER -> 0x0B0C0E
-        CarMat.HEAD -> 0xF2F4F7
-        CarMat.TAIL -> 0xB01818
-        CarMat.TYRE -> 0x141518
-        CarMat.RIM -> 0xBFC4CA
-        else -> 0x202226
     }
 
     // ---------------------------------------------------------------- lights
@@ -684,13 +594,7 @@ internal class CityDriveStage(
         return Triple(x, y, eyeHeight())
     }
 
-    private fun eyeHeight(): Float = when {
-        car.fromPicture -> skins?.of(car)?.shape?.eye ?: 1.2f
-        car.body == 5 -> 1.7f
-        car.body == 2 -> 1.5f
-        car.body == 4 -> 1.02f
-        else -> 1.2f
-    }
+    private fun eyeHeight(): Float = player.eye
 
     private fun placeTraffic() {
         carPools.values.forEach { it.used = 0 }
@@ -722,41 +626,15 @@ internal class CityDriveStage(
     private fun placePlayer(dt: Float) {
         val cockpit = viewMode == CityView.Cockpit
         val k = if (sim.damage > 40f) 1f - (sim.damage - 40f) / 250f else 1f
-        Mat4.place(carWorld, sim.x, sim.y, 0f, sim.heading)
+        val reverse = sim.gear == Gear.Reverse && sim.throttle > 0f
+        val tail = when {
+            reverse -> REVERSING
+            sim.brake > 0.05f -> BRAKING
+            night -> TAIL_NIGHT
+            else -> TAIL_DAY
+        }
+        player.place(sim.x, sim.y, sim.heading, sim.wheelAngle, wheelSpin, cockpit, k, tail)
         val tm = engine.transformManager
-        playerProp?.let { prop ->
-            val len = lengths["player"] ?: 4.4f
-            Mat4.place(m, sim.x, sim.y, 0f, sim.heading, scale = car.length / len)
-            tm.setTransform(tm.getInstance(prop.shown.instance.root), m)
-            prop.shown.show(true)
-            prop.paint?.baseColor(linear(car.paint).let { c -> floatArrayOf(c[0] * k, c[1] * k, c[2] * k) })
-            val reverse = sim.gear == Gear.Reverse && sim.throttle > 0f
-            when {
-                reverse -> prop.tail?.emissive(4f, 3.8f, 3.5f)
-                sim.brake > 0.05f -> prop.tail?.emissive(6f, 0.3f, 0.2f)
-                else -> prop.tail?.emissive(if (night) 1.6f else 0.5f, 0.04f, 0.03f)
-            }
-            // From the driver's seat the body would wall you in: only the bonnet shows.
-            prop.shown.show(!cockpit)
-        }
-        bonnet?.let { b ->
-            if (cockpit != bonnetShown) {
-                bonnetShown = cockpit
-                if (cockpit) scene.addEntity(b.entity) else scene.remove(b.entity)
-            }
-            if (cockpit) b.transform(engine, carWorld)
-        }
-        // A picture car: the whole body from outside, only its nose from inside.
-        val body = skinBody
-        val nose = skinNose
-        if (body != null && nose != null) {
-            showSkin(body, !cockpit)
-            showSkin(nose, cockpit)
-            val shown = if (cockpit) nose else body
-            shown.transform(engine, carWorld)
-            skinPartners[shown]?.transform(engine, carWorld)
-            buildWheels(cockpit)
-        }
         // The dashboard, wheel and dials, at the driver's eye.
         if (cockpit != rigShown) {
             rigShown = cockpit
@@ -771,101 +649,6 @@ internal class CityDriveStage(
             turn("Wheel", -sim.steer * 2.4f)
             turn("NeedleSpeed", -dial(shownSpeed / 200f))
             turn("NeedleRev", -dial(0.15f + (if (sim.throttle > 0f) 0.35f else 0.05f) + (shownSpeed % 45f) / 45f * 0.4f))
-        }
-    }
-
-    private var bonnetShown = true
-
-    /**
-     * A town car's bonnet in its own frame (x right, y ahead): a gently crowned panel from the foot of
-     * the windscreen to the nose, a little below the eye, with its sides turned down.
-     */
-    private fun buildBonnet(material: MaterialInstance): StaticMesh.Built? {
-        val mesh = StaticMesh()
-        mesh.color(1f, 1f, 1f)
-        val eye = eyeHeight()
-        val a0 = 0.9f
-        val a1 = car.length / 2 - 0.05f
-        val hw = car.width / 2 - 0.1f
-        val z0 = eye - 0.27f
-        val z1 = eye - 0.45f
-        val crown = 0.05f
-        val xs = floatArrayOf(-hw, -hw * 0.45f, hw * 0.45f, hw)
-        val lift = floatArrayOf(0f, crown, crown, 0f)
-        for (k in 0 until 3) {
-            mesh.normal((lift[k] - lift[k + 1]) / (xs[k + 1] - xs[k]), 0.25f, 1f)
-            mesh.quad(
-                xs[k], a0, z0 + lift[k], xs[k + 1], a0, z0 + lift[k + 1],
-                xs[k + 1], a1, z1 + lift[k + 1], xs[k], a1, z1 + lift[k],
-            )
-        }
-        for (side in floatArrayOf(-1f, 1f)) {
-            val x = side * hw
-            mesh.normal(side, 0f, 0f)
-            mesh.quad(x, a0, z0, x, a1, z1, x, a1, z1 - 0.25f, x, a0, z0 - 0.25f)
-        }
-        mesh.normal(0f, 1f, 0f)
-        mesh.quad(-hw, a1, z1, hw, a1, z1, hw, a1, z1 - 0.25f, -hw, a1, z1 - 0.25f)
-        return mesh.build(engine, scene, material, castShadows = false)?.also { built += it }
-    }
-
-    private val skinShown = HashMap<StaticMesh.Built, Boolean>()
-
-    private fun showSkin(b: StaticMesh.Built, on: Boolean) {
-        if (skinShown[b] == on) return
-        skinShown[b] = on
-        val partner = skinPartners[b]
-        if (on) {
-            scene.addEntity(b.entity)
-            partner?.let { scene.addEntity(it.entity) }
-        } else {
-            scene.remove(b.entity)
-            partner?.let { scene.remove(it.entity) }
-        }
-    }
-
-    /** The picture car's wheels, steered and turning, in the car's frame. */
-    private fun buildWheels(cockpit: Boolean) {
-        val mesh = skinMesh ?: return
-        val wm = wheelMesh ?: return
-        wm.begin()
-        if (!cockpit) for (w in mesh.wheels) {
-            val steer = if (w.steers) sim.wheelAngle else 0f
-            wheel(wm, w.b, w.a, w.radius, w.width, steer, if (w.b >= 0f) 1f else -1f)
-        }
-        wm.end()
-        wm.transform(carWorld)
-    }
-
-    private fun wheel(wm: DynamicMesh, cx: Float, cy: Float, r: Float, width: Float, steer: Float, side: Float) {
-        val segs = 14
-        val fx = sin(steer); val fy = cos(steer)
-        val ax = cos(steer); val ay = -sin(steer)
-        val half = width / 2
-        for (k in 0 until segs) {
-            val t0 = k * 2 * PI.toFloat() / segs + wheelSpin
-            val t1 = (k + 1) * 2 * PI.toFloat() / segs + wheelSpin
-            val tm = (t0 + t1) / 2
-            // The tread.
-            wm.color(0x141518)
-            wm.normal(fx * sin(tm), fy * sin(tm), cos(tm))
-            fun p(t: Float, s: Float) = floatArrayOf(cx + fx * r * sin(t) + ax * s, cy + fy * r * sin(t) + ay * s, r + r * cos(t))
-            val a0 = p(t0, -half); val a1 = p(t1, -half); val b1 = p(t1, half); val b0 = p(t0, half)
-            if (side > 0) wm.quad(a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], b1[0], b1[1], b1[2], b0[0], b0[1], b0[2])
-            else wm.quad(b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], a1[0], a1[1], a1[2], a0[0], a0[1], a0[2])
-            // The face: a silver rim inside a black tyre wall, on the outer side.
-            val ox = cx + ax * side * half
-            val oy = cy + ay * side * half
-            wm.normal(ax * side, ay * side, 0f)
-            for ((r0, r1, col) in listOf(Triple(r * 0.66f, r, 0x1C1D20), Triple(0f, r * 0.66f, 0xC4C8CE))) {
-                wm.color(col)
-                val q0x = ox + fx * r0 * sin(t0); val q0y = oy + fy * r0 * sin(t0); val q0z = r + r0 * cos(t0)
-                val q1x = ox + fx * r1 * sin(t0); val q1y = oy + fy * r1 * sin(t0); val q1z = r + r1 * cos(t0)
-                val q2x = ox + fx * r1 * sin(t1); val q2y = oy + fy * r1 * sin(t1); val q2z = r + r1 * cos(t1)
-                val q3x = ox + fx * r0 * sin(t1); val q3y = oy + fy * r0 * sin(t1); val q3z = r + r0 * cos(t1)
-                if (side > 0) wm.quad(q0x, q0y, q0z, q1x, q1y, q1z, q2x, q2y, q2z, q3x, q3y, q3z)
-                else wm.quad(q3x, q3y, q3z, q2x, q2y, q2z, q1x, q1y, q1z, q0x, q0y, q0z)
-            }
         }
     }
 
@@ -1033,6 +816,7 @@ internal class CityDriveStage(
         meshes.clear()
         built.forEach { it.destroy(engine, scene) }
         built.clear()
+        player.destroy()
         sky.destroy()
         val em = EntityManager.get()
         for (e in lampLights + headlight) {
@@ -1050,6 +834,11 @@ internal class CityDriveStage(
         private const val LAMP_LIGHTS = 6
 
         /** The traffic's models and how many of each can be on screen at once. */
+        private val REVERSING = floatArrayOf(4f, 3.8f, 3.5f)
+        private val BRAKING = floatArrayOf(6f, 0.3f, 0.2f)
+        private val TAIL_NIGHT = floatArrayOf(1.6f, 0.04f, 0.03f)
+        private val TAIL_DAY = floatArrayOf(0.5f, 0.04f, 0.03f)
+
         private val TRAFFIC = listOf("hatch" to 8, "saloon" to 10, "suv" to 5, "coupe" to 5, "van" to 6, "bus" to 4)
 
         fun sceneryOf(time: TimeOfDay) = when (time) {
