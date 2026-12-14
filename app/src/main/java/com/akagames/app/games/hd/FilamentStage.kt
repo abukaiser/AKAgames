@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -164,6 +165,10 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
 
     /** Called when the drawing area changes size. */
     protected open fun resized(width: Int, height: Int) = Unit
+
+    /** The SurfaceView this stage draws into. For checks. */
+    @VisibleForTesting
+    internal val shownIn: SurfaceView? get() = surfaceView
 
     fun attach(surface: SurfaceView) {
         surfaceView = surface
@@ -339,6 +344,21 @@ internal fun <T : FilamentStage> FilamentSurface(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     onStage: (T) -> Unit = {},
+) {
+    // A new key gets a new stage and a new SurfaceView for it: kept, the old view would stay tied
+    // to the old stage, showing its last frame while the new one draws nowhere.
+    key(key) {
+        FilamentSurfaceFor(key, create, onFailed, modifier, onStage)
+    }
+}
+
+@Composable
+private fun <T : FilamentStage> FilamentSurfaceFor(
+    key: Any?,
+    create: (Context) -> T,
+    onFailed: () -> Unit,
+    modifier: Modifier,
+    onStage: (T) -> Unit,
 ) {
     val context = LocalContext.current
     val failedNow by rememberUpdatedState(onFailed)
