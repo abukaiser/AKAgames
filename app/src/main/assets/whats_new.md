@@ -1,3 +1,6 @@
+## 1.1.23
+- A new home-screen icon: the AKAgames logo, cut out cleanly with no background or shadow, centred on plain white. Android 13's themed icons get a matching one-colour version of the same size.
+
 ## 1.1.22
 - The home-screen icon's logo is now sized to 75% of the icon's width and 73% of its height, so it fits every icon shape, round ones included, without being cut off.
 
