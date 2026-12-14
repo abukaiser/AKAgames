@@ -24,9 +24,9 @@ enum class MotoScene(val label: String) {
 
 enum class MotoStatus { Ready, Running, Paused, Crashed, TimeUp }
 
-/** The traffic's vehicles: a town-car body (0 hatch, 1 saloon, 2 pickup, 4 coupé, 5 van), a lorry or a bus. */
+/** The traffic's vehicles, sized to their 3D models: hatchback, saloon, coupé, SUV, van, lorry and bus. */
 enum class MotoVehicle(val length: Float, val width: Float) {
-    Hatch(4.1f, 1.8f), Saloon(4.6f, 1.85f), Coupe(4.4f, 1.85f), Pickup(5.2f, 1.95f), Van(5.4f, 2.0f), Lorry(8.6f, 2.45f), Bus(11f, 2.5f),
+    Hatch(3.7f, 1.78f), Saloon(4.6f, 1.85f), Coupe(4.4f, 1.85f), Pickup(4.5f, 2.0f), Van(5.4f, 2.0f), Lorry(8.6f, 2.45f), Bus(11f, 2.5f),
 }
 
 /** One vehicle on the road, in road coordinates: [s] metres along it, [d] metres across (right is +). */
