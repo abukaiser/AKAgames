@@ -35,6 +35,9 @@ class AppContainer(context: Context) {
     /** Sound effects for the games, prepared in the background on first use. */
     val sounds: SoundPlayer by lazy { SoundPlayer(appContext, ioScope) }
 
+    /** For writes that must finish even after the screen that started them has closed, such as saving a game on the way out. */
+    val background: CoroutineScope get() = ioScope
+
     /** Source of randomness for shuffles and spawns. Tests may replace it with a seeded instance. */
     var random: Random = Random.Default
 }

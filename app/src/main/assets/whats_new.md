@@ -1,3 +1,7 @@
+## 1.1.35
+- Save your game and carry on later: in Spades, Tic-Tac-Toe, Memory Match, Number Slide and Block Escape, pressing Back mid-game asks "Save this game?". Next time you open the game, it asks whether to continue where you left off or start a new game. Spades comes back with the same table, cards, bids and scores.
+- Smoother tilt in City Missions: a full lean turns the car at a steady rate at any speed, so it no longer whips round at speed or sways with your hands, and the wheel eases round to where you lean.
+
 ## 1.1.34
 - Highway Run glides smoothly on every phone: the road, the traffic and your car move on evenly on every frame, at 60, 90 or 120 frames a second. Before, the game ran on its own timer, out of step with the screen, which gave a small shudder, most of all when steering.
 - In 3D your car now points a little into a lane change and straightens out after it, instead of sliding sideways.

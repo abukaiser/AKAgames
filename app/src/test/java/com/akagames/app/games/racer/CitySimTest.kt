@@ -47,6 +47,24 @@ class CitySimTest {
     }
 
     @Test
+    fun aFullTiltTurnsAtASteadyRateAtAnySpeed() {
+        for (car in CityCar.entries) {
+            val h = CarSpec.of(car).handling
+            for (v in listOf(1f, 3f, 6f, 10f, 15f, 20f, 30f)) {
+                val reach = CitySim.tiltReach(v, h)
+                val yaw = v / CitySim.WHEELBASE * kotlin.math.tan(reach * CitySim.maxWheel(v)) * h
+                assertTrue("$car at $v m/s turns at $yaw", yaw <= CitySim.TILT_YAW + 1e-3f)
+            }
+            // Slow, for corners and parking, the whole wheel.
+            assertEquals(1f, CitySim.tiltReach(2f, h), 0f)
+            // At speed it still turns at the steady rate, not less.
+            val reach = CitySim.tiltReach(15f, h)
+            val yaw = 15f / CitySim.WHEELBASE * kotlin.math.tan(reach * CitySim.maxWheel(15f)) * h
+            assertEquals(CitySim.TILT_YAW, yaw, 0.01f)
+        }
+    }
+
+    @Test
     fun reverseGearBacksUpSlowly() {
         val sim = quiet(CityMissions.get(1))
         // Mid-block, with a clear street behind.

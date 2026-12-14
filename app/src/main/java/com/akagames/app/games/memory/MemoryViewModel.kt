@@ -3,6 +3,7 @@ package com.akagames.app.games.memory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
+import com.akagames.app.data.SavedGame
 import com.akagames.app.data.ScoreDirection
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +48,33 @@ class MemoryViewModel(
             }
             else -> Unit
         }
+    }
+
+    /** The game in progress, to save when you leave; null if there is none. Cards turned up but not yet matched go back face down. */
+    fun snapshot(): Pair<Map<String, String>, String>? {
+        val g = _state.value.game
+        if (!g.hasStarted || g.isComplete) return null
+        val values = mapOf(
+            "symbols" to SavedGame.ints(g.cards.map { it.symbol }),
+            "matched" to g.cards.joinToString("") { if (it.matched) "1" else "0" },
+            "moves" to g.moves.toString(),
+        )
+        return values to "${g.pairsFound} of ${g.totalPairs} pairs found in ${g.moves} ${if (g.moves == 1) "move" else "moves"}"
+    }
+
+    /** Carries on with a saved game; false if [v] is not one. */
+    fun resume(v: Map<String, String>): Boolean {
+        val symbols = SavedGame.ints(v["symbols"]) ?: return false
+        val matched = v["matched"]?.takeIf { it.length == symbols.size } ?: return false
+        val moves = v["moves"]?.toIntOrNull() ?: return false
+        // Every symbol in exactly one pair, and both of a pair matched or neither.
+        val pairs = symbols.groupBy { it }
+        if (symbols.isEmpty() || pairs.values.any { it.size != 2 }) return false
+        val cards = symbols.mapIndexed { i, s -> MemoryCard(id = i, symbol = s, faceUp = matched[i] == '1', matched = matched[i] == '1') }
+        if (pairs.keys.any { s -> cards.filter { it.symbol == s }.map { it.matched }.distinct().size != 1 }) return false
+        hideJob?.cancel()
+        _state.value = MemoryUiState(MemoryState(cards = cards, moves = moves))
+        return true
     }
 
     fun restart() {

@@ -162,6 +162,10 @@ class LayoutTest {
             if (compose.onAllNodesWithText("Leave this round?").fetchSemanticsNodes().isNotEmpty()) {
                 compose.onNodeWithText("Leave").performClick()
             }
+            if (compose.onAllNodesWithText("Save this game?").fetchSemanticsNodes().isNotEmpty()) {
+                shotWithDialogs("${prefix}_${id}_save")
+                compose.onNodeWithText("Don't save").performClick()
+            }
             compose.waitForTag("game_library")
         }
     }

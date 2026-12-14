@@ -34,6 +34,8 @@ import com.akagames.app.GameRegistry
 import com.akagames.app.pluralMoves
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.ResultKind
 import com.akagames.app.ui.RoundResult
@@ -58,6 +60,7 @@ object MemoryMatchGame {
         val accent = definition.accent.resolve(LocalDarkTheme.current)
         val game = ui.game
 
+        ContinueSavedGame(ID) { vm.resume(it) }
         GameScaffold(
             title = definition.title,
             accent = accent,
@@ -72,6 +75,7 @@ object MemoryMatchGame {
             } else null,
             onRestart = vm::restart,
             onExit = onExit,
+            save = GameSave(ID, vm::snapshot),
             hint = if (game.isComplete) null else "Tap two cards to find a matching pair.",
             stats = {
                 StatChip("Moves", game.moves.toString(), accent)

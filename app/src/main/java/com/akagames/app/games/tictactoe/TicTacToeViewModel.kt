@@ -65,6 +65,34 @@ class TicTacToeViewModel(
         }
     }
 
+    /** The round in progress, to save when you leave; null if there is none. */
+    fun snapshot(): Pair<Map<String, String>, String>? {
+        val s = _state.value
+        if (!s.roundActive) return null
+        val values = mapOf(
+            "mode" to s.mode.name,
+            "cells" to s.board.cells.joinToString("") { it?.name ?: "." },
+            "toMove" to s.board.toMove.name,
+        )
+        val marks = s.board.moveCount
+        return values to (if (marks == 1) "1 mark on the board" else "$marks marks on the board")
+    }
+
+    /** Carries on with a saved round; false if [v] is not one. */
+    fun resume(v: Map<String, String>): Boolean {
+        val mode = TicTacToeMode.entries.firstOrNull { it.name == v["mode"] } ?: return false
+        val text = v["cells"]?.takeIf { it.length == 9 } ?: return false
+        val cells = text.map { c -> if (c == '.') null else Mark.entries.firstOrNull { it.name == c.toString() } ?: return false }
+        val toMove = Mark.entries.firstOrNull { it.name == v["toMove"] } ?: return false
+        val board = TicTacToeState(cells = cells, toMove = toMove)
+        if (TicTacToeRules.findWinner(cells) != null || board.isOver) return false
+        computerJob?.cancel()
+        _state.value = TicTacToeUiState(mode = mode, board = board)
+        val computer = _state.value.computerMark
+        if (computer != null && toMove == computer) scheduleComputerMove(computer)
+        return true
+    }
+
     fun restart() {
         computerJob?.cancel()
         computerJob = null

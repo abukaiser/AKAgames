@@ -147,8 +147,8 @@ class AppFlowTest {
 
         compose.onNodeWithTag("ttt_cell_${(0..8).first { marks[it].endsWith("empty") }}").performClick()
         compose.onNodeWithContentDescription("Back to games").performClick()
-        compose.onNodeWithText("Leave this round?").assertIsDisplayed()
-        compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithText("Save this game?").assertIsDisplayed()
+        compose.onNodeWithText("Don't save").performClick()
         compose.waitForTag("game_library")
         compose.advance(1_000) // a pending computer move must not crash or resurface
         compose.onNodeWithTag("game_library").assertIsDisplayed()
@@ -408,9 +408,60 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Menu").performClick()
         compose.waitForTag("game_settings")
         compose.onNodeWithText("Back to games").performScrollTo().performClick()
-        compose.onNodeWithText("Leave this round?").assertIsDisplayed()
-        compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithText("Save this game?").assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
         compose.waitForTag("game_library")
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["save"] != null }
+
+        // Opening Spades again offers the saved game, and carries on at the same table and score.
+        compose.openGameFromLibrary("spades", grid = true)
+        compose.waitForTag("continue_saved_game")
+        compose.onNodeWithText("Continue").performClick()
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["save"] == null }
+        compose.advance(3_000, stepMs = 100)
+        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.waitForTag("game_settings")
+        compose.onNodeWithText("Back to games").performScrollTo().performClick()
+        compose.onNodeWithText("Don't save").performClick()
+        compose.waitForTag("game_library")
+    }
+
+    @Test fun savedGameIsOfferedOnceAndNewGameStartsAfresh() {
+        compose.openGameFromLibrary("numberslide", grid = true)
+        fun tiles() = (1..8).map { compose.onNodeWithTag("slide_tile_$it").description() }
+        // Back mid-puzzle: Keep playing stays, Save leaves and keeps the puzzle.
+        val movable = (1..8).first { tiles()[it - 1].endsWith("can move") }
+        compose.onNodeWithTag("slide_tile_$movable").performClick()
+        val moved = tiles()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Keep playing").performClick()
+        compose.onNodeWithTag("slide_tile_$movable").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForTag("game_library")
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
+
+        compose.openGameFromLibrary("numberslide", grid = true)
+        compose.waitForTag("continue_saved_game")
+        compose.onNodeWithText("1 move in", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Continue").performClick()
+        assertEquals(moved, tiles())
+
+        // Saved again, then New game: a fresh puzzle, and the save is gone.
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForTag("game_library")
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
+        compose.openGameFromLibrary("numberslide", grid = true)
+        compose.waitForTag("continue_saved_game")
+        compose.onNodeWithText("New game").performClick()
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] == null }
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.waitForTag("game_library")
+        compose.openGameFromLibrary("numberslide", grid = true)
+        compose.waitForIdle()
+        compose.onNodeWithTag("continue_saved_game").assertDoesNotExist()
     }
 
     @Test fun skyPatrolSettingsChangeLevelPlaneAndFullScreen() {
