@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +34,7 @@ import org.junit.After
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.click
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +48,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTextInput
+import com.akagames.app.games.arrows.ArrowOutGame
+import com.akagames.app.games.arrows.ArrowsDifficulty
+import com.akagames.app.games.arrows.ArrowsRules
 import com.akagames.app.games.blocks.BlocksLevels
 import com.akagames.app.games.blocks.BlocksRules
 import org.robolectric.annotation.Config
@@ -74,6 +79,8 @@ class AppFlowTest {
         compose.onNodeWithText("Games").assertIsDisplayed()
         for (grid in listOf(true, false)) {
             if (!grid) {
+                // The toggle is in the list's header, so go back to the top first.
+                compose.onNodeWithTag("game_library").performScrollToIndex(0)
                 compose.onNodeWithTag("layout_toggle").performClick()
                 compose.waitForTag("game_row_${GameRegistry.all.first().id}")
             }
@@ -322,6 +329,44 @@ class AppFlowTest {
         assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Beginner level 2"))
         // The solved count is recorded as the best.
         compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
+    }
+
+    @Test fun arrowOutLevelIsClearedByTappingArrowsInTurn() {
+        compose.openGameFromLibrary("arrows", grid = true)
+        compose.waitForTag("arrows_board")
+        assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 1"))
+        var game = ArrowsRules.start(ArrowsDifficulty.Normal, 1)
+        val side = compose.onNodeWithTag("arrows_board").fetchSemanticsNode().size.width.toFloat()
+        val (cell, left, top) = ArrowOutGame.fit(side, game.level)
+        fun tapCell(c: Int) {
+            val x = left + (c % game.level.width + 0.5f) * cell
+            val y = top + (c / game.level.width + 0.5f) * cell
+            compose.onNodeWithTag("arrows_board").performTouchInput { click(Offset(x, y)) }
+            compose.advance(250)
+        }
+        // A blocked arrow bumps and costs a heart.
+        val blocked = game.arrows.first { !ArrowsRules.canLeave(game, it) }
+        tapCell(blocked.cells.first())
+        game = ArrowsRules.tap(game, blocked.cells.first()).state
+        assertTrue(compose.onNodeWithTag("arrows_board").description().contains("2 hearts"))
+        // Then every arrow, each as its way comes clear.
+        while (!game.won) {
+            val a = ArrowsRules.free(game)!!
+            tapCell(a.cells.first())
+            game = ArrowsRules.tap(game, a.cells.first()).state
+        }
+        compose.advance(800)
+        assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Cleared"))
+        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["arrows"] == 1 }
+        compose.waitForTag("arrows_next")
+        compose.onNodeWithTag("arrows_next").performClick()
+        compose.advance(500)
+        assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 2"))
+        // Leaving and coming back opens the next level to play.
+        backToLibraryViaHeader()
+        compose.openGameFromLibrary("arrows", grid = true)
+        compose.waitForTag("arrows_board")
+        assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 2"))
     }
 
     @Test fun homeFiltersByCategoryAndSearch() {

@@ -86,6 +86,7 @@ class LayoutTest {
         Triple("moto", "moto_hub", null),
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
+        Triple("arrows", "arrows_board", "Hint (3)"),
         Triple("skypatrol", "sky_board", "Start"),
         Triple("spades", "spades_lobby", null),
     )
