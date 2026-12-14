@@ -58,7 +58,7 @@ internal class CityPalette(
     }
 }
 
-private val BUILDING_PAINT = listOf(
+internal val BUILDING_PAINT = listOf(
     Color(0xFFB9AE9C), Color(0xFF8E9AA6), Color(0xFFA2614B), Color(0xFF6F8796),
     Color(0xFF5F8F87), Color(0xFFD7CCB2), Color(0xFFB57C5B), Color(0xFF8A8D91),
 )
@@ -68,15 +68,15 @@ internal val TRAFFIC_PAINT = listOf(
     Color(0xFF0D9488), Color(0xFFF59E0B), Color(0xFF7C3AED), Color(0xFF65A30D), Color(0xFF9F1239),
 )
 
-private val TRAFFIC_SHAPES = intArrayOf(1, 0, 1, 4, 0, 2, 1, 0)
-private val PARKED_SHAPES = intArrayOf(1, 0, 4, 1, 2, 0)
+internal val TRAFFIC_SHAPES = intArrayOf(1, 0, 1, 4, 0, 2, 1, 0)
+internal val PARKED_SHAPES = intArrayOf(1, 0, 4, 1, 2, 0)
 
 /** Where the sun shines from: the south-east, fairly high. */
 internal const val SUN_X = 0.424f
 internal const val SUN_Y = -0.566f
 internal const val SUN_Z = 0.707f
 
-private val PARKED_PAINT = listOf(Color(0xFF64748B), Color(0xFFB45309), Color(0xFFE2E8F0), Color(0xFF1E3A8A), Color(0xFF7F1D1D), Color(0xFF3F6212))
+internal val PARKED_PAINT = listOf(Color(0xFF64748B), Color(0xFFB45309), Color(0xFFE2E8F0), Color(0xFF1E3A8A), Color(0xFF7F1D1D), Color(0xFF3F6212))
 
 /** Light from the sun on each kind of face. */
 internal const val SHADE_ROOF = 1f

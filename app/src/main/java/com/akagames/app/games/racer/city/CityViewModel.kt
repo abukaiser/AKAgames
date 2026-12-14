@@ -1,5 +1,7 @@
 package com.akagames.app.games.racer.city
 
+import com.akagames.app.games.racer.RacerGraphics
+
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameNanos
@@ -36,6 +38,7 @@ data class CitySettings(
     val tiltSpeed: TiltSpeed = TiltSpeed.Medium,
     val units: SpeedUnit = SpeedUnit.Kmh,
     val minimap: Boolean = true,
+    val graphics: RacerGraphics = RacerGraphics.HD,
 ) {
     companion object {
         const val VIEW = "city_view"
@@ -43,6 +46,7 @@ data class CitySettings(
         const val TILT_SPEED = "city_tiltspeed"
         const val UNITS = "city_units"
         const val MINIMAP = "city_minimap"
+        const val GRAPHICS = "city_graphics"
 
         fun from(map: Map<String, String>) = CitySettings(
             sound = SoundPrefs.from(map),
@@ -51,6 +55,7 @@ data class CitySettings(
             tiltSpeed = TiltSpeed.entries.firstOrNull { it.name == map[TILT_SPEED] } ?: TiltSpeed.Medium,
             units = SpeedUnit.entries.firstOrNull { it.name == map[UNITS] } ?: SpeedUnit.Kmh,
             minimap = map[MINIMAP] != "off",
+            graphics = RacerGraphics.entries.firstOrNull { it.name == map[GRAPHICS] } ?: RacerGraphics.HD,
         )
     }
 }

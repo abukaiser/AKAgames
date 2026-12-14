@@ -12,7 +12,6 @@ import com.google.android.filament.Scene
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import com.google.android.filament.gltfio.FilamentAsset
-import com.google.android.filament.gltfio.FilamentInstance
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -246,36 +245,8 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
     private fun setUpTraffic() {
         for ((name, n) in TRAFFIC) {
             val list = kit.loadMany("car_$name.glb", n)
-            carPools[name] = Pool(list.mapIndexed { k, inst -> carProp(inst, "$name$k") })
+            carPools[name] = Pool(list.mapIndexed { k, inst -> carProp(engine, kit, scene, inst, "$name$k", carHeads) })
         }
-    }
-
-    /** One car: its own paint and tail lights, so each can differ, and its indicators. */
-    private fun carProp(inst: FilamentInstance, tag: String): Prop {
-        var paint: MaterialInstance? = null
-        var tail: MaterialInstance? = null
-        for (e in inst.entities) {
-            if (!rm.hasComponent(e)) continue
-            val ri = rm.getInstance(e)
-            for (p in 0 until rm.getPrimitiveCount(ri)) {
-                val mi = rm.getMaterialInstanceAt(ri, p)
-                when (mi.name) {
-                    "Paint" -> {
-                        val copy = paint ?: kit.copy(mi, "Paint$tag").also { paint = it }
-                        rm.setMaterialInstanceAt(ri, p, copy)
-                    }
-                    "CarTail" -> {
-                        val copy = tail ?: kit.copy(mi, "Tail$tag").also { tail = it }
-                        rm.setMaterialInstanceAt(ri, p, copy)
-                    }
-                    "CarHead" -> carHeads += mi
-                }
-            }
-        }
-        val asset = inst.asset
-        val left = inst.entities.filter { asset.getName(it) == "BlinkL" }.toIntArray()
-        val right = inst.entities.filter { asset.getName(it) == "BlinkR" }.toIntArray()
-        return Prop(Shown(scene, inst), paint, tail, left, right)
     }
 
     /** The roadside models of every place on this road, a pool of copies each. */
@@ -986,40 +957,6 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
     }
 
     // ---------------------------------------------------------------- pools
-
-    /** One copy of a model, and for cars their own paint, tail lights and indicators. */
-    protected class Prop(
-        val shown: Shown,
-        val paint: MaterialInstance? = null,
-        val tail: MaterialInstance? = null,
-        private val left: IntArray = IntArray(0),
-        private val right: IntArray = IntArray(0),
-    ) {
-        private var blinking = 2
-
-        /** Shows the left (-1) or right (1) indicators, or neither (0). */
-        fun blink(scene: Scene, side: Int) {
-            if (side == blinking) return
-            blinking = side
-            if (left.isNotEmpty()) if (side == -1) scene.addEntities(left) else scene.removeEntities(left)
-            if (right.isNotEmpty()) if (side == 1) scene.addEntities(right) else scene.removeEntities(right)
-        }
-
-        fun hide() {
-            shown.show(false)
-            blinking = 2
-        }
-    }
-
-    protected class Pool(private val items: List<Prop>) {
-        var used = 0
-
-        fun take(): Prop? = if (used < items.size) items[used++] else null
-
-        fun hideRest() {
-            for (i in used until items.size) items[i].hide()
-        }
-    }
 
     companion object {
         private const val MAX_SAMPLES = 260

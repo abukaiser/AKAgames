@@ -174,7 +174,52 @@ def build(name, src, length, width, paint_name, paint):
     return objs + extra + cockpit(car, length, width)
 
 
+def city_cockpit():
+    """
+    City Missions' cockpit, the same in every car: the dashboard, dials and steering wheel of the
+    player cars above, built round the driver's eye at the origin (the car's centre line 0.37 m to
+    the right), for the game to place at the eye of whichever car you drive.
+    """
+    M = dict(
+        dash=C.mat("Dash", (0.035, 0.036, 0.04), rough=0.75),
+        trim=C.mat("DashTrim", (0.12, 0.12, 0.13), metal=0.5, rough=0.35),
+        face=C.mat("DialFace", (0.85, 0.86, 0.84), emit=(0.85, 0.9, 1.0), strength=0.6),
+        needle=C.mat("Needle", (0.9, 0.12, 0.05), emit=(1.0, 0.15, 0.05), strength=2.5),
+        rim=C.mat("WheelRim", (0.03, 0.03, 0.032), rough=0.6),
+        chrome=C.mat("Chrome", (0.92, 0.92, 0.94), metal=1.0, rough=0.08),
+    )
+    # As if the windscreen began 1.25 m ahead of the eye and 0.27 m below it, as in the player cars.
+    yb, zb = 1.25, -0.27
+    cx = 0.37
+    inner = 1.5
+    tilt = math.radians(18)
+    objs = [
+        # A shallower dashboard than the player cars', so it stays inside shorter bonnets.
+        C.box("DashTop", (cx, 0.78, zb - 0.06), (inner, 0.36, 0.1), M["dash"], bevel=0.03),
+        C.box("DashFace", (cx, yb - 0.6, zb - 0.22), (inner, 0.06, 0.32), M["dash"]),
+        C.box("DashTrim", (cx, yb - 0.62, zb - 0.13), (inner - 0.1, 0.02, 0.03), M["trim"]),
+        C.box("Binnacle", (0, yb - 0.5, zb + 0.03), (0.46, 0.2, 0.13), M["dash"], bevel=0.03),
+        C.box("Hood", (0, yb - 0.53, zb + 0.105), (0.48, 0.16, 0.02), M["dash"], bevel=0.008),
+    ]
+    dials = []
+    for k, name in ((-1, "NeedleSpeed"), (1, "NeedleRev")):
+        c = Vector((k * 0.105, yb - 0.6, zb + 0.0))
+        objs.append(disc(f"Ring{k}", c + Vector((0, 0.004, 0)), 0.078, 0.012, M["trim"], tilt))
+        objs.append(disc(f"Face{k}", c, 0.07, 0.008, M["face"], tilt))
+        dials.append(needle(name, c + Vector((0, -0.006, 0)), 0.058, M["needle"], tilt))
+    wc = Vector((0, yb - 0.8, zb - 0.17))
+    objs.append(C.tube("Column", [wc + Vector((0, 0.02, 0)), Vector((0, yb - 0.55, zb - 0.3))], 0.035, M["dash"], segs=10))
+    wheel = steering_wheel(wc, 0.19, -0.42, M)
+    dash = C.join("Dash", objs)
+    return [dash, wheel] + dials
+
+
 def main():
+    if sys.argv[1:] == ["cockpit"]:
+        out = os.path.join(C.ASSETS, "cockpit_city.glb")
+        C.export_glb(out, city_cockpit())
+        print("wrote", out, os.path.getsize(out) // 1024, "KiB")
+        return
     only = sys.argv[1:] if len(sys.argv) > 1 else None
     for name, src, length, width, paint_name, paint in PLAYERS:
         if only and name not in only:

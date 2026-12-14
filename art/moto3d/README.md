@@ -12,6 +12,7 @@ The Blender scripts that build the 3D models Moto Rush and Highway Dash's Highwa
 | Cars, taxi, SUV, van (`car_*.glb`) | Quaternius, *Cars* and *Public Transport* packs, resized and given our materials in `traffic.py` | CC0 |
 | Lorry and bus | Modelled here in `traffic.py` | Ours |
 | Highway Dash's player cars (`player_*.glb`) | Bodies from Quaternius' *Cars* pack (as for the traffic); cockpit, steering wheel, dials, mirror and rally kit modelled here in `player.py` | CC0 / ours |
+| City Missions' dashboard (`cockpit_city.glb`) | Modelled here in `player.py` | Ours |
 | Trees, bushes, rocks, palms | Quaternius, *Ultimate Stylized Nature* pack (meshes and smaller copies of its textures), in `scenery.py` | CC0 |
 | Houses, cabin, towers, lamp, pole, cacti, tunnel mouth, bridge, gantry, far hills | Modelled here in `scenery.py` | Ours |
 | Road and ground textures (`tex/`) | Generated in `scenery.py` | Ours |
@@ -56,6 +57,9 @@ rider's own view, from the `Eye` node).
 - The player cars also have `Dash`, `Wheel` and the needles `NeedleSpeed` and `NeedleRev`, which
   the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. Their glass
   (`PlayerGlass`) is one-sided, so from inside you see out through it.
+- `cockpit_city.glb` (`python player.py cockpit`) is City Missions' dashboard, built round the
+  driver's eye at the origin: `Dash`, `Wheel`, `NeedleSpeed` and `NeedleRev`, turned like the player
+  cars'. The town itself (streets, buildings, lights and markers) is built by the game.
 - The tunnel mouth faces -Y, towards the rider coming in. The lamp's arm reaches towards -X.
 - `materials.glb` holds one small quad per material (`Asphalt`, `Ground`, `Paint`, `Metal`, `Matte`,
   `Glow`); the game borrows these materials for the road it builds itself, and sets the textures in
@@ -64,7 +68,8 @@ rider's own view, from the `Eye` node).
 ## Checking the 3D view off the phone
 
 `MotoRenderCheck` (in the app's unit tests) draws the ride in every scene and the garage, and
-`RacerRenderCheck` Highway Run in every place, from both cameras, into
+`RacerRenderCheck` Highway Run in every place, from both cameras, and `CityRenderCheck` City
+Missions' town by day, dusk and night, into
 pictures, using Filament built for a Linux computer and Mesa's software Vulkan driver (lavapipe).
 Filament no longer ships desktop Java libraries, so `filament-desktop/CMakeLists.txt` builds its
 Android JNI bridge against a desktop Filament of the same version as the app's (see
@@ -87,9 +92,11 @@ Then, from the repository root:
 ```
 ./gradlew testDebugUnitTest --tests '*MotoRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
 ./gradlew testDebugUnitTest --tests '*RacerRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
+./gradlew testDebugUnitTest --tests '*CityRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
 ```
 
 The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pass
 `-Pmoto3d.shots=countryside_chase,desert_rider` to draw only some, and `-Pmoto3d.metres=` to ride
 further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,
-`into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on.
+`into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on; City Missions'
+are `day_chase.ppm`, `night_cockpit.ppm`, `park_chase.ppm`, `tour_chase.ppm` and so on.
