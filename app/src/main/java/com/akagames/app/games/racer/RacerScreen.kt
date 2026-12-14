@@ -1,5 +1,8 @@
 package com.akagames.app.games.racer
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.akagames.app.games.hd.Pictures3D
 import com.akagames.app.theme.hudPanel
 import com.akagames.app.theme.darkLook
 import android.app.Activity
@@ -842,7 +845,7 @@ private fun CarChoice(selected: RacerCar, onSelect: (RacerCar) -> Unit) {
                         .testTag("racer_car_${car.name}"),
                 ) {
                     Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Canvas(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp))) { drawCarPreview(car) }
+                        Image(painterResource(Pictures3D.of(car)), contentDescription = null, modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 4.dp))
                         Text(car.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.8f))
                     }
                 }

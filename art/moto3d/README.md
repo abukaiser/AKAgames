@@ -95,6 +95,10 @@ Then, from the repository root:
 ./gradlew testDebugUnitTest --tests '*CityRenderCheck*' -Pmoto3d.jni=<filament>/out/jnidesk -Pmoto3d.out=/tmp/moto3d
 ```
 
+`IconRenderCheck` draws the small pictures of every car and bike for the garages' lists on a
+clear background (`-Pmoto3d.shots=icons`); `python3 art/moto3d/icons.py <out> app/src/main/res/drawable-nodpi`
+crops them and saves them as `car3d_*.webp` and `bike3d_*.webp`.
+
 The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pass
 `-Pmoto3d.shots=countryside_chase,desert_rider` to draw only some, and `-Pmoto3d.metres=` to ride
 further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,

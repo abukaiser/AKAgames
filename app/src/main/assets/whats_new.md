@@ -1,3 +1,7 @@
+## 1.1.29
+- The small pictures of every car and bike are now drawn in 3D, matching how they look on the road: all ten City Missions cars, the three Highway Run cars and the twelve Moto Rush bikes, in the garage lists, on the menu's Garage card and in Highway Run's car choice.
+- The Street GT, Volt, Phantom and Formula have sharper wheels: a black tyre wall, a silver rim and a dark hub.
+
 ## 1.1.28
 - Behind the Highway Dash menu you now see City Missions' town in 3D at dusk, with traffic driving its streets, while the camera slowly circles high above it.
 - Settings › Graphics › Classic still gives the lighter drawing, on the menu too.

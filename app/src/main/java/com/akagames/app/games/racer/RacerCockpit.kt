@@ -219,12 +219,3 @@ internal fun DrawScope.drawCrashEffects(f: Frame) {
     drawRect(Color(0xFFB91C1C).copy(alpha = (0.25f - age * 0.08f).coerceIn(0f, 0.25f)))
 }
 
-/** A preview of a car for the settings: seen from behind on a little patch of road. */
-internal fun DrawScope.drawCarPreview(car: RacerCar) {
-    val cam = Camera3D(size.width, size.height, 0f, 1.6f, -5.2f, size.height * 0.2f, size.width * 0.75f)
-    drawRect(Color(0xFF3C4048), Offset(0f, size.height * 0.62f), Size(size.width, size.height * 0.38f))
-    val frame = Frame(
-        RacerRules.newGame(), cam, RoadShape(0f, cam.z), RoadScene.Country.palette.copy(haze = Color(0xFF3A3F47)), RacerView.Chase, car,
-    )
-    drawCarBody(frame, 0f, 1.9f, -2.3f, 2.3f, car.paint(), front = false, fade = 1f, blink = 0, braking = false, style = car)
-}
