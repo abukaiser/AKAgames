@@ -3,6 +3,8 @@ package com.akagames.app.games.hd
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceView
@@ -84,14 +86,39 @@ internal object Filament3D {
 }
 
 /**
- * One Filament engine drawing into one SurfaceView, a frame at a time on the main thread. Subclasses
+ * The one Filament engine every 3D screen draws with. A screen that opens takes it before the one
+ * it replaces lets go, and the engine is only shut down when no screen holds it: two engines on a
+ * phone share one graphics connection, and shutting one down could leave the other drawing black.
+ */
+internal object SharedEngine {
+    private var engine: Engine? = null
+    private var users = 0
+
+    fun take(): Engine {
+        val e = engine ?: (Filament3D.backend?.let { Engine.create(it) } ?: Engine.create()).also { engine = it }
+        users++
+        return e
+    }
+
+    fun give(e: Engine) {
+        if (e !== engine) return
+        users--
+        if (users == 0) {
+            engine = null
+            e.destroy()
+        }
+    }
+}
+
+/**
+ * The shared Filament engine drawing into one SurfaceView, a frame at a time on the main thread. Subclasses
  * build their scene in [setUp], move it in [update] and free what they made in [tearDown].
  *
  * If anything goes wrong, [failed] is set and drawing stops; the screen then falls back to the
  * classic renderer.
  */
 internal abstract class FilamentStage(protected val context: Context) : UiHelper.RendererCallback, Choreographer.FrameCallback {
-    val engine: Engine = Filament3D.backend?.let { Engine.create(it) } ?: Engine.create()
+    val engine: Engine = SharedEngine.take()
     protected val renderer: Renderer = engine.createRenderer()
     protected val scene: Scene = engine.createScene()
     protected val view: View = engine.createView()
@@ -106,6 +133,10 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     private var ready = false
     private var destroyed = false
     private var drawn = false
+    private var frames = 0
+    private var blackRows = 0
+    private var rowsBack = 0
+    private val main = Handler(Looper.getMainLooper())
 
     protected var width = 1
         private set
@@ -171,6 +202,8 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
             update(frameTimeNanos)
             if (renderer.beginFrame(sc, frameTimeNanos)) {
                 renderer.render(view)
+                frames++
+                if (frames == FIRST_LOOK || frames == SECOND_LOOK) lookForBlack()
                 renderer.endFrame()
                 if (!drawn) {
                     drawn = true
@@ -182,9 +215,28 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         }
     }
 
+    /**
+     * Reads back two rows of the frame just drawn. A scene is never black from edge to edge, so if
+     * both are, the phone's graphics driver is not showing what was drawn, and the screen falls back
+     * to the classic drawing rather than stay black.
+     */
+    private fun lookForBlack() {
+        blackRows = 0
+        rowsBack = 0
+        val w = width
+        for (y in intArrayOf(height * 2 / 5, height * 3 / 5)) {
+            val row = ByteBuffer.allocateDirect(w * 4).order(ByteOrder.nativeOrder())
+            val back = Texture.PixelBufferDescriptor(row, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, w, main) {
+                if (isBlack(row, w)) blackRows++
+                if (++rowsBack == 2 && blackRows == 2 && !destroyed) fail(IllegalStateException("3D frames come out black"))
+            }
+            renderer.readPixels(0, y, w, 1, back)
+        }
+    }
+
     override fun onNativeWindowChanged(surface: Surface) {
         swapChain?.let { engine.destroySwapChain(it) }
-        swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags)
+        swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags or SwapChainFlags.CONFIG_READABLE)
         surfaceView?.display?.let { displayHelper.attach(renderer, it) }
     }
 
@@ -256,7 +308,23 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         engine.destroyScene(scene)
         engine.destroyCameraComponent(cameraEntity)
         EntityManager.get().destroy(cameraEntity)
-        engine.destroy()
+        SharedEngine.give(engine)
+    }
+
+    companion object {
+        /** The frames read back to check the picture is not black: about one and ten seconds in. */
+        private const val FIRST_LOOK = 60
+        private const val SECOND_LOOK = 600
+
+        /** True if every pixel of the RGBA [row], [w] wide, is black or nearly so. */
+        @VisibleForTesting
+        internal fun isBlack(row: ByteBuffer, w: Int): Boolean {
+            for (i in 0 until w * 4) {
+                if (i % 4 == 3) continue
+                if ((row.get(i).toInt() and 0xFF) > 3) return false
+            }
+            return true
+        }
     }
 }
 
