@@ -1,3 +1,10 @@
+## 1.1.25
+- Highway Dash's Highway Run in full 3D, drawn with Google Filament on the same road as Moto Rush. The traffic is 3D cars, taxis, SUVs, vans, lorries and buses, whose indicators blink before they change lanes.
+- The Coupe, Muscle and Rally cars are real 3D models. From the cockpit you look out through the windscreen, past the pillars and the mirror, over the bonnet and the dashboard. The steering wheel turns as you steer and the speed and rev needles move. The chase camera follows from just behind.
+- The countryside, desert, snowfields and city at dusk still change every 3 km. Now the light, sky, ground and roadside blend gradually from one place into the next.
+- Sunlight casts shadows, and at dusk in the city the headlights and street lamps light the road.
+- If your phone struggles, choose Settings › Graphics › Classic in Highway Dash for the lighter drawing. Phones that cannot draw 3D use it automatically.
+
 ## 1.1.24
 - Moto Rush in full 3D, drawn with Google Filament. Every bike now carries a helmeted rider who leans with it, and the road is filled with 3D cars, taxis, SUVs, vans, lorries and buses whose brake lights and indicators work.
 - Each place has its own 3D scenery: pines and farmhouses in the countryside, snowy pines and cabins on the pass, towers and street lamps in the night city, and cacti, palms and red rocks in the desert canyon, with tunnels, bridges and hills on the horizon.

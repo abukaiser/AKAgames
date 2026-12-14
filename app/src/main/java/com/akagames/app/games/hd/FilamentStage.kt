@@ -1,4 +1,4 @@
-package com.akagames.app.games.moto.hd
+package com.akagames.app.games.hd
 
 import android.annotation.SuppressLint
 import android.content.Context

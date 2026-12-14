@@ -1,4 +1,4 @@
-package com.akagames.app.games.moto.hd
+package com.akagames.app.games.hd
 
 import kotlin.math.cos
 import kotlin.math.sin
@@ -70,6 +70,16 @@ internal object Mat4 {
         out[0] = 1f
         out[5] = c; out[6] = s
         out[9] = -s; out[10] = c
+        out[15] = 1f
+    }
+
+    /** A turn of [angle] radians about the model's own z axis (a dial's needle, a steering wheel). */
+    fun spinZ(out: FloatArray, angle: Float) {
+        val c = cos(angle); val s = sin(angle)
+        out.fill(0f)
+        out[0] = c; out[1] = s
+        out[4] = -s; out[5] = c
+        out[10] = 1f
         out[15] = 1f
     }
 }

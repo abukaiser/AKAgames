@@ -61,7 +61,7 @@ internal fun curvature(s: Float) = bendAmount(s) * (0.0013f * sin(s / 210f) + 0.
 internal fun heading(s: Float) = bendAmount(s) * (-0.0013f * 210f * cos(s / 210f) - 0.0006f * 77f * cos(s / 77f + 1.3f))
 
 /** Converts world metres along the road to the rules' kilometres, for the scenery. */
-private fun ruleKm(worldMetres: Float) = RacerRules.metres(worldMetres / ROAD_SCROLL) / 1000f
+internal fun ruleKm(worldMetres: Float) = RacerRules.metres(worldMetres / ROAD_SCROLL) / 1000f
 
 /** The camera for one frame. */
 internal class Camera3D(
@@ -181,7 +181,7 @@ internal fun DrawScope.drawWorld(f: Frame) {
 }
 
 /** Faint streaks rushing past at the sides when you go really fast. */
-private fun DrawScope.drawSpeedStreaks(f: Frame) {
+internal fun DrawScope.drawSpeedStreaks(f: Frame) {
     val st = f.state
     val strength = ((st.speed - 150f) / 110f).coerceIn(0f, 1f) * (if (st.gas) 1f else 0.5f)
     if (strength <= 0f || st.status != RacerStatus.Running) return
