@@ -1,5 +1,9 @@
 package com.akagames.app.games.racer.city
 
+import com.akagames.app.games.hd.Filament3D
+import com.akagames.app.games.racer.RacerGraphics
+import com.akagames.app.games.racer.city.hd.CityDrive3D
+
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -530,6 +534,9 @@ internal fun CityDrive(
     val sim = vm.sim ?: return
     val skins = rememberCarSkins()
     val renderer = remember(sim) { CityRenderer(skins) }
+    // 3D unless it is turned off, cannot start here, or has failed during this mission.
+    var hdFailed by remember(sim) { mutableStateOf(false) }
+    val hd = settings.graphics == RacerGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed
     val tilt = settings.steering == CitySteering.Tilt && tiltAvailable
     CityTilt(active = tilt && hud.status == CityStatus.Running && !dialogOpen, speed = settings.tiltSpeed, onTilt = vm::tilt)
     val unit = settings.units
@@ -545,9 +552,14 @@ internal fun CityDrive(
         }
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            Canvas(Modifier.fillMaxSize().testTag("city_view").semantics { contentDescription = description }) {
-                vm.frame.longValue
-                with(renderer) { render(sim, settings.view, sim.mission.time, System.nanoTime()) }
+            val viewModifier = Modifier.fillMaxSize().testTag("city_view").semantics { contentDescription = description }
+            if (hd) {
+                CityDrive3D(sim, settings.view, skins, onFailed = { hdFailed = true }, modifier = viewModifier)
+            } else {
+                Canvas(viewModifier) {
+                    vm.frame.longValue
+                    with(renderer) { render(sim, settings.view, sim.mission.time, System.nanoTime()) }
+                }
             }
             DriveHud(vm, sim, hud, settings, accent, speedShown, onBack, onAskRestart, onHelp, onSettings, onCamera)
 
@@ -1018,6 +1030,13 @@ internal fun CitySettingsDialog(
         }
         SettingChoiceRow("Speed", SpeedUnit.entries.map { it.label }, settings.units.ordinal, { onSave(CitySettings.UNITS, SpeedUnit.entries[it].name) })
         SettingChoiceRow("Map", listOf("ON", "OFF"), if (settings.minimap) 0 else 1, { onSave(CitySettings.MINIMAP, if (it == 0) "on" else "off") }, note = "The small map in the corner")
+        if (Filament3D.available(LocalContext.current)) {
+            SettingChoiceRow(
+                "Graphics", RacerGraphics.entries.map { it.label }, settings.graphics.ordinal,
+                { onSave(CitySettings.GRAPHICS, RacerGraphics.entries[it].name) },
+                note = if (settings.graphics == RacerGraphics.HD) "Full 3D with light and shadow" else "Lighter drawing for older phones",
+            )
+        }
         SettingSection("Sound")
         SoundSettingRows(
             sound = settings.sound.copy(volume = volume),

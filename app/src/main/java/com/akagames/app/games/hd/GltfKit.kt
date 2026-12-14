@@ -91,6 +91,35 @@ internal class GltfKit(private val context: Context, val engine: Engine) {
         return tex
     }
 
+    /** A texture from [bitmap] (a car's picture), with mipmaps; freed with the kit. */
+    fun texture(bitmap: Bitmap): Texture {
+        val w = bitmap.width
+        val h = bitmap.height
+        val levels = 1 + (31 - Integer.numberOfLeadingZeros(maxOf(w, h)))
+        val tex = Texture.Builder()
+            .width(w)
+            .height(h)
+            .levels(levels)
+            .sampler(Texture.Sampler.SAMPLER_2D)
+            .format(Texture.InternalFormat.SRGB8_A8)
+            .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+            .build(engine)
+        val argb = IntArray(w * h)
+        bitmap.getPixels(argb, 0, w, 0, 0, w, h)
+        val pixels = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+        for (p in argb) {
+            pixels.put((p shr 16).toByte())
+            pixels.put((p shr 8).toByte())
+            pixels.put(p.toByte())
+            pixels.put((p ushr 24).toByte())
+        }
+        pixels.flip()
+        tex.setImage(engine, 0, Texture.PixelBufferDescriptor(pixels, Texture.Format.RGBA, Texture.Type.UBYTE))
+        tex.generateMipmaps(engine)
+        textures += tex
+        return tex
+    }
+
     /** A copy of [source] that can be changed on its own; freed with the kit. */
     fun copy(source: MaterialInstance, name: String): MaterialInstance =
         MaterialInstance.duplicate(source, name).also { copies += it }
@@ -116,6 +145,13 @@ internal class GltfKit(private val context: Context, val engine: Engine) {
             TextureSampler.MagFilter.LINEAR,
             TextureSampler.WrapMode.REPEAT,
         ).apply { anisotropy = 8f }
+
+        /** A sampler that stops at the edges, for a picture laid over a body. */
+        fun clamped() = TextureSampler(
+            TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+            TextureSampler.MagFilter.LINEAR,
+            TextureSampler.WrapMode.CLAMP_TO_EDGE,
+        ).apply { anisotropy = 4f }
     }
 }
 

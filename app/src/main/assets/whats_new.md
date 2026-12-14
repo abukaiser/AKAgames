@@ -1,3 +1,11 @@
+## 1.1.26
+- City Missions in full 3D, drawn with Google Filament: streets with kerbs, lane lines, zebra crossings and car parks, buildings with windows and shop fronts, parks with trees, street lamps and glowing traffic lights.
+- 3D cars, vans and buses drive the town with working brake lights and indicators, and the car parks are full of parked cars.
+- By day the sun casts shadows; at dusk and at night windows and shops light up, and street lamps and your headlights light the road.
+- The Street GT, Volt, Phantom and Formula keep their paint jobs on raised 3D bodies; the six town cars are 3D models. From the cockpit you look over the bonnet and a dashboard with a turning wheel and live needles.
+- The bay, the tour gates and the green column over your target glow so they are easy to find.
+- If your phone struggles, choose Settings › Graphics › Classic in City Missions for the lighter drawing. Phones that cannot draw 3D use it automatically.
+
 ## 1.1.25
 - Highway Dash's Highway Run in full 3D, drawn with Google Filament on the same road as Moto Rush. The traffic is 3D cars, taxis, SUVs, vans, lorries and buses, whose indicators blink before they change lanes.
 - The Coupe, Muscle and Rally cars are real 3D models. From the cockpit you look out through the windscreen, past the pillars and the mirror, over the bonnet and the dashboard. The steering wheel turns as you steer and the speed and rev needles move. The chase camera follows from just behind.

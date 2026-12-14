@@ -32,6 +32,8 @@ internal enum class Scenery(val slots: MotoScene) {
     CityNight(MotoScene.City),
     Desert(MotoScene.Desert),
     CityDusk(MotoScene.City),
+    /** City Missions' town by day. */
+    CityDay(MotoScene.City),
     ;
 
     val isCity get() = slots == MotoScene.City
@@ -99,6 +101,11 @@ internal class SceneLook(
                 Scenery.CityDusk -> SceneLook(
                     0x2B2D63, 0xF29A6A, 0x2A2C33, 4f, 12f, 0xFFA260, 9_000f, 2_400f, 10.6f,
                     0.0026f, 0.18f, true, "ground_pave.jpg", 14_000f, 60_000f,
+                )
+                // A bright day, the sun high in the south-east.
+                Scenery.CityDay -> SceneLook(
+                    0x4F9BDB, 0xCFE6F5, 0x41454B, 64f, 140f, 0xFFF4E0, 100_000f, 45_000f, 15f,
+                    0.0028f, 0.08f, false, "ground_pave.jpg", 0f, 0f,
                 )
             }
         }
