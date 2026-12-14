@@ -57,7 +57,8 @@ import kotlin.math.sin
 /**
  * City Missions in 3D: the town built once (streets, kerbs, buildings with windows that light up
  * at night, parks, car parks, traffic lights and street lamps), the traffic and parked cars, the
- * mission's bay, ring, beacon and gates, and your car, seen from behind or from the driver's seat.
+ * mission's bay, ring, beacon and gates, and your car, seen from behind or from the driver's seat;
+ * or, for the menus, the town alone seen from high above.
  *
  * World coordinates are the game's own: x east, y north, z up, in metres.
  */
@@ -68,6 +69,8 @@ internal class CityDriveStage(
     private val time: TimeOfDay,
     private val car: CityCar,
     private val skins: CarSkins?,
+    /** The menus' backdrop: no car of yours, the camera slowly circling high over the town. */
+    private val showcase: Boolean = false,
 ) : FilamentStage(context) {
     private lateinit var kit: GltfKit
     private lateinit var sky: SkyRig
@@ -89,7 +92,7 @@ internal class CityDriveStage(
     private val lengths = HashMap<String, Float>()
 
     // Your car, and the dashboard seen from the driver's seat.
-    private lateinit var player: CityCarModel
+    private var player: CityCarModel? = null
     private lateinit var rig: FilamentAsset
     private val rigParts = HashMap<String, Int>()
     private val rigRest = HashMap<Int, FloatArray>()
@@ -132,6 +135,8 @@ internal class CityDriveStage(
         }
         camera.setExposure(1f, 2f.pow(-look.ev100), 100f)
         sky.fog(view)
+        // Seen from high above the whole town, the street-level haze would wash it out.
+        if (showcase) view.fogOptions = view.fogOptions.apply { density *= 0.3f }
         sky.turn(0f, 1f)
 
         val donor = kit.load("materials.glb")
@@ -158,7 +163,7 @@ internal class CityDriveStage(
         setUpLamps()
         setUpTraffic()
         setUpParked()
-        setUpPlayer(lend("Paint"), ground)
+        if (!showcase) setUpPlayer(lend("Paint"), ground)
         setUpLights()
         for (mi in carHeads) if (night) mi.emissive(7f, 6.5f, 5f) else mi.emissive(0f, 0f, 0f)
     }
@@ -538,11 +543,17 @@ internal class CityDriveStage(
         clock += dt
         wheelSpin = (wheelSpin + sim.speed * dt / 0.34f) % (2 * PI.toFloat())
 
-        placeCamera(dt)
-        placeTraffic()
-        placePlayer(dt)
-        drawSignals()
-        drawMarker()
+        if (showcase) {
+            orbit()
+            placeTraffic()
+            drawSignals()
+        } else {
+            placeCamera(dt)
+            placeTraffic()
+            placePlayer(dt)
+            drawSignals()
+            drawMarker()
+        }
         lights()
         // The sky stays round the camera.
         Mat4.place(m, camX, camY, 0f, 0f)
@@ -551,6 +562,21 @@ internal class CityDriveStage(
 
     private var camX = 0f
     private var camY = 0f
+    /** How far round the town the camera sees cars and lights: further when circling above it. */
+    private val sight = if (showcase) 420f else 260f
+
+    /** The menus' camera: circling the middle of town, high up and looking down across it. */
+    private fun orbit() {
+        val angle = clock * 0.045f + 0.6f
+        val mx = CityMap.width / 2
+        val my = CityMap.height / 2
+        val r = 150f
+        camX = mx + sin(angle) * r
+        camY = my + cos(angle) * r
+        Mat4.place(m, camX, camY, 78f, angle + PI.toFloat(), 0f, -0.42f)
+        camera.setModelMatrix(m)
+        camera.setProjection(38.0, width.toDouble() / height, 0.5, 2500.0, Camera.Fov.VERTICAL)
+    }
 
     private fun placeCamera(dt: Float) {
         val aspect = width.toDouble() / height
@@ -594,13 +620,13 @@ internal class CityDriveStage(
         return Triple(x, y, eyeHeight())
     }
 
-    private fun eyeHeight(): Float = player.eye
+    private fun eyeHeight(): Float = player?.eye ?: 1.2f
 
     private fun placeTraffic() {
         carPools.values.forEach { it.used = 0 }
         val blinkOn = (clock * 2.8f).toInt() % 2 == 0
         for (t in sim.traffic) {
-            if (hypot(t.x - camX, t.y - camY) > 260f) continue
+            if (hypot(t.x - camX, t.y - camY) > sight) continue
             val name = trafficModel(t)
             val prop = carPools[name]?.take() ?: carPools["saloon"]?.take() ?: continue
             val len = lengths[name] ?: 4.4f
@@ -633,7 +659,7 @@ internal class CityDriveStage(
             night -> TAIL_NIGHT
             else -> TAIL_DAY
         }
-        player.place(sim.x, sim.y, sim.heading, sim.wheelAngle, wheelSpin, cockpit, k, tail)
+        player?.place(sim.x, sim.y, sim.heading, sim.wheelAngle, wheelSpin, cockpit, k, tail)
         val tm = engine.transformManager
         // The dashboard, wheel and dials, at the driver's eye.
         if (cockpit != rigShown) {
@@ -668,7 +694,7 @@ internal class CityDriveStage(
     private fun drawSignals() {
         signals.begin()
         forEachApproach { i, j, d, _, _, hx, hy ->
-            if (hypot(hx - camX, hy - camY) > 170f) return@forEachApproach
+            if (hypot(hx - camX, hy - camY) > sight * 0.65f) return@forEachApproach
             val light = CityMap.light(i, j, d.northSouth, sim.clock)
             // The face is on the side the drivers come from.
             val fx = hx - d.dx * 0.18f
@@ -784,7 +810,7 @@ internal class CityDriveStage(
     private fun lights() {
         val lm = engine.lightManager
         val li = lm.getInstance(headlight)
-        if (night) {
+        if (night && !showcase) {
             val hx = sim.x + sin(sim.heading) * (car.length / 2)
             val hy = sim.y + cos(sim.heading) * (car.length / 2)
             lm.setPosition(li, hx, 0.75f, -hy)
@@ -816,7 +842,7 @@ internal class CityDriveStage(
         meshes.clear()
         built.forEach { it.destroy(engine, scene) }
         built.clear()
-        player.destroy()
+        player?.destroy()
         sky.destroy()
         val em = EntityManager.get()
         for (e in lampLights + headlight) {

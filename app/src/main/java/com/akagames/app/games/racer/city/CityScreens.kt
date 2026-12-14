@@ -4,6 +4,7 @@ import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.games.racer.RacerGraphics
 import com.akagames.app.games.racer.city.hd.CityDrive3D
 import com.akagames.app.games.racer.city.hd.CityGarageStage
+import com.akagames.app.games.racer.city.hd.CityDriveStage
 import com.akagames.app.games.hd.FilamentSurface
 
 import android.content.Context
@@ -194,6 +195,7 @@ internal fun RacerHub(
     onCity: () -> Unit,
     onHighway: () -> Unit,
     onGarage: () -> Unit,
+    hd: Boolean = false,
 ) {
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
@@ -201,7 +203,7 @@ internal fun RacerHub(
     val iconRenderer = remember { CityRenderer(skins) }
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
-            Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"))
+            Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"), hd)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99000000), Color(0x22000000), Color(0xAA000000)))))
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassIcon("Back to games", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
@@ -299,11 +301,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCarIcon(car: Ci
 
 /** The live town behind the menus. */
 @Composable
-internal fun Showcase(vm: CityViewModel, modifier: Modifier) {
+internal fun Showcase(vm: CityViewModel, modifier: Modifier, hd: Boolean = false) {
     val skins = rememberCarSkins()
     val renderer = remember { CityRenderer(skins) }
     val sim = remember(vm) { vm.showcase() }
     val start = remember { System.nanoTime() }
+    var hdFailed by remember { mutableStateOf(false) }
+    if (hd && Filament3D.available(LocalContext.current) && !hdFailed) {
+        // The town in 3D at dusk, the camera circling high above it.
+        FilamentSurface(
+            key = Unit,
+            create = { ctx -> CityDriveStage(ctx, { sim }, { CityView.Chase }, TimeOfDay.Dusk, CityCar.Gt, null, showcase = true) },
+            onFailed = { hdFailed = true },
+            modifier = modifier,
+        )
+        return
+    }
     Canvas(modifier) {
         vm.frame.longValue
         val now = System.nanoTime()

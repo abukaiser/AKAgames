@@ -134,6 +134,7 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
                 onCity = { sound.play(Sfx.Click); onPage(RacerPage.Missions) },
                 onHighway = { sound.play(Sfx.Click); onPage(RacerPage.Highway) },
                 onGarage = { sound.play(Sfx.Click); onPage(RacerPage.Garage) },
+                hd = settings.graphics == RacerGraphics.HD,
             )
         }
     }
