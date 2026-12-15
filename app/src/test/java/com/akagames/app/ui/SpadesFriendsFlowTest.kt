@@ -88,7 +88,8 @@ class SpadesFriendsFlowTest {
         }
         link!!.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, "Sam", "phone-sam"))
         until("Sam to appear") { shows("spades_waiting_list") }
-        assertTrue(received.any { it is SpadesMsg.Lobby && it.yourSeat == null })
+        // The host's screen and Sam's phone are told separately, Sam's over the network.
+        until("Sam's lobby") { received.any { it is SpadesMsg.Lobby && it.yourSeat == null } }
 
         // The host seats Sam as partner and starts.
         compose.onNodeWithTag("spades_seat_2_change").performScrollTo().performClick()
