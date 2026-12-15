@@ -24,8 +24,22 @@ data class SpadesUiState(
     val players: List<Player> = SpadesPlayers.deal(Random(0)),
     val inLobby: Boolean = true,
     val canUndo: Boolean = false,
+    /** A game with friends: no Undo, and speech bubbles only for computer players. */
+    val withFriends: Boolean = false,
+    /** Whether this phone may deal the next hand (with friends, only the host does). */
+    val canContinue: Boolean = true,
 ) {
     fun name(seat: Int) = players[seat].name
+}
+
+/** What the table screen asks of the game: the game against the computer, or a game with friends. */
+interface SpadesTableActions {
+    /** How long a finished trick stays on the table before it is collected. */
+    val trickMillis: Long
+    fun bid(value: Int)
+    fun play(card: Card)
+    fun undo()
+    fun nextHand()
 }
 
 /** Where finished games are added to the Stats table. */
@@ -44,13 +58,13 @@ class SpadesViewModel(
     thinkMillis: Long = THINK_MS,
     trickMillis: Long = TRICK_MS,
     private val stats: SpadesStatsSink? = null,
-) : ViewModel() {
+) : ViewModel(), SpadesTableActions {
     /** How long a computer player takes to bid or play. */
     var thinkMillis: Long = thinkMillis
         private set
 
     /** How long a finished trick stays on the table before it is collected. */
-    var trickMillis: Long = trickMillis
+    override var trickMillis: Long = trickMillis
         private set
 
     private var cpu = CpuStyle()
@@ -146,7 +160,7 @@ class SpadesViewModel(
         _state.update { it.copy(inLobby = true, canUndo = false) }
     }
 
-    fun bid(value: Int) {
+    override fun bid(value: Int) {
         val before = game
         val next = SpadesRules.bid(before, SpadesRules.YOU, value)
         if (next === before) return
@@ -155,7 +169,7 @@ class SpadesViewModel(
         drive()
     }
 
-    fun play(card: Card) {
+    override fun play(card: Card) {
         val before = game
         val next = SpadesRules.play(before, SpadesRules.YOU, card)
         if (next === before) return
@@ -165,7 +179,7 @@ class SpadesViewModel(
     }
 
     /** Takes back your last bid or card (and whatever the others did since) within this hand. */
-    fun undo() {
+    override fun undo() {
         val back = undoTo ?: return
         if (!canUndo(game)) return
         driver?.cancel()
@@ -174,7 +188,7 @@ class SpadesViewModel(
         drive()
     }
 
-    fun nextHand() {
+    override fun nextHand() {
         if (game.phase != SpadesPhase.HandOver) return
         undoTo = null
         _state.update { it.copy(game = SpadesRules.nextHand(game, random), deal = it.deal + 1, canUndo = false) }

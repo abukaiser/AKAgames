@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -126,6 +127,7 @@ import com.akagames.app.ui.rememberGameSound
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 object SpadesGame {
     const val ID = "spades"
@@ -139,6 +141,7 @@ object SpadesGame {
         "Every 10 bags costs 100 points. Nil scores 100 if you win no tricks and loses 100 if you win any.",
         "The first team to reach the target wins; a team at −200 loses.",
         "Undo takes back your last bid or card. Menu has the settings (table, cards, computer players), stats and a new game.",
+        "Play with friends lets up to four people play together on the same Wi-Fi, each on their own phone.",
     )
 
     private enum class Sheet { Menu, Settings, Stats, Rules, Name }
@@ -168,6 +171,39 @@ object SpadesGame {
         LaunchedEffect(settings.cpu) { vm.setCpu(settings.cpu) }
 
         val sound = rememberGameSound(settings.sound.on, settings.sound.volume)
+
+        // Playing with friends on the same Wi-Fi has its own screens and table.
+        val context = LocalContext.current.applicationContext
+        val friends = gameViewModel { c -> SpadesFriendsViewModel(c.records, c.random, SpadesDiscovery(context)) }
+        val friendsUi by friends.state.collectAsStateWithLifecycle()
+        LaunchedEffect(settings.speed) { friends.setSpeed(settings.speed.thinkMillis, settings.speed.trickMillis) }
+        val newFriendId = rememberSaveable { UUID.randomUUID().toString() }
+        if (prefs != null && map[SpadesSettings.FRIEND_ID] == null) {
+            LaunchedEffect(Unit) { save(SpadesSettings.FRIEND_ID, newFriendId) }
+        }
+        if (friendsUi.step != FriendsStep.Off) {
+            friendsUi.table?.let { SpadesSoundEffects(it, sound) }
+            SpadesFriendsScreen(
+                vm = friends,
+                ui = friendsUi,
+                settings = settings,
+                friendId = map[SpadesSettings.FRIEND_ID] ?: newFriendId,
+                accent = accent,
+                onSave = ::save,
+                onSettingsDialog = { dismiss ->
+                    SpadesSettingsDialog(
+                        settings = settings,
+                        haptics = LocalAppSettings.current.haptics,
+                        onSave = ::save,
+                        onHaptics = { on -> scope.launch { container.settings.setHaptics(on) } },
+                        onPreview = { volume -> sound.preview(Sfx.TrickWin, volume) },
+                        onDismiss = dismiss,
+                    )
+                },
+            )
+            return
+        }
+
         SpadesSoundEffects(ui, sound)
         var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
         var controlsRef by remember { mutableStateOf<GameControls?>(null) }
@@ -207,6 +243,7 @@ object SpadesGame {
                         onRules = { sheet = Sheet.Rules },
                         onStats = { sheet = Sheet.Stats },
                         onSettings = { sheet = Sheet.Settings },
+                        onFriends = { friends.open() },
                     )
                 } else {
                     Table(ui, settings, vm, onMenu = { sheet = Sheet.Menu })
@@ -368,16 +405,16 @@ internal object SpadesChatter {
     }
 }
 
-private val Gold = Color(0xFFF2C94C)
+internal val Gold = Color(0xFFF2C94C)
 private val Ink = Color(0xFF111827)
 private val PanelBg = Color(0xFF081329).copy(alpha = 0.84f)
-private val PanelEdge = Color.White.copy(alpha = 0.2f)
+internal val PanelEdge = Color.White.copy(alpha = 0.2f)
 
 /**
  * A dark panel on the table. Flat keeps the original look; the other interface styles draw it their
  * own way, and a highlighted edge (the player to act, gold buttons) is kept on top.
  */
-private fun Modifier.tablePanel(shape: Shape, width: Dp = 1.dp, edge: Color = PanelEdge): Modifier = composed {
+internal fun Modifier.tablePanel(shape: Shape, width: Dp = 1.dp, edge: Color = PanelEdge): Modifier = composed {
     val look = darkLook()
     if (look.style == InterfaceStyle.Flat) {
         background(PanelBg, shape).border(width, edge, shape)
@@ -392,11 +429,11 @@ private val PortraitBg = listOf(Color(0xFF3C64A3), Color(0xFF14264B))
 private val YouBg = listOf(Color(0xFF6B7A93), Color(0xFF2D3748))
 private val GreenButtonColors = listOf(Color(0xFF34C46A), Color(0xFF16843F))
 
-private const val TABLE_FONT_SCALE = 1.3f
+internal const val TABLE_FONT_SCALE = 1.3f
 
 /** A size taken from the table's own scale (the table already caps the system font scale). */
 @Composable
-private fun tableSp(size: Dp): TextUnit = with(LocalDensity.current) { (size * fontScale).toSp() }
+internal fun tableSp(size: Dp): TextUnit = with(LocalDensity.current) { (size * fontScale).toSp() }
 
 private fun bidLabel(bid: Int) = if (bid == 0) "Nil" else bid.toString()
 
@@ -420,6 +457,7 @@ private fun Lobby(
     onRules: () -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
+    onFriends: () -> Unit = {},
 ) {
     val players = settings.players
     val difficulty = players[1].stars + players[3].stars
@@ -462,6 +500,8 @@ private fun Lobby(
             }
             Spacer(Modifier.height(12.dp))
             GreenButton("PLAY", onPlay, Modifier.widthIn(min = 200.dp).testTag("spades_play"), big = true)
+            Spacer(Modifier.height(10.dp))
+            DarkButton("Play with friends", onFriends, Modifier.widthIn(min = 200.dp).testTag("spades_friends"))
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DarkButton("Rule settings", onRules, Modifier.testTag("spades_rules"))
@@ -506,7 +546,7 @@ private fun LobbySeat(label: String, player: Player, face: Dp, button: String, t
 }
 
 @Composable
-private fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(alpha = 0.7f), ringWidth: Dp = 2.dp) {
+internal fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(alpha = 0.7f), ringWidth: Dp = 2.dp) {
     Box(
         Modifier
             .size(size)
@@ -518,7 +558,7 @@ private fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(al
 }
 
 @Composable
-private fun Stars(count: Int, size: Dp) {
+internal fun Stars(count: Int, size: Dp) {
     Row(Modifier.clearAndSetSemantics { contentDescription = "$count stars" }) {
         repeat(5) { i ->
             Text("★", color = if (i < count) Gold else Color.White.copy(alpha = 0.22f), fontSize = tableSp(size), lineHeight = tableSp(size * 1.1f))
@@ -527,7 +567,7 @@ private fun Stars(count: Int, size: Dp) {
 }
 
 @Composable
-private fun RoundIconButton(icon: ImageVector?, description: String, onClick: () -> Unit, text: String? = null) {
+internal fun RoundIconButton(icon: ImageVector?, description: String, onClick: () -> Unit, text: String? = null) {
     Box(
         Modifier
             .size(48.dp)
@@ -543,7 +583,7 @@ private fun RoundIconButton(icon: ImageVector?, description: String, onClick: ()
 }
 
 @Composable
-private fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .heightIn(min = 48.dp)
@@ -558,7 +598,7 @@ private fun DarkButton(text: String, onClick: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, big: Boolean = false) {
+internal fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, big: Boolean = false) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -605,7 +645,7 @@ private class TableMetrics(val w: Dp, val h: Dp) {
  * the bottom, under a bar with your bid and tricks.
  */
 @Composable
-private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewModel, onMenu: () -> Unit) {
+internal fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesTableActions, onMenu: () -> Unit) {
     val game = ui.game
     val reduced = LocalReducedMotion.current
     val description = buildString {
@@ -629,7 +669,8 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
         val before = lastUi[0]
         lastUi[0] = ui
         if (before != null && before !== ui && settings.chatter) {
-            val said = SpadesChatter.lines(before, ui)
+            // Only computer players talk; friends speak for themselves.
+            val said = SpadesChatter.lines(before, ui).filterKeys { ui.players[it].face != null }
             if (said.isNotEmpty()) {
                 var n = bubbleCount
                 bubbles = bubbles + said.mapValues { (_, line) -> (++n) to line }
@@ -707,7 +748,7 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
         // The scores, with Undo under ours and Menu under theirs.
         Column(Modifier.align(Alignment.TopStart).padding(6.dp).zIndex(3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ScorePanel("Our score", game, 0, m.scoreW)
-            TableButton(Icons.AutoMirrored.Filled.Undo, "Undo", ui.canUndo, m.scoreW, vm::undo)
+            if (!ui.withFriends) TableButton(Icons.AutoMirrored.Filled.Undo, "Undo", ui.canUndo, m.scoreW, vm::undo)
         }
         Column(Modifier.align(Alignment.TopEnd).padding(6.dp).zIndex(3f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
             ScorePanel("Their score", game, 1, m.scoreW)
@@ -730,7 +771,7 @@ private fun Table(ui: SpadesUiState, settings: SpadesSettings, vm: SpadesViewMod
         when {
             bidding -> Box(overlay, contentAlignment = Alignment.Center) { BidPanel(game, settings.bidHint, vm) }
             summary != null -> Box(overlay, contentAlignment = Alignment.Center) {
-                key(game.handNumber, ui.deal) { HandSummary(game, summary, reduced, vm::nextHand) }
+                key(game.handNumber, ui.deal) { HandSummary(game, summary, reduced, vm::nextHand, ui.canContinue) }
             }
         }
     }
@@ -793,7 +834,8 @@ private fun SeatPanel(
             )
             Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
                 if (bid == null) {
-                    Stars(player.stars, 11.dp)
+                    if (player.face != null) Stars(player.stars, 11.dp)
+                    else Text("Friend", color = Color.White.copy(alpha = 0.7f), fontSize = tableSp(11.dp), maxLines = 1)
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Bid: ${bidLabel(bid)}", color = Color.White, fontSize = tableSp(11.dp), lineHeight = tableSp(13.dp), maxLines = 1, style = NumberStyle)
@@ -967,7 +1009,7 @@ private fun BoxScope.TrickCard(
 }
 
 @Composable
-private fun StatusPill(text: String, modifier: Modifier) {
+internal fun StatusPill(text: String, modifier: Modifier) {
     Box(
         modifier
             .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
@@ -1005,7 +1047,7 @@ private fun Panel(title: String, modifier: Modifier, content: @Composable () -> 
 
 /** "Enter your bid!": Nil and 1–13 in a grid with ACCEPT in the last place, and the game's target under it. */
 @Composable
-private fun BidPanel(game: SpadesState, showHint: Boolean, vm: SpadesViewModel) {
+private fun BidPanel(game: SpadesState, showHint: Boolean, vm: SpadesTableActions) {
     val hand = game.hands[SpadesRules.YOU]
     val suggested = remember(hand) { SpadesAi.estimate(hand) }
     var selected by remember(hand, showHint) { mutableIntStateOf(if (showHint) suggested else -1) }
@@ -1081,7 +1123,7 @@ private fun AcceptTile(enabled: Boolean, width: Dp, height: Dp, onClick: () -> U
  * the new total, counting up. The leading team's row is gold.
  */
 @Composable
-private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNext: () -> Unit) {
+private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNext: () -> Unit, canContinue: Boolean = true) {
     val enter = remember { Animatable(if (reduced) 1f else 0f) }
     val count = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -1144,7 +1186,11 @@ private fun HandSummary(game: SpadesState, r: HandResult, reduced: Boolean, onNe
             )
             Text("The first team to ${game.target} points wins", color = Color.White, fontSize = tableSp(14.dp), textAlign = TextAlign.Center)
             if (game.phase == SpadesPhase.HandOver) {
-                GreenButton("CONTINUE", onNext, Modifier.padding(top = 2.dp).widthIn(min = 180.dp).testTag("spades_next"))
+                if (canContinue) {
+                    GreenButton("CONTINUE", onNext, Modifier.padding(top = 2.dp).widthIn(min = 180.dp).testTag("spades_next"))
+                } else {
+                    Text("Waiting for the host to deal the next hand…", color = Gold, fontSize = tableSp(14.dp), textAlign = TextAlign.Center, modifier = Modifier.testTag("spades_wait_host"))
+                }
             }
         }
     }
@@ -1237,7 +1283,7 @@ private val showHide = listOf("SHOW", "HIDE")
 private val levels = (1..5).map { it.toString() }
 
 @Composable
-private fun SpadesSettingsDialog(
+internal fun SpadesSettingsDialog(
     settings: SpadesSettings,
     haptics: Boolean,
     onSave: (String, String) -> Unit,
@@ -1298,7 +1344,7 @@ private fun BackdropPreview(settings: SpadesSettings) {
 }
 
 @Composable
-private fun RuleSettingsDialog(settings: SpadesSettings, inGame: Boolean, onSave: (String, String) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+internal fun RuleSettingsDialog(settings: SpadesSettings, inGame: Boolean, onSave: (String, String) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
     val h = settings.house
     fun flag(key: String, on: Boolean) = onSave(key, if (on) "on" else "off")
     val note = if (inGame) "Applies from your next game" else null
@@ -1349,7 +1395,7 @@ private fun StatsDialog(stats: Map<String, HeadToHead>, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(if (current == "You") "" else current) }
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -75,7 +75,8 @@ object SpadesSave {
             phase = SpadesPhase.entries.firstOrNull { it.name == v["phase"] } ?: return null,
             hands = hands,
             dealer = v["dealer"]?.toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
-            turn = v["turn"]?.toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
+            // -1 while a finished trick waits to be collected and after the last trick of a hand.
+            turn = v["turn"]?.toIntOrNull()?.takeIf { it in -1..3 } ?: return null,
             bids = bids,
             tricksWon = SavedGame.ints(v["tricks"])?.takeIf { it.size == 4 } ?: return null,
             trick = trick,
