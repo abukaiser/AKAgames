@@ -54,6 +54,131 @@ class ArrowsRulesTest {
         assertTrue(later.width * later.height > first.width * first.height)
         assertEquals(ArrowsShape.Heart, ArrowsRules.level(ArrowsDifficulty.Normal, 3).shape)
         assertEquals(ArrowsShape.Square, ArrowsRules.level(ArrowsDifficulty.Normal, 4).shape)
+        assertEquals(ArrowsShape.Star, ArrowsRules.level(ArrowsDifficulty.Normal, 6).shape)
+        assertEquals(ArrowsShape.Cat, ArrowsRules.level(ArrowsDifficulty.Normal, 9).shape)
+        assertEquals(ArrowsShape.Fish, ArrowsRules.level(ArrowsDifficulty.Normal, 15).shape)
+    }
+
+    @Test fun everyShapeComesRoundAndHangsTogether() {
+        val shapes = ArrowsShape.entries.filter { it != ArrowsShape.Square }
+        assertEquals(shapes.toSet(), ArrowsRules.shapeCycle.toSet())
+        for (d in ArrowsDifficulty.entries) {
+            val seen = (1..d.shapeEvery * shapes.size).map { ArrowsRules.shapeOf(d, it) }.toSet()
+            assertEquals("$d", ArrowsShape.entries.toSet(), seen)
+        }
+        for (shape in shapes) for (d in ArrowsDifficulty.entries) {
+            val (w, h, open) = ArrowsRules.board(d, 1, shape)
+            if (shape.aspect != null) {
+                // Pictures keep their proportions and are big enough to see.
+                val (bw, bh) = ArrowsRules.boardSize(d, 1, shape)
+                assertTrue("$shape $d $bw", bw >= ArrowsRules.PICTURE_WIDTH && bw % 2 == 1 && bh <= ArrowsRules.PICTURE_HEIGHT)
+                assertTrue("$shape $d ${bw}x$bh", abs(bw.toFloat() / bh - shape.aspect!!) < 0.15f)
+                assertTrue("$shape $d cut to ${w}x$h", w <= bw && h <= bh && w * 3 >= bw * 2)
+            }
+            val cells = open.indices.filter { open[it] }
+            assertTrue("$shape $d: ${cells.size} squares", cells.size >= w * h / 3)
+            // One piece: every open square can be reached from the first.
+            val seen = hashSetOf(cells.first())
+            val todo = ArrayDeque(listOf(cells.first()))
+            while (todo.isNotEmpty()) {
+                val c = todo.removeFirst()
+                val x = c % w
+                val y = c / w
+                for ((nx, ny) in listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1)) {
+                    val n = ny * w + nx
+                    if (nx in 0 until w && ny in 0 until h && open[n] && seen.add(n)) todo.add(n)
+                }
+            }
+            assertEquals("$shape $d is in pieces", cells.size, seen.size)
+            // Every row and column is used, so the picture fills its board.
+            if (shape.aspect != null) {
+                assertTrue("$shape $d", (0 until h).all { y -> (0 until w).any { open[y * w + it] } })
+                assertTrue("$shape $d", (0 until w).all { x -> (0 until h).any { open[it * w + x] } })
+            }
+        }
+    }
+
+    @Test fun picturesLookLikeWhatTheyAre() {
+        fun board(shape: ArrowsShape) = ArrowsRules.board(ArrowsDifficulty.Normal, 1, shape)
+        fun row(shape: ArrowsShape, y: Int) = board(shape).let { (w, _, open) -> (0 until w).count { open[y * w + it] } }
+        // A star: one point on top, its arms the widest row.
+        val (sw, sh, _) = board(ArrowsShape.Star)
+        assertEquals(1, row(ArrowsShape.Star, 0))
+        assertEquals(sw, (0 until sh).maxOf { row(ArrowsShape.Star, it) })
+        // A house: a door in the middle of the bottom row, with wall on both sides.
+        val (hw, hh, house) = board(ArrowsShape.House)
+        assertFalse(house[(hh - 1) * hw + hw / 2])
+        assertTrue(house[(hh - 1) * hw + hw / 2 - 2] && house[(hh - 1) * hw + hw / 2 + 2])
+        // The eaves stick out past the walls.
+        assertTrue((0 until hh).maxOf { row(ArrowsShape.House, it) } > row(ArrowsShape.House, hh - 1) + 1)
+        // A tree: a narrow trunk under wide branches.
+        val (tw, th, _) = board(ArrowsShape.Tree)
+        assertTrue(row(ArrowsShape.Tree, th - 1) <= 2 && (0 until th).maxOf { row(ArrowsShape.Tree, it) } == tw)
+        // A ring has a hole in the middle.
+        val (rw, rh, ring) = board(ArrowsShape.Ring)
+        assertFalse(ring[rh / 2 * rw + rw / 2])
+        // Eyes and windows are holes inside the picture.
+        assertEquals(2, holes(ArrowsShape.Cat))
+        assertEquals(1, holes(ArrowsShape.Fish))
+        assertEquals(1, holes(ArrowsShape.Rocket))
+        assertEquals(1, holes(ArrowsShape.Ring))
+        assertEquals(0, holes(ArrowsShape.House))
+        assertEquals(2, holes(ArrowsShape.Rabbit))
+        assertEquals(2, holes(ArrowsShape.Owl))
+        assertEquals(1, holes(ArrowsShape.Bird))
+        assertEquals(0, holes(ArrowsShape.Turtle))
+        assertEquals(0, holes(ArrowsShape.Bangladesh))
+        // A cat has two ears on top, apart.
+        val (cw, _, cat) = board(ArrowsShape.Cat)
+        val top = (0 until cw).map { cat[it] }
+        assertEquals(2, top.indices.count { top[it] && (it == 0 || !top[it - 1]) })
+        // A fish is longer than it is tall, and so is a crown; a snowman is tall.
+        for (wide in listOf(ArrowsShape.Fish, ArrowsShape.Crown)) board(wide).let { (w, h, _) -> assertTrue("$wide", w > h) }
+        board(ArrowsShape.Snowman).let { (w, h, _) -> assertTrue(h > w * 3 / 2) }
+        for (wide in listOf(ArrowsShape.Dog, ArrowsShape.Bird, ArrowsShape.Turtle)) board(wide).let { (w, h, _) -> assertTrue("$wide", w > h) }
+        // A rabbit has two long ears on top, apart; so does an owl, with its tufts.
+        for (eared in listOf(ArrowsShape.Rabbit, ArrowsShape.Owl)) {
+            val (ew, _, ears) = board(eared)
+            val row0 = (0 until ew).map { ears[it] }
+            assertEquals("$eared", 2, row0.indices.count { row0[it] && (it == 0 || !row0[it - 1]) })
+        }
+        // A dog's ear is at the front (left) and its tail at the back (right), both sticking up.
+        val (dw, _, dog) = board(ArrowsShape.Dog)
+        assertTrue(dog.take(dw / 2).any { it } && dog.subList(dw / 2, dw).any { it })
+        // Bangladesh: taller than wide, its northern tip at the top left and Teknaf at the bottom right.
+        val (gw, gh, bd) = board(ArrowsShape.Bangladesh)
+        assertTrue(gh > gw)
+        assertTrue(bd[0] || bd[1])
+        assertTrue((0 until gw).filter { bd[(gh - 1) * gw + it] }.all { it > gw / 2 })
+        // A butterfly's wings are apart above and below its body.
+        val (bw, bh, butterfly) = board(ArrowsShape.Butterfly)
+        assertTrue(butterfly[bw / 2] || butterfly[bw + bw / 2])
+        assertFalse(butterfly[(bh - 1) * bw + bw / 2 - 1])
+    }
+
+    /** How many closed areas a picture has inside it, not open to the edge (eyes, windows, the middle of a ring). */
+    private fun holes(shape: ArrowsShape): Int {
+        val (w, h, open) = ArrowsRules.board(ArrowsDifficulty.Normal, 1, shape)
+        val seen = BooleanArray(w * h)
+        var count = 0
+        for (start in 0 until w * h) {
+            if (open[start] || seen[start]) continue
+            var edge = false
+            val todo = ArrayDeque(listOf(start))
+            seen[start] = true
+            while (todo.isNotEmpty()) {
+                val c = todo.removeFirst()
+                val x = c % w
+                val y = c / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
+                for ((nx, ny) in listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1)) {
+                    val n = ny * w + nx
+                    if (nx in 0 until w && ny in 0 until h && !open[n] && !seen[n]) { seen[n] = true; todo.add(n) }
+                }
+            }
+            if (!edge) count++
+        }
+        return count
     }
 
     @Test fun aClearArrowLeavesAndABlockedOneCostsAHeart() {

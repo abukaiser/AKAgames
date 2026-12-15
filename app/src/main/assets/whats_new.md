@@ -1,3 +1,8 @@
+## 1.1.38
+- Arrow Out has twenty-one new board shapes, including animals and a map: a dog, a bird, the map of Bangladesh, a rabbit, a turtle, an owl, a cat, a fish, a butterfly, a star, a house with a chimney and a door, a Christmas tree, a snowman, a rocket, a crown, a mushroom, a crescent moon, a big arrow, a plus, an hourglass and a ring, alongside the heart, diamond and circle. On a picture level the raised board takes the picture's outline, so you can see what it is at a glance.
+- A bigger board: it now spans the screen, using all the space between the scores and the buttons. Settings › Board size picks Normal (the square from before), Big or Full, which goes edge to edge with the level and hearts on one slim line.
+- The Levels list shows a small drawing of each level's shape, even the locked ones still to come, and counts the shapes you've found.
+
 ## 1.1.37
 - Arrow Out gets a new look: bright arrows in eight colours with a shine and a shadow, on a raised board where you can see each level's shape. Arrows draw themselves in as a level starts, leave with a burst of sparks, and the one in the way shakes when you bump it. The hint pulses and dots the way out.
 - Stars: every heart left at the end of a level is a star, so a level with no bumps earns all three. A gold star and confetti greet each cleared level.

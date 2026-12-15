@@ -132,7 +132,8 @@ internal fun ArrowsBoard(
     grid: Boolean,
     colourful: Boolean,
     accent: Color,
-    side: Dp,
+    width: Dp,
+    height: Dp,
     onTap: (Int) -> Unit,
 ) {
     val level = game.level
@@ -224,7 +225,7 @@ internal fun ArrowsBoard(
         val occupancy = ArrowsRules.occupancy(game)
         game.arrows.count { ArrowsRules.canLeave(game, it, occupancy) }
     }
-    val description = "Arrow Out board, ${level.difficulty.label} level ${level.number}${if (level.shape != ArrowsShape.Square) ", ${level.shape.label.lowercase()} shaped" else ""}. " +
+    val description = "Arrow Out board, ${level.difficulty.label} level ${level.number}${if (level.shape != ArrowsShape.Square) ", shaped like ${level.shape.phrase}" else ""}. " +
         "${game.left} ${if (game.left == 1) "arrow" else "arrows"} left, $free can leave now. ${game.hearts} hearts." +
         when {
             game.won -> " Cleared!"
@@ -232,8 +233,7 @@ internal fun ArrowsBoard(
             else -> ""
         }
     val density = LocalDensity.current
-    val sidePx = with(density) { side.toPx() }
-    val (cell, left, top) = ArrowOutGame.fit(sidePx, level)
+    val (cell, left, top) = with(density) { ArrowOutGame.fit(width.toPx(), height.toPx(), level) }
     val tapNow by rememberUpdatedState(onTap)
     val cardTop = if (dark) Color(0xFF1E2246) else Color(0xFFFFFFFF)
     val cardBottom = if (dark) Color(0xFF13162E) else Color(0xFFE9ECFA)
@@ -243,7 +243,7 @@ internal fun ArrowsBoard(
 
     Canvas(
         Modifier
-            .size(side)
+            .size(width, height)
             .clipToBounds()
             .testTag("arrows_board")
             .semantics { contentDescription = description }
@@ -262,9 +262,22 @@ internal fun ArrowsBoard(
         val pad = cell * 0.4f
         val cardOrigin = Offset(left - pad, top - pad)
         val cardSize = Size(cell * level.width + pad * 2, cell * level.height + pad * 2)
-        drawRoundRect(shadow, cardOrigin + Offset(0f, cell * 0.14f), cardSize, CornerRadius(cell * 0.55f))
-        drawRoundRect(Brush.verticalGradient(listOf(cardTop, cardBottom), cardOrigin.y, cardOrigin.y + cardSize.height), cardOrigin, cardSize, CornerRadius(cell * 0.55f))
-        drawRoundRect(cardEdge, cardOrigin, cardSize, CornerRadius(cell * 0.55f), style = Stroke(width = (cell * 0.04f).coerceAtLeast(1f)))
+        val cardBrush = Brush.verticalGradient(listOf(cardTop, cardBottom), cardOrigin.y, cardOrigin.y + cardSize.height)
+        if (level.shape == ArrowsShape.Square) {
+            drawRoundRect(shadow, cardOrigin + Offset(0f, cell * 0.14f), cardSize, CornerRadius(cell * 0.55f))
+            drawRoundRect(cardBrush, cardOrigin, cardSize, CornerRadius(cell * 0.55f))
+            drawRoundRect(cardEdge, cardOrigin, cardSize, CornerRadius(cell * 0.55f), style = Stroke(width = (cell * 0.04f).coerceAtLeast(1f)))
+        } else {
+            // A picture: the raised board takes the picture's own outline, so a star or a house shows at a glance.
+            val grow = cell * 0.3f
+            val blob = Size(cell + grow * 2, cell + grow * 2)
+            for (pass in 0..1) for (c in 0 until level.width * level.height) {
+                if (!level.open[c]) continue
+                val o = Offset(left + (c % level.width) * cell - grow, top + (c / level.width) * cell - grow)
+                if (pass == 0) drawRoundRect(shadow, o + Offset(0f, cell * 0.14f), blob, CornerRadius(grow * 1.4f))
+                else drawRoundRect(cardBrush, o, blob, CornerRadius(grow * 1.4f))
+            }
+        }
         val occupancy = ArrowsRules.occupancy(game)
         val inset = cell * 0.07f
         for (c in 0 until level.width * level.height) {
