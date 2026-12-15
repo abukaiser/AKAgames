@@ -28,6 +28,8 @@ import com.akagames.app.theme.AppFont
 import com.akagames.app.theme.ColorTheme
 import com.akagames.app.theme.InterfaceStyle
 import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onRoot
 import com.akagames.app.BuildConfig
 import androidx.compose.ui.test.performScrollTo
 import org.junit.After
@@ -331,13 +333,38 @@ class AppFlowTest {
         compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
     }
 
+    @Test fun arrowOutBoardSizeSettingGrowsTheBoard() {
+        compose.openGameFromLibrary("arrows", grid = true)
+        compose.waitForTag("arrows_board")
+        fun board() = compose.onNodeWithTag("arrows_board").fetchSemanticsNode().size
+        fun use(size: String) {
+            runBlocking { container.gamePrefs.set("arrows", "board", size) }
+            compose.advance(300)
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().size.width
+        // Big, the default, spans more of the screen than the square Normal board.
+        val big = board()
+        use("normal")
+        val normal = board()
+        assertEquals(normal.width, normal.height)
+        assertTrue("${big.width} > ${normal.width}", big.width > normal.width)
+        // Full goes edge to edge, with the slim line of stats instead of the chips.
+        use("full")
+        compose.waitForTag("arrows_slim_stats")
+        assertEquals(screen, board().width)
+        assertTrue(compose.onAllNodesWithText("LEFT").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithContentDescription("Normal level 1").fetchSemanticsNodes().isNotEmpty())
+        use("big")
+        assertEquals(big, board())
+    }
+
     @Test fun arrowOutLevelIsClearedByTappingArrowsInTurn() {
         compose.openGameFromLibrary("arrows", grid = true)
         compose.waitForTag("arrows_board")
         assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 1"))
         var game = ArrowsRules.start(ArrowsDifficulty.Normal, 1)
-        val side = compose.onNodeWithTag("arrows_board").fetchSemanticsNode().size.width.toFloat()
-        val (cell, left, top) = ArrowOutGame.fit(side, game.level)
+        val size = compose.onNodeWithTag("arrows_board").fetchSemanticsNode().size
+        val (cell, left, top) = ArrowOutGame.fit(size.width.toFloat(), size.height.toFloat(), game.level)
         fun tapCell(c: Int) {
             val x = left + (c % game.level.width + 0.5f) * cell
             val y = top + (c / game.level.width + 0.5f) * cell

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -71,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -112,6 +115,18 @@ object ArrowOutGame {
     const val DIFFICULTY = "difficulty"
     const val GRID = "grid"
     const val COLOURS = "colours"
+    const val BOARD = "board"
+
+    /** How much of the screen the board takes. */
+    enum class BoardSize(val key: String, val label: String) {
+        /** A square, like the other games' boards. */
+        Normal("normal", "NORMAL"),
+        /** All the space between the scores and the buttons. */
+        Big("big", "BIG"),
+        /** Edge to edge under the title bar, with the level and hearts on one slim line. */
+        Full("full", "FULL"),
+    }
+    fun boardSize(prefs: Map<String, String>?) = BoardSize.entries.firstOrNull { it.key == prefs?.get(BOARD) } ?: BoardSize.Big
 
     /** The next level to play at [d], stored as the levels are cleared. */
     fun levelKey(d: ArrowsDifficulty) = "level_${d.name}"
@@ -138,13 +153,18 @@ object ArrowOutGame {
         "Stuck? A hint lights up an arrow that can go now and dots its way out. You have three hints a level.",
         "The grid button puts a dot on every square, to help you see which way is clear.",
         "Levels lists the levels you have cleared with their stars: play any of them again to win more.",
-        "Easy, Normal and Hard each have their own endless levels, growing bigger as you go, some in the shape of a heart, a diamond or a circle.",
+        "Settings › Board size makes the board Normal (a square), Big (all the space between the scores and the buttons) or Full (edge to edge, with the level and hearts on one slim line).",
+        "Easy, Normal and Hard each have their own endless levels, growing bigger as you go. Every few levels the board is a picture: a heart, a star, a cat, a house, a fish, a dog, a bird, the map of Bangladesh, a diamond, a Christmas tree, a butterfly, a rabbit, a moon, a circle, a rocket, a turtle, a crown, an owl, a big arrow, a mushroom, a plus, a snowman, an hourglass or a ring.",
     )
 
-    /** Where the board's squares are in a [side] px square: their size, and the top left corner of the squares (with room for the board's rim). */
-    internal fun fit(side: Float, level: ArrowsLevel): Triple<Float, Float, Float> {
-        val cell = min(side / (level.width + 0.9f), side / (level.height + 0.9f))
-        return Triple(cell, (side - cell * level.width) / 2f, (side - cell * level.height) / 2f)
+    /**
+     * Where the board's squares are in a [width] × [height] px area: their size, and the top left corner of the squares
+     * (with room for the board's rim). The board takes the whole area, not just a square, so a board taller than it is
+     * wide still spans the screen.
+     */
+    internal fun fit(width: Float, height: Float, level: ArrowsLevel): Triple<Float, Float, Float> {
+        val cell = min(width / (level.width + 0.9f), height / (level.height + 0.9f))
+        return Triple(cell, (width - cell * level.width) / 2f, (height - cell * level.height) / 2f)
     }
 
     @Composable
@@ -164,6 +184,8 @@ object ArrowOutGame {
         val difficulty = difficulty(prefs)
         val grid = prefs?.get(GRID) == "on"
         val colourful = prefs?.get(COLOURS) != "plain"
+        val boardSize = boardSize(prefs)
+        val full = boardSize == BoardSize.Full
         val haptics = rememberGameHaptics()
         var showSettings by rememberSaveable { mutableStateOf(false) }
         var showLevels by rememberSaveable { mutableStateOf(false) }
@@ -213,12 +235,14 @@ object ArrowOutGame {
                 onRestart = vm::retry,
                 onExit = onExit,
                 save = GameSave(ID, vm::snapshot),
+                fullBleed = full,
                 actions = {
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
                 },
                 hint = when {
                     game == null || game.over -> null
                     ui.hint != null -> "The glowing arrow can go now."
+                !game.started && game.level.shape != ArrowsShape.Square -> "${game.level.shape.phrase.replaceFirstChar { it.uppercase() }}! Tap an arrow whose way out is clear."
                     else -> "Tap an arrow whose way out is clear."
                 },
                 stats = {
@@ -230,6 +254,7 @@ object ArrowOutGame {
                     }
                 },
                 controls = {
+                    if (full) Spacer(Modifier.height(6.dp))
                     when {
                         game == null -> Unit
                         game.won -> Cleared(game, accent, onReplay = vm::retry, onNext = { vm.play(game.level.difficulty, game.level.number + 1) })
@@ -241,9 +266,25 @@ object ArrowOutGame {
                             onLevels = { showLevels = true },
                         )
                     }
+                    if (full) Spacer(Modifier.height(8.dp))
                 },
             ) { side ->
-                if (game != null) ArrowsBoard(game, ui, grid, colourful, accent, side, onTap = vm::tap)
+                when {
+                    game == null -> Unit
+                    boardSize == BoardSize.Normal -> ArrowsBoard(game, ui, grid, colourful, accent, side, side, onTap = vm::tap)
+                    // Big: the whole space between the buttons, a little into the side margins (only the board's rim
+                    // reaches them), rather than a square: most boards are taller than they are wide.
+                    boardSize == BoardSize.Big ->
+                        BoxWithConstraints(Modifier.fillMaxSize().spreadSideways(BOARD_SPREAD), contentAlignment = Alignment.Center) {
+                            ArrowsBoard(game, ui, grid, colourful, accent, minOf(maxWidth, 720.dp), minOf(maxHeight, 900.dp), onTap = vm::tap)
+                        }
+                    else -> Column(Modifier.fillMaxSize()) {
+                        SlimStats(game, accent)
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            ArrowsBoard(game, ui, grid, colourful, accent, minOf(maxWidth, 900.dp), minOf(maxHeight, 1200.dp), onTap = vm::tap)
+                        }
+                    }
+                }
             }
             if (game?.won == true) ConfettiOverlay(ui.round to game.level)
         }
@@ -281,6 +322,13 @@ object ArrowOutGame {
                 )
                 SettingChoiceRow("Arrows", listOf("COLOUR", "PLAIN"), if (colourful) 0 else 1, { save(COLOURS, if (it == 0) "colour" else "plain") })
                 SettingChoiceRow("Grid", listOf("ON", "OFF"), if (grid) 0 else 1, { save(GRID, if (it == 0) "on" else "off") })
+                SettingChoiceRow(
+                    "Board size",
+                    BoardSize.entries.map { it.label },
+                    boardSize.ordinal,
+                    { save(BOARD, BoardSize.entries[it].key) },
+                    note = "Full fills the screen edge to edge, with the level and hearts on one slim line.",
+                )
                 SettingSection("Sound")
                 SoundSettingRows(
                     sound = soundPrefs.copy(volume = volume),
@@ -306,6 +354,43 @@ private fun heart(w: Float, h: Float) = Path().apply {
 }
 
 /** The hearts left, each emptying with a little pop when it is lost. */
+/** The level, arrows left and hearts on one slim line, with the progress under it: the stats for a full-screen board. */
+@Composable
+private fun SlimStats(game: ArrowsState, accent: Color) {
+    val heart = with(LocalDensity.current) { 18.sp.toDp() }
+    val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("arrows_slim_stats")) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Text(
+                "${game.level.difficulty.label} ${game.level.number}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                modifier = Modifier.semantics { contentDescription = "${game.level.difficulty.label} level ${game.level.number}" },
+            )
+            Text(
+                "  ·  ${game.left} left",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = "${game.hearts} of ${ArrowsRules.HEARTS} hearts left" },
+            ) {
+                repeat(ArrowsRules.HEARTS) { i ->
+                    Canvas(Modifier.size(heart)) {
+                        val p = heart(size.width, size.height)
+                        if (i < game.hearts) drawPath(p, HeartRed)
+                        drawPath(p, if (i < game.hearts) HeartRed else outline, style = Stroke(width = size.width * 0.08f))
+                    }
+                }
+            }
+        }
+        ProgressStrip(game.level.arrows.size - game.left, game.level.arrows.size, accent)
+    }
+}
+
 @Composable
 private fun HeartsChip(hearts: Int) {
     val reduced = LocalReducedMotion.current
@@ -485,6 +570,20 @@ private fun OutOfHearts(accent: Color, onRetry: () -> Unit) {
     }
 }
 
+/** A small picture of a board [shape], square by square. */
+@Composable
+private fun MiniShape(shape: ArrowsShape, color: Color, modifier: Modifier = Modifier) {
+    // The picture's own board, as Normal plays it, fitted into a small box.
+    val (w, h, open) = remember(shape) { ArrowsRules.board(ArrowsDifficulty.Normal, ArrowsDifficulty.Normal.shapeEvery, shape) }
+    val cell = 20f / maxOf(w, h)
+    Canvas(modifier.size(width = (cell * w).dp, height = (cell * h).dp)) {
+        val c = size.width / w
+        for (i in open.indices) if (open[i]) {
+            drawRect(color, androidx.compose.ui.geometry.Offset((i % w) * c, (i / w) * c), androidx.compose.ui.geometry.Size(c * 0.86f, c * 0.86f))
+        }
+    }
+}
+
 /** Every level cleared at a difficulty, with its stars, the next one to play, and a couple still locked. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -499,8 +598,9 @@ private fun LevelPicker(
     val next = ArrowOutGame.nextLevel(prefs, shown)
     GameSettingsDialog(onDismiss = onDismiss, title = "Levels") {
         SettingChoiceRow("Difficulty", ArrowsDifficulty.entries.map { it.label.uppercase() }, shown.ordinal, { shown = ArrowsDifficulty.entries[it] })
+        val found = (1 until next).map { ArrowsRules.shapeOf(shown, it) }.filter { it != ArrowsShape.Square }.toSet().size
         Text(
-            "${next - 1} cleared  ·  ★ ${ArrowOutGame.totalStars(prefs, shown)} of ${(next - 1) * 3}",
+            "${next - 1} cleared  ·  ★ ${ArrowOutGame.totalStars(prefs, shown)} of ${(next - 1) * 3}  ·  shapes $found of ${ArrowsRules.shapeCycle.size}",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -528,18 +628,19 @@ private fun LevelPicker(
                     border = BorderStroke(if (here) 2.dp else 1.dp, if (here) GamePanelColors.Gold else GamePanelColors.Edge),
                     modifier = Modifier
                         .width(64.dp)
-                        .heightIn(min = 64.dp)
+                        .heightIn(min = 82.dp)
                         .testTag("arrows_level_$n")
                         .semantics {
                             role = Role.Button
+                            val shaped = if (shape != ArrowsShape.Square) ", ${shape.phrase}" else ""
                             contentDescription = when {
-                                !open -> "Level $n, locked"
-                                n == next -> "Level $n, next to play"
-                                else -> "Level $n, $stars of 3 stars"
+                                !open -> "Level $n$shaped, locked"
+                                n == next -> "Level $n$shaped, next to play"
+                                else -> "Level $n$shaped, $stars of 3 stars"
                             }
                         },
                 ) {
-                    Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.padding(vertical = 6.dp).heightIn(min = 70.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (open) {
                             Text(n.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (n == next) GamePanelColors.Gold else Color.White)
                             if (n < next) {
@@ -551,23 +652,26 @@ private fun LevelPicker(
                             } else {
                                 Text("PLAY", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = GamePanelColors.Gold)
                             }
-                            if (shape != ArrowsShape.Square) {
-                                Text(
-                                    when (shape) {
-                                        ArrowsShape.Heart -> "♥"
-                                        ArrowsShape.Diamond -> "◆"
-                                        else -> "●"
-                                    },
-                                    fontSize = 10.sp,
-                                    color = Color.White.copy(alpha = 0.5f),
-                                )
-                            }
+                            if (shape != ArrowsShape.Square) MiniShape(shape, Color.White.copy(alpha = 0.6f), Modifier.padding(top = 3.dp))
                         } else {
                             Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
+                            // A peek at the shape to come.
+                            if (shape != ArrowsShape.Square) MiniShape(shape, Color.White.copy(alpha = 0.3f), Modifier.padding(top = 3.dp))
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** How far the board may reach into the screen's side margins: less than its rim, so every square stays inside them. */
+private val BOARD_SPREAD = 8.dp
+
+/** Lays the content out [extra] wider on each side than the space it is given, centred on it. */
+private fun Modifier.spreadSideways(extra: Dp) = layout { measurable, constraints ->
+    val e = if (constraints.hasBoundedWidth) extra.roundToPx() else 0
+    val wide = constraints.maxWidth + e * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-e, 0) }
 }
