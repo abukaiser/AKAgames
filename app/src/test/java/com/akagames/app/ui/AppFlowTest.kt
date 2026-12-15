@@ -259,7 +259,10 @@ class AppFlowTest {
         while (!compose.hasText("Crashed", substring = true) && waited < 120_000) {
             compose.advance(500); waited += 500
         }
-        assertTrue(compose.hasText("Crashed", substring = true))
+        assertTrue(
+            "No crash after ${waited / 1000} s of driving: ${compose.onNodeWithTag("racer_road").description()}",
+            compose.hasText("Crashed", substring = true),
+        )
         compose.onNodeWithText("Menu").performClick()
         compose.waitForTag("racer_hub")
         backToLibraryViaHeader()
