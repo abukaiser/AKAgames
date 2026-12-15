@@ -212,6 +212,10 @@ class SavedGamesTest {
         assertFalse(again.resume(values + ("gone" to "9999")))
         assertFalse(again.resume(values + ("hearts" to "0")))
         assertFalse(again.resume(values + ("difficulty" to "Silly")))
+        // A save from before the levels were made harder starts that level afresh.
+        val old = ArrowsViewModel(FakeRecordStore())
+        assertTrue(old.resume(values - "maker"))
+        assertEquals(ArrowsRules.start(ArrowsDifficulty.Hard, 4), old.state.value.game)
         advanceUntilIdle()
     }
 }

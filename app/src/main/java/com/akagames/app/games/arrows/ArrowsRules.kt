@@ -33,10 +33,14 @@ enum class ArrowsDifficulty(
     val maxLength: Int, val turns: Float,
     /** Every this many levels the board takes a shape. */
     val shapeEvery: Int,
+    /** How many times every arrow is tried the other way round, to make the level harder. */
+    val harden: Int,
+    /** How many boards are packed for a level, keeping the hardest. */
+    val tries: Int,
 ) {
-    Easy("Easy", 5, 6, 7, 9, 4, 4, 0.25f, 4),
-    Normal("Normal", 7, 9, 9, 12, 5, 7, 0.35f, 3),
-    Hard("Hard", 9, 11, 12, 16, 5, 11, 0.42f, 3),
+    Easy("Easy", 5, 6, 7, 9, 4, 4, 0.25f, 4, 1, 2),
+    Normal("Normal", 7, 9, 9, 12, 5, 6, 0.35f, 3, 2, 4),
+    Hard("Hard", 9, 12, 12, 16, 4, 7, 0.45f, 3, 3, 8),
 }
 
 /**
@@ -414,7 +418,12 @@ object ArrowsRules {
         val shape = shapeOf(d, number)
         val (w, h, open) = board(d, number, shape)
         val random = Random(number * 7_919 + d.ordinal * 104_729 + 17)
-        return ArrowsLevel(d, number, w, h, shape, open, pack(w, h, open, d, random))
+        // The hardest of a few packings: the most rounds to clear, then the fewest arrows free at the start.
+        val arrows = List(d.tries) { pack(w, h, open, d, random) }.maxBy { a ->
+            val (rounds, free) = rounds(a.map { it.cells }, w, h)!!
+            rounds * 1_000 - free
+        }
+        return ArrowsLevel(d, number, w, h, shape, open, arrows)
     }
 
     /**
@@ -500,6 +509,50 @@ object ArrowsRules {
             for (c in paths[blocking]) owner[c] = -1
             paths[blocking].clear()
         }
-        return paths.filter { it.isNotEmpty() }.mapIndexed { id, path -> Arrow(id, path) }
+        val kept = paths.filter { it.isNotEmpty() }
+        harden(kept, w, h, d.harden, random)
+        return kept.mapIndexed { id, path -> Arrow(id, path) }
+    }
+
+    /**
+     * How hard [paths] are to clear: how many rounds it takes if every arrow that can leave does so at
+     * once, and how many can leave at the start; null if the board gets stuck. Like [pack], an arrow's
+     * way must be clear of its own body too, which is stricter than the game, so a board that clears
+     * here always clears in play.
+     */
+    internal fun rounds(paths: List<List<Int>>, w: Int, h: Int): Pair<Int, Int>? {
+        val owner = IntArray(w * h) { -1 }
+        paths.forEachIndexed { i, p -> for (c in p) owner[c] = i }
+        val ways = paths.mapIndexed { i, p -> ahead(Arrow(i, p), w, h) }
+        val left = paths.indices.toMutableList()
+        var rounds = 0
+        var first = -1
+        while (left.isNotEmpty()) {
+            val go = left.filter { i -> ways[i].none { owner[it] >= 0 } }
+            if (go.isEmpty()) return null
+            if (first < 0) first = go.size
+            for (i in go) for (c in paths[i]) owner[c] = -1
+            left -= go.toSet()
+            rounds++
+        }
+        return rounds to first
+    }
+
+    /**
+     * Makes a level harder by turning arrows round, one at a time, [passes] times over: a turn is kept
+     * when the board still clears and takes more rounds to clear, or as many with fewer arrows free at
+     * the start. More rounds means longer chains of arrows waiting on each other, so fewer can go at
+     * any moment and more of them bump.
+     */
+    private fun harden(paths: List<MutableList<Int>>, w: Int, h: Int, passes: Int, random: Random) {
+        var best = rounds(paths, w, h) ?: return
+        repeat(passes) {
+            for (i in paths.indices.shuffled(random)) {
+                paths[i].reverse()
+                val now = rounds(paths, w, h)
+                if (now != null && (now.first > best.first || (now.first == best.first && now.second < best.second))) best = now
+                else paths[i].reverse()
+            }
+        }
     }
 }

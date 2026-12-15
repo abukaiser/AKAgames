@@ -98,6 +98,28 @@ class ArrowsRulesTest {
         }
     }
 
+    @Test fun levelsAreHardAndHarderUpTheDifficulties() {
+        // Over the first 30 levels: few arrows free at the start, and long chains of arrows waiting on each other
+        // (rounds to clear if every free arrow left at once), longer from Easy to Hard.
+        val rounds = ArrowsDifficulty.entries.associateWith { d ->
+            var free = 0.0
+            var total = 0.0
+            for (n in 1..30) {
+                val level = ArrowsRules.level(d, n)
+                val (r, f) = ArrowsRules.rounds(level.arrows.map { it.cells }, level.width, level.height)!!
+                free += f.toDouble() / level.arrows.size
+                total += r
+            }
+            assertTrue("$d ${free / 30}", free / 30 < 0.25)
+            total / 30
+        }
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) >= 8)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) >= 11)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Hard) >= 17)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) < rounds.getValue(ArrowsDifficulty.Normal))
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) < rounds.getValue(ArrowsDifficulty.Hard))
+    }
+
     @Test fun picturesLookLikeWhatTheyAre() {
         fun board(shape: ArrowsShape) = ArrowsRules.board(ArrowsDifficulty.Normal, 1, shape)
         fun row(shape: ArrowsShape, y: Int) = board(shape).let { (w, _, open) -> (0 until w).count { open[y * w + it] } }
