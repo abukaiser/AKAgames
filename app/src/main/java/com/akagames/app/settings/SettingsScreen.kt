@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Update
@@ -95,6 +96,7 @@ import com.akagames.app.ui.AppLogo
 import com.akagames.app.ui.MenuRoutes
 import com.akagames.app.ui.SettingsSection
 import com.akagames.app.ui.appContainer
+import com.akagames.app.ui.updates.SendAppDialog
 import com.akagames.app.ui.updates.UpdateDialog
 import com.akagames.app.ui.updates.UpdateState
 import com.akagames.app.ui.updates.UpdateViewModel
@@ -138,6 +140,7 @@ fun SettingsScreen(
         when (updateDialog) {
             "check" -> UpdateDialog(updates) { updateDialog = null }
             "history" -> VersionHistoryDialog(updates) { updateDialog = null }
+            "send" -> SendAppDialog(updates) { updateDialog = null }
         }
     }
 
@@ -284,6 +287,10 @@ fun SettingsScreen(
                                 RowDivider()
                                 NavRow(Icons.Filled.History, "Version history", "What changed in each version") {
                                     updateDialog = "history"
+                                }
+                                RowDivider()
+                                NavRow(Icons.Filled.Share, "Send the App", "Share a download link by WhatsApp, e-mail and more") {
+                                    updateDialog = "send"
                                 }
                             }
                         }

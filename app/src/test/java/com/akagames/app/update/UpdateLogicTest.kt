@@ -88,4 +88,23 @@ class UpdateLogicTest {
         assertFalse(UpdateLogic.signedBySomeoneElse(mine, emptySet()))
         assertFalse(UpdateLogic.signedBySomeoneElse(emptySet(), setOf("attacker")))
     }
+
+    @Test fun sendTheAppNeedsThePassword() {
+        assertTrue(UpdateLogic.isSendAppPassword("5220"))
+        assertTrue(UpdateLogic.isSendAppPassword(" 5220 "))
+        assertFalse(UpdateLogic.isSendAppPassword(""))
+        assertFalse(UpdateLogic.isSendAppPassword("522"))
+        assertFalse(UpdateLogic.isSendAppPassword("52200"))
+        assertFalse(UpdateLogic.isSendAppPassword("0000"))
+    }
+
+    @Test fun sendTheAppMessageCarriesTheLink() {
+        val url = "https://github.com/abukaiser/AKAgames-releases/releases/download/v1.2.0/AKAgames-1.2.0.apk"
+        val message = UpdateLogic.sendAppMessage(url)
+        assertEquals("Android App Installation Link", UpdateLogic.SEND_APP_SUBJECT)
+        assertTrue(message.startsWith("Hello,\n\nYou have been invited to install our Android application."))
+        assertTrue(message.contains("download the latest available version of our Android application:\n\n$url\n\n"))
+        assertTrue(message.contains("After downloading, open the APK file and follow the Android installation instructions."))
+        assertTrue(message.endsWith("Thank you."))
+    }
 }

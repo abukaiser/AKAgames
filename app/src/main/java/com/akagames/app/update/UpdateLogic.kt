@@ -107,6 +107,32 @@ object UpdateLogic {
     fun signedBySomeoneElse(installed: Set<String>, downloaded: Set<String>): Boolean =
         installed.isNotEmpty() && downloaded.isNotEmpty() && downloaded.none { it in installed }
 
+    /**
+     * Settings > Updates > Send the App asks for this before it shares a download link. It keeps the
+     * option from being used by accident; it is not a secret, since it ships inside the app.
+     */
+    const val SEND_APP_PASSWORD = "5220"
+
+    fun isSendAppPassword(input: String): Boolean = input.trim() == SEND_APP_PASSWORD
+
+    /** Subject of the shared message; e-mail apps use it, chat apps such as WhatsApp ignore it. */
+    const val SEND_APP_SUBJECT = "Android App Installation Link"
+
+    /** The shared message, with [apkUrl] (the latest release's APK) as its link. */
+    fun sendAppMessage(apkUrl: String): String = """
+        Hello,
+
+        You have been invited to install our Android application.
+
+        Please click the link below to download the latest available version of our Android application:
+
+        $apkUrl
+
+        After downloading, open the APK file and follow the Android installation instructions.
+
+        Thank you.
+    """.trimIndent()
+
     /** "1.4 MB" or "820 KB". */
     fun formatSize(bytes: Long): String =
         if (bytes >= 1_048_576) String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
