@@ -36,14 +36,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Basic caching: the open-source provider on GitHub's own cache, as before v6.
+      # (v6's default "enhanced" provider is a proprietary caching service.)
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Read app version
         id: version
@@ -87,7 +91,7 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: app/build/reports/
@@ -159,7 +163,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AKAgames-${{ steps.version.outputs.name }}
           path: dist/

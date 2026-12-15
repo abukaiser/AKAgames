@@ -1,3 +1,6 @@
+## 1.1.41
+- Spades' How to play now has a step-by-step guide to playing with friends: what you need, hosting a table and seating everyone, joining from another phone, playing together, and what to do if a phone can't find or reach the table.
+
 ## 1.1.40
 - Play Spades with friends: up to four people, each on their own phone, on the same Wi-Fi. No Wi-Fi? Turn on one phone's hotspot and connect the others to it. On the player selection, tap Play with friends. One person hosts a table; the others join it from the list of tables nearby, or by typing the address on the host's screen. The host seats everyone: your partner sits opposite you, your opponents left and right, and empty seats get computer players. Every phone shows its own player at the bottom with only its own cards. If a phone drops out, a computer player takes its seat until it joins again. Everyone needs this version of AKAgames.
 - Fixed: a Spades game saved right after a trick or at the end of a hand couldn't be continued.

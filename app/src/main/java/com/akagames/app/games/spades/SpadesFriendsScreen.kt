@@ -65,14 +65,8 @@ import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.SettingLinkRow
 
-/** The rules shown in How to play while playing with friends. */
-private val friendsRules = listOf(
-    "Everyone needs AKAgames on their own phone, the same version, and to be on the same Wi-Fi. No Wi-Fi? Turn on one phone's hotspot and connect the others to it.",
-    "One person taps Host a table. The others tap Join a table and pick it from the list, or type the address shown on the host's screen.",
-    "The host taps a seat to put a friend there. Your partner sits opposite you, at the top; your opponents sit left and right. Empty seats get computer players.",
-    "Everyone sees their own cards at the bottom, and only their own. The host deals each new hand.",
-    "If a phone drops out, a computer player takes over its seat until it joins again.",
-) + SpadesGame.rules.drop(1).dropLast(1)
+/** How to play while playing with friends: the guide first, then the rules of the game. */
+private val friendsRules = SpadesGame.friendsGuide + listOf("# The rules of Spades") + SpadesGame.gameRules
 
 private enum class FriendsSheet { Menu, Settings, Rules, Name }
 

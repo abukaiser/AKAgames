@@ -112,6 +112,23 @@ class SpadesFriendsFlowTest {
         until("Sam to hear") { received.any { it is SpadesMsg.Closed } }
     }
 
+    @Test fun howToPlayExplainsPlayingWithFriends() {
+        compose.openGameFromLibrary("spades", grid = true)
+        compose.waitForTag("spades_lobby")
+        compose.onNodeWithContentDescription("How to play").performClick()
+        compose.onNodeWithText("Host a table").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tap HOST A TABLE. Your table's address appears at the top", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("If something goes wrong").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+        // The friends screens open the same guide.
+        compose.onNodeWithTag("spades_friends").performScrollTo().performClick()
+        compose.waitForTag("spades_friends_choose")
+        compose.onNodeWithContentDescription("How to play").performClick()
+        compose.onNodeWithText("Join a table").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("The rules of Spades").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+    }
+
     @Test fun joiningChecksTheAddress() {
         openFriends()
         compose.onNodeWithTag("spades_join").performClick()
