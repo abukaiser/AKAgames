@@ -36,8 +36,8 @@ android {
         applicationId = providers.gradleProperty("akagames.applicationId").getOrElse("com.akagames.app")
         minSdk = 26
         targetSdk = 35
-        versionCode = 60
-        versionName = "1.1.41"
+        versionCode = 61
+        versionName = "1.1.42"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Filament's native libraries, for phones only: 64- and 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
