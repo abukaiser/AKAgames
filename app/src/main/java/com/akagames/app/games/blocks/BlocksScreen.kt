@@ -138,6 +138,8 @@ object BlockEscapeGame {
         val starCount = BlocksLevels.all.sumOf { stars(prefs, it) }
 
         // A solved level saves its stars and fewest moves, and the number of levels solved is the record.
+        // The saving runs in the app's background scope: this effect restarts as soon as the next
+        // level opens, and a save it ran itself would be cancelled half-way.
         LaunchedEffect(game?.isSolved, game?.level) {
             val g = game ?: return@LaunchedEffect
             if (!g.isSolved) return@LaunchedEffect
@@ -146,10 +148,12 @@ object BlockEscapeGame {
             val earned = BlocksRules.stars(g.moves, g.level.minMoves)
             val old = prefs[starsKey(i)]?.toIntOrNull() ?: 0
             val oldMoves = prefs[movesKey(i)]?.toIntOrNull()
-            if (earned > old) container.gamePrefs.set(ID, starsKey(i), earned.toString())
-            if (oldMoves == null || g.moves < oldMoves) container.gamePrefs.set(ID, movesKey(i), g.moves.toString())
             val solved = solvedCount + if (old == 0) 1 else 0
-            container.records.submitResult(ID, solved, ScoreDirection.HigherIsBetter)
+            container.background.launch {
+                if (earned > old) container.gamePrefs.set(ID, starsKey(i), earned.toString())
+                if (oldMoves == null || g.moves < oldMoves) container.gamePrefs.set(ID, movesKey(i), g.moves.toString())
+                container.records.submitResult(ID, solved, ScoreDirection.HigherIsBetter)
+            }
         }
         // A knock for every slide.
         val lastMoves = remember { intArrayOf(-1) }
