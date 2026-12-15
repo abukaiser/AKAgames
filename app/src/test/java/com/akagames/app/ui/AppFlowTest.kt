@@ -304,6 +304,18 @@ class AppFlowTest {
         backToLibraryViaHeader()
     }
 
+    /** Holds the settings store's write lock for [ms], so the next writes wait, like on a slow phone. */
+    @Suppress("UNCHECKED_CAST")
+    private fun holdStorageBusy(ms: Long) {
+        val field = container.gamePrefs.javaClass.getDeclaredField("dataStore").apply { isAccessible = true }
+        val store = field.get(container.gamePrefs) as androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
+        val started = java.util.concurrent.CountDownLatch(1)
+        Thread {
+            runBlocking { store.updateData { started.countDown(); Thread.sleep(ms); it } }
+        }.start()
+        started.await()
+    }
+
     @Test fun blockEscapeLevelCanBeSolvedByDragging() {
         compose.openGameFromLibrary("blocks", grid = true)
         compose.onNodeWithTag("blocks_levels").assertIsDisplayed()
@@ -313,7 +325,12 @@ class AppFlowTest {
         var blocks = BlocksRules.parse(level.layout)
         val boardWidth = compose.onNodeWithTag("blocks_board").fetchSemanticsNode().size.width
         val cell = boardWidth * 0.88f / BlocksRules.N
-        for ((id, to) in BlocksRules.solve(blocks)!!) {
+        val solution = BlocksRules.solve(blocks)!!
+        for ((n, step) in solution.withIndex()) {
+            val (id, to) = step
+            // Before the winning move, keep storage busy for a moment (as on a slow phone), so
+            // the level is still being saved when Next is tapped.
+            if (n == solution.lastIndex) holdStorageBusy(1_500)
             val b = blocks.first { it.id == id }
             val d = (to - b.position) * cell
             compose.onNodeWithTag("block_$id").performTouchInput {
@@ -321,16 +338,18 @@ class AppFlowTest {
                 repeat(10) { moveBy(if (b.horizontal) Offset(d / 10, 0f) else Offset(0f, d / 10)) }
                 up()
             }
-            compose.advance(300)
+            compose.waitForIdle()
             blocks = blocks.map { if (it.id == id) it.movedTo(to) else it }
         }
         assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Solved"))
+        // Straight on to the next level, without waiting: the solved level is still saved.
         compose.waitForTag("blocks_next")
         compose.onNodeWithTag("blocks_next").performClick()
         compose.advance(500)
         assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Beginner level 2"))
-        // The solved count is recorded as the best.
+        // The solved count is recorded as the best, and the level keeps its stars.
         compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
+        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("blocks").first() }.keys.any { it.startsWith("stars") } }
     }
 
     @Test fun arrowOutBoardSizeSettingGrowsTheBoard() {
@@ -379,16 +398,20 @@ class AppFlowTest {
         // Then every arrow, each as its way comes clear.
         while (!game.won) {
             val a = ArrowsRules.free(game)!!
+            // Before the last arrow, keep storage busy (as on a slow phone), so the level is still
+            // being saved when Next is tapped.
+            if (game.arrows.size == 1) holdStorageBusy(1_500)
             tapCell(a.cells.first())
             game = ArrowsRules.tap(game, a.cells.first()).state
         }
         compose.advance(800)
         assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Cleared"))
-        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["arrows"] == 1 }
         compose.waitForTag("arrows_next")
         compose.onNodeWithTag("arrows_next").performClick()
         compose.advance(500)
         assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 2"))
+        // Moving on at once still saves the cleared level and the record.
+        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["arrows"] == 1 }
         // Level 1 is in the list with its stars (two: one bump), and can be played again.
         compose.onNodeWithTag("arrows_levels").performClick()
         compose.waitForTag("arrows_level_1")
