@@ -21,6 +21,8 @@ data class ArrowsUi(
     val hint: Int? = null,
     val last: ArrowTap? = null,
     val taps: Int = 0,
+    /** Counts the levels started, so a level played again draws itself in again. */
+    val round: Int = 0,
 )
 
 class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
@@ -35,7 +37,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
     /** Starts level [number] of [difficulty] afresh. */
     fun play(difficulty: ArrowsDifficulty, number: Int) {
         hintJob?.cancel()
-        _state.update { ArrowsUi(ArrowsRules.start(difficulty, number.coerceAtLeast(1)), taps = it.taps) }
+        _state.update { ArrowsUi(ArrowsRules.start(difficulty, number.coerceAtLeast(1)), taps = it.taps, round = it.round + 1) }
     }
 
     /** Opens the level to play, unless one is already open. */
@@ -95,7 +97,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
         val start = ArrowsRules.start(d, number)
         if (gone.any { id -> start.level.arrows.none { it.id == id } }) return false
         hintJob?.cancel()
-        _state.update { ArrowsUi(start.copy(gone = gone, hearts = hearts, hintsLeft = hints), taps = it.taps) }
+        _state.update { ArrowsUi(start.copy(gone = gone, hearts = hearts, hintsLeft = hints), taps = it.taps, round = it.round + 1) }
         return true
     }
 

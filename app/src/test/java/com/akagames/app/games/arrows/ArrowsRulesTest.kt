@@ -103,4 +103,43 @@ class ArrowsRulesTest {
         assertFalse(s.won)
         assertTrue(clear(s).won)
     }
+
+    @Test fun arrowsSideBySideNeverShareAColour() {
+        for (d in ArrowsDifficulty.entries) for (n in 1..40) {
+            val level = ArrowsRules.level(d, n)
+            val colour = ArrowsLook.colours(level)
+            val owner = IntArray(level.width * level.height) { -1 }
+            level.arrows.forEach { a -> a.cells.forEach { owner[it] = a.id } }
+            for (a in level.arrows) {
+                assertTrue(colour[a.id] in ArrowsLook.Dark.indices)
+                for (c in a.cells) {
+                    val x = c % level.width
+                    val y = c / level.width
+                    for ((nx, ny) in listOf(x + 1 to y, x to y + 1)) {
+                        if (nx >= level.width || ny >= level.height) continue
+                        val o = owner[ny * level.width + nx]
+                        if (o >= 0 && o != a.id) assertTrue("$d $n: arrows ${a.id} and $o touch in one colour", colour[o] != colour[a.id])
+                    }
+                }
+            }
+            // Plenty of colours are used, not just two.
+            assertTrue("$d $n", colour.toSet().size >= minOf(5, level.arrows.size))
+        }
+    }
+
+    @Test fun everyHeartLeftIsAStar() {
+        assertEquals(3, ArrowOutGame.starsFor(3))
+        assertEquals(2, ArrowOutGame.starsFor(2))
+        assertEquals(1, ArrowOutGame.starsFor(1))
+        val prefs = mapOf(
+            ArrowOutGame.levelKey(ArrowsDifficulty.Easy) to "4",
+            ArrowOutGame.starsKey(ArrowsDifficulty.Easy, 1) to "3",
+            ArrowOutGame.starsKey(ArrowsDifficulty.Easy, 2) to "1",
+            ArrowOutGame.starsKey(ArrowsDifficulty.Easy, 3) to "2",
+            ArrowOutGame.starsKey(ArrowsDifficulty.Easy, 9) to "3",
+        )
+        assertEquals(6, ArrowOutGame.totalStars(prefs, ArrowsDifficulty.Easy))
+        assertEquals(0, ArrowOutGame.totalStars(prefs, ArrowsDifficulty.Hard))
+        assertEquals(3, ArrowOutGame.cleared(prefs))
+    }
 }
