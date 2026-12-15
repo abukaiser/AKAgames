@@ -1,3 +1,7 @@
+## 1.1.40
+- Play Spades with friends: up to four people, each on their own phone, on the same Wi-Fi. No Wi-Fi? Turn on one phone's hotspot and connect the others to it. On the player selection, tap Play with friends. One person hosts a table; the others join it from the list of tables nearby, or by typing the address on the host's screen. The host seats everyone: your partner sits opposite you, your opponents left and right, and empty seats get computer players. Every phone shows its own player at the bottom with only its own cards. If a phone drops out, a computer player takes its seat until it joins again. Everyone needs this version of AKAgames.
+- Fixed: a Spades game saved right after a trick or at the end of a hand couldn't be continued.
+
 ## 1.1.39
 - Arrow Out is harder at every difficulty: arrows are packed so more of them wait on each other, so far fewer can leave at once and you need to look ahead. On Hard only about 1 arrow in 7 can go at the start, and the boards start bigger with more arrows. Every level can still be cleared, and your stars and levels are kept.
 

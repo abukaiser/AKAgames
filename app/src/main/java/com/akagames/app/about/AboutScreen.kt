@@ -171,7 +171,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Eight games in one small, free app. Every game works offline, with no account, ads or tracking. " +
-                            "The internet is used only when you tap Check for updates.",
+                            "The internet is used only when you tap Check for updates; Spades with friends talks only to phones on your Wi-Fi.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.widthIn(max = 560.dp),
@@ -241,7 +241,8 @@ fun AboutScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "Your scores and settings stay on this phone. No ads, no analytics, no account needed, and nothing is ever uploaded. " +
-                                "The internet is used only for Settings › Updates › Check for updates, when you tap it.",
+                                "The internet is used only for Settings › Updates › Check for updates, when you tap it. " +
+                                "Spades › Play with friends connects only to phones on the same Wi-Fi or hotspot, and sends only the game.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(12.dp))
