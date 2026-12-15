@@ -302,9 +302,24 @@ fun GameScaffold(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     howToPlay.forEach { rule ->
-                        Row {
-                            Text("•  ", color = accent, style = MaterialTheme.typography.bodyMedium)
-                            Text(rule, style = MaterialTheme.typography.bodyMedium)
+                        val step = HELP_STEP.find(rule)
+                        when {
+                            // "# Title" starts a section.
+                            rule.startsWith("# ") -> Text(
+                                rule.removePrefix("# "),
+                                color = accent,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                            )
+                            // "1. Do this" is a numbered step.
+                            step != null -> Row {
+                                Text("${step.groupValues[1]}.  ", color = accent, style = MaterialTheme.typography.bodyMedium)
+                                Text(rule.substring(step.range.last + 1), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            else -> Row {
+                                Text("•  ", color = accent, style = MaterialTheme.typography.bodyMedium)
+                                Text(rule, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -313,6 +328,9 @@ fun GameScaffold(
         )
     }
 }
+
+/** A numbered step in How to play: "1. " at the start of the line. */
+private val HELP_STEP = Regex("""^(\d{1,2})\. """)
 
 @Composable
 private fun GameHeader(

@@ -132,17 +132,54 @@ import java.util.UUID
 object SpadesGame {
     const val ID = "spades"
 
-    val rules = listOf(
-        "Pick your partner (North) and your two opponents (West and East) on the player selection screen. More stars mean a stronger player.",
+    /** The rules of the game itself, for both How to play screens. */
+    val gameRules = listOf(
         "Each hand, everyone bids how many of the 13 tricks they expect to win. Bid Nil to try to win none.",
         "Follow the suit that was led if you can. Otherwise play any card; spades are trump and beat every other suit.",
         "Spades can't be led until one has been played on another suit, unless you hold only spades (Rule settings can turn this off).",
         "Make your team's bid: 10 points per trick bid, plus 1 per extra trick (a bag). Miss it: lose 10 per trick bid.",
         "Every 10 bags costs 100 points. Nil scores 100 if you win no tricks and loses 100 if you win any.",
         "The first team to reach the target wins; a team at −200 loses.",
-        "Undo takes back your last bid or card. Menu has the settings (table, cards, computer players), stats and a new game.",
-        "Play with friends lets up to four people play together on the same Wi-Fi, each on their own phone.",
     )
+
+    /** The guide to playing with friends: what you need, hosting, joining, playing and what to do when it doesn't connect. */
+    val friendsGuide = listOf(
+        "# Play with friends: what you need",
+        "2 to 4 Android phones, each with AKAgames. Everyone needs the same version: on each phone, tap ⋮ › Updates › Check for updates.",
+        "All the phones on the same Wi-Fi. No Wi-Fi? The host turns on their phone's hotspot (in the phone's Settings) and the others connect to it. Mobile data isn't used.",
+        "# Host a table",
+        "1. On the player selection, tap Play with friends.",
+        "2. Check your name under Playing as; tap it to change it. Your friends see this name.",
+        "3. Tap HOST A TABLE. Your table's address appears at the top, for example 192.168.1.20.",
+        "4. Optional: tap Rule settings to choose the points to play to and the house rules, before you start.",
+        "5. As friends join, their names appear under \"Joined, waiting for a seat\".",
+        "6. Tap Change on a seat and choose Seat and their name. The seat at the top is your partner, opposite you; the seats left and right are your opponents. Change also moves a seated friend, gives the seat to a computer player, or leaves it empty.",
+        "7. Tap START. Empty seats get computer players, so 2 or 3 people can play too.",
+        "# Join a table",
+        "1. On the player selection, tap Play with friends, and check your name under Playing as.",
+        "2. Tap JOIN A TABLE.",
+        "3. Tap the host's table under Tables nearby. Not listed? Type the address shown on the host's screen and tap JOIN.",
+        "4. Wait while the host seats you and starts the game.",
+        "# Playing together",
+        "Every phone shows its own player at the bottom, with only its own cards, and its partner at the top. Bid and play when your name is lit in gold.",
+        "The host taps CONTINUE to deal each new hand. At the end of a game, the host chooses Rematch (same seats) or Lobby.",
+        "There's no Undo when playing with friends. Speech bubbles only come from computer players.",
+        "To stop, open Menu: a friend taps Leave the table; the host taps Close the table, which ends it for everyone.",
+        "# If something goes wrong",
+        "The table isn't listed: type the address from the host's screen instead. Some routers stop phones from finding each other; the host's hotspot always works.",
+        "\"Couldn't reach the table\": check that everyone is on the same Wi-Fi. Guest and public Wi-Fi networks often keep phones apart; use the host's hotspot.",
+        "\"Update AKAgames to join\": the phones have different versions. Update them all with Check for updates.",
+        "Connection lost: keep AKAgames open. The phone reconnects by itself, and a computer player plays your seat until you're back.",
+        "The host's phone runs the table: if the host closes AKAgames, the game ends for everyone. The screen stays on during a game so phones don't drop off the Wi-Fi.",
+    )
+
+    /** How to play on the player selection and at the table against the computer. */
+    val rules = listOf(
+        "# Playing against the computer",
+        "Pick your partner (North) and your two opponents (West and East) on the player selection screen. More stars mean a stronger player.",
+    ) + gameRules + listOf(
+        "Undo takes back your last bid or card. Menu has the settings (table, cards, computer players), stats and a new game.",
+    ) + friendsGuide
 
     private enum class Sheet { Menu, Settings, Stats, Rules, Name }
 
