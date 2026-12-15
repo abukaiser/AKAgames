@@ -205,11 +205,15 @@ object ArrowOutGame {
             val d = g.level.difficulty
             val n = g.level.number
             val earned = starsFor(g.hearts)
-            if (earned > stars(prefsNow, d, n)) container.gamePrefs.set(ID, starsKey(d, n), earned.toString())
-            if (nextLevel(prefsNow, d) < n + 1) {
-                container.gamePrefs.set(ID, levelKey(d), (n + 1).toString())
-                val total = cleared(prefsNow) + (n + 1 - nextLevel(prefsNow, d))
-                container.records.submitResult(ID, total, ScoreDirection.HigherIsBetter)
+            val p = prefsNow
+            // On the app's background scope, so moving on to the next level cannot cancel a write halfway.
+            container.background.launch {
+                if (earned > stars(p, d, n)) container.gamePrefs.set(ID, starsKey(d, n), earned.toString())
+                if (nextLevel(p, d) < n + 1) {
+                    container.gamePrefs.set(ID, levelKey(d), (n + 1).toString())
+                    val total = cleared(p) + (n + 1 - nextLevel(p, d))
+                    container.records.submitResult(ID, total, ScoreDirection.HigherIsBetter)
+                }
             }
         }
         // A whoosh for each arrow that leaves, a knock for each bump.
