@@ -1,3 +1,6 @@
+## 1.1.43
+- Send the App: share AKAgames with a friend. In Settings › Updates, tap Send the App, enter the password, then Share. Android's share menu opens with a link to the latest version, so you can send it by WhatsApp, e-mail or any other app. Your friend opens the link, downloads the app and installs it.
+
 ## 1.1.42
 - Fixed: in Block Escape and Arrow Out, tapping Next level (or leaving) right after finishing a level could lose that level's stars and your record, most often on slower phones. They're now always saved.
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.akagames.app.update.AppUpdater
 import com.akagames.app.update.ReleaseInfo
 import com.akagames.app.update.UpdateException
+import com.akagames.app.update.UpdateLogic
 import com.akagames.app.update.VersionNotes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,17 @@ sealed interface UpdateState {
     data class Failed(val message: String, val release: ReleaseInfo? = null) : UpdateState
 }
 
+/** Where "Send the App" is. Shown by [SendAppDialog]. */
+sealed interface SendAppState {
+    data object Idle : SendAppState
+    data object Fetching : SendAppState
+    /** The link was found: the dialog opens Android's share menu with [message], then calls [UpdateViewModel.sendAppShown]. */
+    data class Ready(val version: String, val message: String) : SendAppState
+    /** The share menu was opened with the link to [version]. */
+    data class Shared(val version: String) : SendAppState
+    data class Failed(val message: String) : SendAppState
+}
+
 /**
  * Activity-scoped state of the in-app update, so a download keeps running when Settings is
  * closed, and the "AKAgames was updated" notice after an update.
@@ -44,6 +56,52 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch(Dispatchers.IO) { _updatedTo.value = updater.checkWhetherUpdated() }
+    }
+
+    private val _sendApp = MutableStateFlow<SendAppState>(SendAppState.Idle)
+    val sendApp: StateFlow<SendAppState> = _sendApp
+    private var sendAppJob: Job? = null
+
+    /** Where Send the App finds the latest release: the same lookup as Check for updates. Tests replace it. */
+    internal var latestRelease: suspend () -> ReleaseInfo = { updater.fetchLatest() }
+
+    /**
+     * Looks up the latest release's APK link, as Check for updates does, and makes the message to
+     * share. Kept apart from the update [state], so it never disturbs a check or download.
+     */
+    fun prepareSendApp() {
+        if (_sendApp.value is SendAppState.Fetching) return
+        sendAppJob?.cancel()
+        _sendApp.value = SendAppState.Fetching
+        sendAppJob = viewModelScope.launch {
+            _sendApp.value = try {
+                val release = latestRelease()
+                val apk = release.apk ?: throw UpdateException(UpdateException.Reason.NO_APK)
+                if (!UpdateLogic.isTrustedUrl(apk.url)) throw UpdateException(UpdateException.Reason.UNTRUSTED)
+                SendAppState.Ready(release.version, UpdateLogic.sendAppMessage(apk.url))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SendAppState.Failed(sendAppFailure(e))
+            }
+        }
+    }
+
+    /** The share menu was opened ([opened]), or no app on the phone could share the link. */
+    fun sendAppShown(opened: Boolean) {
+        val s = _sendApp.value as? SendAppState.Ready ?: return
+        _sendApp.value = if (opened) SendAppState.Shared(s.version) else SendAppState.Failed("No app on this phone can share the link.")
+    }
+
+    fun dismissSendApp() {
+        sendAppJob?.cancel()
+        _sendApp.value = SendAppState.Idle
+    }
+
+    private fun sendAppFailure(e: Exception): String = when {
+        e is UpdateException && e.reason == UpdateException.Reason.NO_APK -> "The latest version has no app download to share."
+        e is UpdateException && e.reason == UpdateException.Reason.RATE_LIMITED -> "GitHub is limiting requests on this network right now. Try again on another network, or in an hour."
+        else -> failure(e).message
     }
 
     fun dismissUpdatedNotice() {
