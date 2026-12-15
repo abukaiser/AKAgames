@@ -1,3 +1,6 @@
+## 1.1.39
+- Arrow Out is harder at every difficulty: arrows are packed so more of them wait on each other, so far fewer can leave at once and you need to look ahead. On Hard only about 1 arrow in 7 can go at the start, and the boards start bigger with more arrows. Every level can still be cleared, and your stars and levels are kept.
+
 ## 1.1.38
 - Arrow Out has twenty-one new board shapes, including animals and a map: a dog, a bird, the map of Bangladesh, a rabbit, a turtle, an owl, a cat, a fish, a butterfly, a star, a house with a chimney and a door, a Christmas tree, a snowman, a rocket, a crown, a mushroom, a crescent moon, a big arrow, a plus, an hourglass and a ring, alongside the heart, diamond and circle. On a picture level the raised board takes the picture's outline, so you can see what it is at a glance.
 - A bigger board: it now spans the screen, using all the space between the scores and the buttons. Settings › Board size picks Normal (the square from before), Big or Full, which goes edge to edge with the level and hearts on one slim line.

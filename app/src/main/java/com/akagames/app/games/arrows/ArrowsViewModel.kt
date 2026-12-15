@@ -80,6 +80,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
         val values = mapOf(
             "difficulty" to g.level.difficulty.name,
             "level" to g.level.number.toString(),
+            "maker" to MAKER.toString(),
             "gone" to SavedGame.ints(g.gone.sorted()),
             "hearts" to g.hearts.toString(),
             "hints" to g.hintsLeft.toString(),
@@ -91,6 +92,11 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
     fun resume(v: Map<String, String>): Boolean {
         val d = ArrowsDifficulty.entries.firstOrNull { it.name == v["difficulty"] } ?: return false
         val number = v["level"]?.toIntOrNull()?.takeIf { it >= 1 } ?: return false
+        // Saved before the levels were made the way they are now: the same level, afresh.
+        if (v["maker"]?.toIntOrNull() != MAKER) {
+            play(d, number)
+            return true
+        }
         val gone = SavedGame.ints(v["gone"])?.toSet() ?: return false
         val hearts = v["hearts"]?.toIntOrNull()?.takeIf { it in 1..ArrowsRules.HEARTS } ?: return false
         val hints = v["hints"]?.toIntOrNull()?.takeIf { it in 0..ArrowsRules.HINTS } ?: return false
@@ -103,5 +109,8 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
 
     companion object {
         const val HINT_MS = 4_000L
+
+        /** Which way of making levels a save comes from; 2 is the harder levels of 1.1.39. */
+        const val MAKER = 2
     }
 }
