@@ -50,7 +50,7 @@ The screenshots are rendered by the Robolectric `LayoutTest` (see [Testing](#tes
 | Component | Version |
 |---|---|
 | JDK | 17 or newer (built here with OpenJDK 21; the Robolectric tests for SDK 35 need JDK 21) |
-| Gradle (wrapper) | 8.14.3 |
+| Gradle (wrapper) | 9.9.4 (the download is checked against its SHA-256) |
 | Android Gradle Plugin | 8.10.1 |
 | Kotlin / Compose compiler plugin | 2.1.21 |
 | Compose BOM | 2025.06.00 (Material 3) |
