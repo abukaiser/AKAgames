@@ -1,3 +1,8 @@
+## 1.1.37
+- Arrow Out gets a new look: bright arrows in eight colours with a shine and a shadow, on a raised board where you can see each level's shape. Arrows draw themselves in as a level starts, leave with a burst of sparks, and the one in the way shakes when you bump it. The hint pulses and dots the way out.
+- Stars: every heart left at the end of a level is a star, so a level with no bumps earns all three. A gold star and confetti greet each cleared level.
+- A Levels list shows every level you have cleared, with its stars, so you can play any of them again. A bar shows how much of the board is clear, and the hearts empty as you lose them. Settings › Arrows switches to plain arrows if you prefer.
+
 ## 1.1.36
 - New puzzle game, Arrow Out: tap the arrows off the board one by one. An arrow can only leave if its way to the edge is clear, so find the right order. A bump costs a heart, and you have three, plus three hints a level. Easy, Normal and Hard each have endless levels that grow as you go, some shaped like a heart, a diamond or a circle, and every level can be cleared.
 

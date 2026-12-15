@@ -1,41 +1,54 @@
 package com.akagames.app.games.arrows
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedIconToggleButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,30 +56,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
+import com.akagames.app.theme.currentLook
+import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GamePanelColors
 import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
@@ -79,18 +95,23 @@ import com.akagames.app.ui.StatChip
 import com.akagames.app.ui.appContainer
 import com.akagames.app.ui.gameViewModel
 import com.akagames.app.ui.onAccentColor
+import com.akagames.app.ui.rememberGameHaptics
 import com.akagames.app.ui.rememberGamePrefs
 import com.akagames.app.ui.rememberGameSound
-import com.akagames.app.ui.rememberGameHaptics
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
-import kotlin.math.floor
+import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.sin
+
+private val Gold = StarGold
+private val HeartRed = Color(0xFFE5484D)
 
 object ArrowOutGame {
     const val ID = "arrows"
     const val DIFFICULTY = "difficulty"
     const val GRID = "grid"
+    const val COLOURS = "colours"
 
     /** The next level to play at [d], stored as the levels are cleared. */
     fun levelKey(d: ArrowsDifficulty) = "level_${d.name}"
@@ -100,19 +121,29 @@ object ArrowOutGame {
     /** Levels cleared at every difficulty together: the record on the home screen. */
     fun cleared(prefs: Map<String, String>?) = ArrowsDifficulty.entries.sumOf { nextLevel(prefs, it) - 1 }
 
+    /** Stars for clearing a level: one for every heart still left. */
+    fun starsFor(hearts: Int) = hearts.coerceIn(1, ArrowsRules.HEARTS)
+
+    /** The best stars won on level [number] of [d]. */
+    fun starsKey(d: ArrowsDifficulty, number: Int) = "stars_${d.name}_$number"
+    fun stars(prefs: Map<String, String>?, d: ArrowsDifficulty, number: Int) = prefs?.get(starsKey(d, number))?.toIntOrNull()?.coerceIn(0, 3) ?: 0
+    fun totalStars(prefs: Map<String, String>?, d: ArrowsDifficulty) = (1 until nextLevel(prefs, d)).sumOf { stars(prefs, d, it) }
+
     val rules = listOf(
         "Every arrow points the way it will go. Tap one to send it sliding off the board, its tail following its head.",
         "An arrow can only leave if nothing stands in a straight line ahead of its head, all the way to the edge.",
         "Tap one whose way is blocked and it bumps into the arrow in the way: you lose a heart. Lose all three and the level starts again.",
         "Clear every arrow to finish the level. Each one can always be cleared: free the arrows in the way first.",
-        "Stuck? A hint lights up an arrow that can go now. You have three hints a level.",
-        "Grid shows a dot on every square, to help you see which way is clear.",
+        "Every heart you still have at the end is a star: clear a level without a bump for all three.",
+        "Stuck? A hint lights up an arrow that can go now and dots its way out. You have three hints a level.",
+        "The grid button puts a dot on every square, to help you see which way is clear.",
+        "Levels lists the levels you have cleared with their stars: play any of them again to win more.",
         "Easy, Normal and Hard each have their own endless levels, growing bigger as you go, some in the shape of a heart, a diamond or a circle.",
     )
 
-    /** Where the board's squares are in a [side] px square: their size, and the board's top left corner. */
+    /** Where the board's squares are in a [side] px square: their size, and the top left corner of the squares (with room for the board's rim). */
     internal fun fit(side: Float, level: ArrowsLevel): Triple<Float, Float, Float> {
-        val cell = min(side / level.width, side / level.height)
+        val cell = min(side / (level.width + 0.9f), side / (level.height + 0.9f))
         return Triple(cell, (side - cell * level.width) / 2f, (side - cell * level.height) / 2f)
     }
 
@@ -132,8 +163,10 @@ object ArrowOutGame {
         val sound = rememberGameSound(soundPrefs.on, soundPrefs.volume)
         val difficulty = difficulty(prefs)
         val grid = prefs?.get(GRID) == "on"
+        val colourful = prefs?.get(COLOURS) != "plain"
         val haptics = rememberGameHaptics()
         var showSettings by rememberSaveable { mutableStateOf(false) }
+        var showLevels by rememberSaveable { mutableStateOf(false) }
 
         // The next level opens once the stored progress has loaded.
         LaunchedEffect(prefs != null) {
@@ -141,17 +174,19 @@ object ArrowOutGame {
         }
         val game = ui.game
 
-        // A cleared level opens the next one; the levels cleared are the record.
+        // A cleared level keeps its best stars and opens the next one; the levels cleared are the record.
         val prefsNow by rememberUpdatedState(prefs)
-        LaunchedEffect(game?.won, game?.level?.number, game?.level?.difficulty) {
+        LaunchedEffect(game?.won, game?.level?.number, game?.level?.difficulty, ui.round) {
             val g = game ?: return@LaunchedEffect
             if (!g.won) return@LaunchedEffect
-            sound.play(Sfx.LevelUp)
+            sound.play(if (g.hearts == ArrowsRules.HEARTS) Sfx.GameWin else Sfx.LevelUp)
             val d = g.level.difficulty
-            val next = g.level.number + 1
-            if (nextLevel(prefsNow, d) < next) {
-                container.gamePrefs.set(ID, levelKey(d), next.toString())
-                val total = cleared(prefsNow) + (next - nextLevel(prefsNow, d))
+            val n = g.level.number
+            val earned = starsFor(g.hearts)
+            if (earned > stars(prefsNow, d, n)) container.gamePrefs.set(ID, starsKey(d, n), earned.toString())
+            if (nextLevel(prefsNow, d) < n + 1) {
+                container.gamePrefs.set(ID, levelKey(d), (n + 1).toString())
+                val total = cleared(prefsNow) + (n + 1 - nextLevel(prefsNow, d))
                 container.records.submitResult(ID, total, ScoreDirection.HigherIsBetter)
             }
         }
@@ -168,45 +203,63 @@ object ArrowOutGame {
         }
 
         ContinueSavedGame(ID) { vm.resume(it) }
-        GameScaffold(
-            title = definition.title,
-            accent = accent,
-            howToPlay = rules,
-            roundActive = game != null && game.started && !game.over,
-            result = null,
-            onRestart = vm::retry,
-            onExit = onExit,
-            save = GameSave(ID, vm::snapshot),
-            actions = {
-                IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
-            },
-            hint = when {
-                game == null || game.over -> null
-                ui.hint != null -> "The glowing arrow can go now."
-                else -> "Tap an arrow whose way out is clear."
-            },
-            stats = {
-                if (game != null) {
-                    StatChip(game.level.difficulty.label, game.level.number.toString(), accent, Modifier.semantics { contentDescription = "${game.level.difficulty.label} level ${game.level.number}" })
-                    StatChip("Left", game.left.toString(), accent)
-                    StatChip(
-                        "Hearts",
-                        "♥".repeat(game.hearts.coerceAtLeast(0)) + "♡".repeat((ArrowsRules.HEARTS - game.hearts).coerceAtLeast(0)),
-                        Color(0xFFE5484D),
-                        Modifier.semantics { stateDescription = "${game.hearts} of ${ArrowsRules.HEARTS} hearts left" },
-                    )
-                }
-            },
-            controls = {
-                when {
-                    game == null -> Unit
-                    game.won -> Cleared(game, accent, onReplay = vm::retry, onNext = { vm.play(game.level.difficulty, game.level.number + 1) })
-                    game.lost -> OutOfHearts(accent, onRetry = vm::retry)
-                    else -> PlayButtons(game, grid, accent, onHint = vm::hint, onGrid = { save(GRID, if (grid) "off" else "on") })
-                }
-            },
-        ) { side ->
-            if (game != null) Board(game, ui, grid, accent, side, onTap = vm::tap)
+        Box(Modifier.fillMaxSize()) {
+            GameScaffold(
+                title = definition.title,
+                accent = accent,
+                howToPlay = rules,
+                roundActive = game != null && game.started && !game.over,
+                result = null,
+                onRestart = vm::retry,
+                onExit = onExit,
+                save = GameSave(ID, vm::snapshot),
+                actions = {
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
+                },
+                hint = when {
+                    game == null || game.over -> null
+                    ui.hint != null -> "The glowing arrow can go now."
+                    else -> "Tap an arrow whose way out is clear."
+                },
+                stats = {
+                    if (game != null) {
+                        StatChip(game.level.difficulty.label, game.level.number.toString(), accent, Modifier.semantics { contentDescription = "${game.level.difficulty.label} level ${game.level.number}" })
+                        StatChip("Left", game.left.toString(), accent)
+                        HeartsChip(game.hearts)
+                        ProgressStrip(game.level.arrows.size - game.left, game.level.arrows.size, accent)
+                    }
+                },
+                controls = {
+                    when {
+                        game == null -> Unit
+                        game.won -> Cleared(game, accent, onReplay = vm::retry, onNext = { vm.play(game.level.difficulty, game.level.number + 1) })
+                        game.lost -> OutOfHearts(accent, onRetry = vm::retry)
+                        else -> PlayButtons(
+                            game, grid, accent,
+                            onHint = vm::hint,
+                            onGrid = { save(GRID, if (grid) "off" else "on") },
+                            onLevels = { showLevels = true },
+                        )
+                    }
+                },
+            ) { side ->
+                if (game != null) ArrowsBoard(game, ui, grid, colourful, accent, side, onTap = vm::tap)
+            }
+            if (game?.won == true) ConfettiOverlay(ui.round to game.level)
+        }
+
+        if (showLevels && game != null) {
+            LevelPicker(
+                prefs = prefs,
+                start = game.level.difficulty,
+                current = game.level,
+                onPlay = { d, n ->
+                    showLevels = false
+                    if (d != difficulty) save(DIFFICULTY, d.name)
+                    vm.play(d, n)
+                },
+                onDismiss = { showLevels = false },
+            )
         }
 
         if (showSettings) {
@@ -226,6 +279,7 @@ object ArrowOutGame {
                     },
                     note = "Each has its own levels; you carry on where you left off.",
                 )
+                SettingChoiceRow("Arrows", listOf("COLOUR", "PLAIN"), if (colourful) 0 else 1, { save(COLOURS, if (it == 0) "colour" else "plain") })
                 SettingChoiceRow("Grid", listOf("ON", "OFF"), if (grid) 0 else 1, { save(GRID, if (it == 0) "on" else "off") })
                 SettingSection("Sound")
                 SoundSettingRows(
@@ -241,153 +295,81 @@ object ArrowOutGame {
     }
 }
 
-/** An arrow on its way: sliding off the board, or bumping and coming back. */
-private class Moving(val arrow: Arrow, val heading: Heading, val track: List<Offset>, val bumped: Boolean) {
-    val along = Animatable(0f)
+/** A heart, drawn to fit [w] × [h]. */
+private fun heart(w: Float, h: Float) = Path().apply {
+    moveTo(w / 2, h * 0.92f)
+    cubicTo(w * 0.04f, h * 0.6f, w * 0.0f, h * 0.2f, w * 0.27f, h * 0.12f)
+    cubicTo(w * 0.41f, h * 0.08f, w * 0.5f, h * 0.2f, w * 0.5f, h * 0.27f)
+    cubicTo(w * 0.5f, h * 0.2f, w * 0.59f, h * 0.08f, w * 0.73f, h * 0.12f)
+    cubicTo(w * 1.0f, h * 0.2f, w * 0.96f, h * 0.6f, w / 2, h * 0.92f)
+    close()
 }
 
-/** The arrow's squares, then on past its head in a straight line for [extra] squares, in squares from the top left. */
-private fun track(a: Arrow, width: Int, heading: Heading, extra: Int): List<Offset> {
-    val points = a.cells.map { Offset(it % width + 0.5f, it / width + 0.5f) }
-    val head = points.last()
-    return points + (1..extra).map { Offset(head.x + heading.dx * it, head.y + heading.dy * it) }
-}
-
-private fun pointAt(track: List<Offset>, t: Float): Offset {
-    val i = floor(t).toInt().coerceIn(0, track.size - 2)
-    val f = (t - i).coerceIn(0f, 1f)
-    return track[i] + (track[i + 1] - track[i]) * f
-}
-
-/** The part of [track] an arrow of [length] squares covers when it has moved [s] squares along. */
-private fun slice(track: List<Offset>, s: Float, length: Int): List<Offset> {
-    val end = s + length - 1
-    val out = arrayListOf(pointAt(track, s))
-    for (i in ceil(s).toInt()..floor(end).toInt()) if (i > s && i < end && i < track.size) out += track[i]
-    out += pointAt(track, end)
-    return out
-}
-
+/** The hearts left, each emptying with a little pop when it is lost. */
 @Composable
-private fun Board(game: ArrowsState, ui: ArrowsUi, grid: Boolean, accent: Color, side: Dp, onTap: (Int) -> Unit) {
-    val level = game.level
+private fun HeartsChip(hearts: Int) {
     val reduced = LocalReducedMotion.current
-    val moving = remember(level) { mutableStateMapOf<Int, Moving>() }
-    val scope = rememberCoroutineScope()
-    val ink = MaterialTheme.colorScheme.onSurface
-    val dots = MaterialTheme.colorScheme.onSurfaceVariant
-    val bump = MaterialTheme.colorScheme.error
-
-    LaunchedEffect(ui.taps) {
-        val t = ui.last ?: return@LaunchedEffect
-        if (reduced) return@LaunchedEffect
-        when (t) {
-            is ArrowTap.Out -> {
-                val heading = ArrowsRules.heading(t.arrow, level.width)
-                val distance = t.run + t.arrow.length + 1
-                val m = Moving(t.arrow, heading, track(t.arrow, level.width, heading, distance + 1), bumped = false)
-                moving[t.arrow.id] = m
-                scope.launch {
-                    m.along.animateTo(distance.toFloat(), tween((110 + 24 * distance).coerceAtMost(650), easing = FastOutLinearInEasing))
-                    moving.remove(t.arrow.id)
-                }
-            }
-            is ArrowTap.Bumped -> {
-                val heading = ArrowsRules.heading(t.arrow, level.width)
-                val m = Moving(t.arrow, heading, track(t.arrow, level.width, heading, t.run + 2), bumped = true)
-                moving[t.arrow.id] = m
-                scope.launch {
-                    m.along.animateTo(t.run + 0.35f, tween(80 + 30 * t.run, easing = FastOutSlowInEasing))
-                    m.along.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
-                    moving.remove(t.arrow.id)
-                }
-            }
-            is ArrowTap.Missed -> Unit
-        }
-    }
-
-    val free = remember(game) {
-        val occupancy = ArrowsRules.occupancy(game)
-        game.arrows.count { ArrowsRules.canLeave(game, it, occupancy) }
-    }
-    val description = "Arrow Out board, ${level.difficulty.label} level ${level.number}${if (level.shape != ArrowsShape.Square) ", ${level.shape.label.lowercase()} shaped" else ""}. " +
-        "${game.left} ${if (game.left == 1) "arrow" else "arrows"} left, $free can leave now. ${game.hearts} hearts." +
-        when {
-            game.won -> " Cleared!"
-            game.lost -> " Out of hearts."
-            else -> ""
-        }
-    val density = LocalDensity.current
-    val (cell, left, top) = ArrowOutGame.fit(with(density) { side.toPx() }, level)
-    val tapNow by rememberUpdatedState(onTap)
-    Canvas(
-            Modifier
-                .size(side)
-                .testTag("arrows_board")
-                .semantics { contentDescription = description }
-                .pointerInput(level, cell, left, top) {
-                    detectTapGestures { o ->
-                        val x = floor((o.x - left) / cell).toInt()
-                        val y = floor((o.y - top) / cell).toInt()
-                        if (x in 0 until level.width && y in 0 until level.height) tapNow(y * level.width + x)
+    val size = with(LocalDensity.current) { 24.sp.toDp() }
+    val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    Surface(
+        modifier = Modifier
+            .stylePanel(currentLook(), MaterialTheme.shapes.medium, accent = HeartRed)
+            .semantics(mergeDescendants = true) { stateDescription = "$hearts of ${ArrowsRules.HEARTS} hearts left" },
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("HEARTS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
+                repeat(ArrowsRules.HEARTS) { i ->
+                    val fill by animateFloatAsState(if (i < hearts) 1f else 0f, if (reduced) snap() else tween(480), label = "heart")
+                    Canvas(Modifier.size(size).scale(1f + 0.4f * sin(PI.toFloat() * fill))) {
+                        val p = heart(this.size.width, this.size.height)
+                        drawPath(p, HeartRed.copy(alpha = fill))
+                        drawPath(p, if (fill > 0.5f) HeartRed else outline, style = Stroke(width = this.size.width * 0.08f))
                     }
-                },
-        ) {
-            val occupancy = ArrowsRules.occupancy(game)
-            fun centre(c: Int) = Offset(left + (c % level.width + 0.5f) * cell, top + (c / level.width + 0.5f) * cell)
-            // Dots: on the empty squares, or with the grid on, on every square.
-            for (c in 0 until level.width * level.height) {
-                if (!level.open[c]) continue
-                val empty = occupancy[c] < 0
-                if (empty || grid) drawCircle(dots.copy(alpha = if (empty) 0.55f else 0.22f), radius = cell * 0.07f, center = centre(c))
+                }
             }
-            val stroke = (cell * 0.15f).coerceAtLeast(2f)
-            fun toPx(p: Offset) = Offset(left + p.x * cell, top + p.y * cell)
-            for (a in game.arrows) {
-                if (a.id in moving) continue
-                val heading = ArrowsRules.heading(a, level.width)
-                val points = a.cells.map { centre(it) }
-                if (a.id == ui.hint) drawArrow(points, heading, accent.copy(alpha = 0.35f), stroke * 3f, cell)
-                drawArrow(points, heading, if (a.id == ui.hint) accent else ink, stroke, cell)
-            }
-            for (m in moving.values) {
-                val points = slice(m.track, m.along.value, m.arrow.length).map(::toPx)
-                drawArrow(points, m.heading, if (m.bumped) bump else ink, stroke, cell)
-            }
+        }
     }
 }
 
-/** A bent line through [points], with an arrowhead at the end pointing [heading]. */
-private fun DrawScope.drawArrow(points: List<Offset>, heading: Heading, color: Color, stroke: Float, cell: Float) {
-    if (points.size < 2) return
-    val path = Path().apply {
-        moveTo(points[0].x, points[0].y)
-        for (p in points.drop(1)) lineTo(p.x, p.y)
+/** How much of the board is cleared, as a slim bar under the counts. */
+@Composable
+private fun ProgressStrip(done: Int, total: Int, accent: Color) {
+    val reduced = LocalReducedMotion.current
+    val fraction by animateFloatAsState(if (total == 0) 0f else done.toFloat() / total, if (reduced) snap() else tween(350), label = "progress")
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            .semantics { contentDescription = "$done of $total arrows cleared" }
+            .testTag("arrows_progress"),
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.7f), accent))),
+        )
     }
-    drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    val head = points.last()
-    val dir = Offset(heading.dx.toFloat(), heading.dy.toFloat())
-    val side = Offset(-dir.y, dir.x)
-    val tip = head + dir * (cell * 0.32f)
-    val back = head - dir * (cell * 0.06f)
-    val wing = cell * 0.25f
-    val arrowhead = Path().apply {
-        moveTo(tip.x, tip.y)
-        lineTo(back.x + side.x * wing, back.y + side.y * wing)
-        lineTo(back.x - side.x * wing, back.y - side.y * wing)
-        close()
-    }
-    drawPath(arrowhead, color)
-    drawPath(arrowhead, color, style = Stroke(width = stroke * 0.6f, join = StrokeJoin.Round))
 }
 
 @Composable
-private fun PlayButtons(game: ArrowsState, grid: Boolean, accent: Color, onHint: () -> Unit, onGrid: () -> Unit) {
+private fun PlayButtons(game: ArrowsState, grid: Boolean, accent: Color, onHint: () -> Unit, onGrid: () -> Unit, onLevels: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        OutlinedIconButton(onClick = onLevels, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(48.dp).testTag("arrows_levels")) {
+            Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Levels")
+        }
         Button(
             onClick = onHint,
             enabled = game.hintsLeft > 0,
@@ -410,15 +392,52 @@ private fun PlayButtons(game: ArrowsState, grid: Boolean, accent: Color, onHint:
     }
 }
 
+/** Three stars that pop in one after another; the ones not won stay grey. */
+@Composable
+private fun StarRow(earned: Int, size: androidx.compose.ui.unit.Dp) {
+    val reduced = LocalReducedMotion.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+        repeat(3) { i ->
+            val pop = remember { Animatable(if (reduced) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                if (!reduced) {
+                    delay(180L * i + 150L)
+                    pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                }
+            }
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = null,
+                tint = if (i < earned) Gold else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                modifier = Modifier.size(if (i == 1) size * 1.25f else size).scale(pop.value),
+            )
+        }
+    }
+}
+
 @Composable
 private fun Cleared(game: ArrowsState, accent: Color, onReplay: () -> Unit, onNext: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Text("Level cleared!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = accent)
+    val stars = ArrowOutGame.starsFor(game.hearts)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Level cleared with $stars of 3 stars" },
+    ) {
+        StarRow(stars, 36.dp)
         Text(
-            "${game.level.difficulty.label} level ${game.level.number}, with ${game.hearts} ${if (game.hearts == 1) "heart" else "hearts"} to spare.",
+            if (stars == 3) "Perfect!" else "Level cleared!",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+        )
+        Text(
+            when (stars) {
+                3 -> "${game.level.difficulty.label} level ${game.level.number}, not a single bump."
+                else -> "${game.level.difficulty.label} level ${game.level.number}. Clear it without a bump for 3 stars."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
     Spacer(Modifier.size(8.dp))
@@ -450,6 +469,7 @@ private fun OutOfHearts(accent: Color, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
     Spacer(Modifier.size(8.dp))
@@ -462,5 +482,92 @@ private fun OutOfHearts(accent: Color, onRetry: () -> Unit) {
         Icon(Icons.Filled.Replay, contentDescription = null)
         Spacer(Modifier.size(6.dp))
         Text("Try again")
+    }
+}
+
+/** Every level cleared at a difficulty, with its stars, the next one to play, and a couple still locked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LevelPicker(
+    prefs: Map<String, String>?,
+    start: ArrowsDifficulty,
+    current: ArrowsLevel,
+    onPlay: (ArrowsDifficulty, Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var shown by remember { mutableStateOf(start) }
+    val next = ArrowOutGame.nextLevel(prefs, shown)
+    GameSettingsDialog(onDismiss = onDismiss, title = "Levels") {
+        SettingChoiceRow("Difficulty", ArrowsDifficulty.entries.map { it.label.uppercase() }, shown.ordinal, { shown = ArrowsDifficulty.entries[it] })
+        Text(
+            "${next - 1} cleared  ·  ★ ${ArrowOutGame.totalStars(prefs, shown)} of ${(next - 1) * 3}",
+            color = Color.White.copy(alpha = 0.75f),
+            fontSize = 14.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (n in 1..next + 2) {
+                val open = n <= next
+                val stars = ArrowOutGame.stars(prefs, shown, n)
+                val here = shown == current.difficulty && n == current.number
+                val shape = ArrowsRules.shapeOf(shown, n)
+                Surface(
+                    onClick = { onPlay(shown, n) },
+                    enabled = open,
+                    shape = RoundedCornerShape(10.dp),
+                    color = when {
+                        n == next -> GamePanelColors.Gold.copy(alpha = 0.22f)
+                        open -> Color.White.copy(alpha = 0.08f)
+                        else -> Color.White.copy(alpha = 0.03f)
+                    },
+                    contentColor = Color.White,
+                    border = BorderStroke(if (here) 2.dp else 1.dp, if (here) GamePanelColors.Gold else GamePanelColors.Edge),
+                    modifier = Modifier
+                        .width(64.dp)
+                        .heightIn(min = 64.dp)
+                        .testTag("arrows_level_$n")
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = when {
+                                !open -> "Level $n, locked"
+                                n == next -> "Level $n, next to play"
+                                else -> "Level $n, $stars of 3 stars"
+                            }
+                        },
+                ) {
+                    Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        if (open) {
+                            Text(n.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (n == next) GamePanelColors.Gold else Color.White)
+                            if (n < next) {
+                                Text(
+                                    "★".repeat(stars) + "☆".repeat(3 - stars),
+                                    fontSize = 12.sp,
+                                    color = Gold,
+                                )
+                            } else {
+                                Text("PLAY", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = GamePanelColors.Gold)
+                            }
+                            if (shape != ArrowsShape.Square) {
+                                Text(
+                                    when (shape) {
+                                        ArrowsShape.Heart -> "♥"
+                                        ArrowsShape.Diamond -> "◆"
+                                        else -> "●"
+                                    },
+                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = 0.5f),
+                                )
+                            }
+                        } else {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
