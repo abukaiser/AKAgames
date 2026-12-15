@@ -56,6 +56,8 @@ data class SpadesSettings(
         const val BREAKING = "breaking"
         const val NAME = "name"
         const val STATS = "stats"
+        /** This phone's id at tables with friends, so it gets its seat back after a dropped connection. */
+        const val FRIEND_ID = "friendid"
         /** The keys for North, West and East, in that order. */
         val SEATS = listOf("north", "west", "east")
         /** The keys Rule settings' "Reset to defaults" clears, with their default values. */
