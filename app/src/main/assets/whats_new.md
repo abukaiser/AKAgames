@@ -1,5 +1,5 @@
 ## 1.1.42
-- Fixed: in Block Escape and Arrow Out, tapping Next straight after finishing a level could lose what that level earned: its stars, the next level opening, or your record of levels solved.
+- Fixed: in Block Escape and Arrow Out, tapping Next level (or leaving) right after finishing a level could lose that level's stars and your record, most often on slower phones. They're now always saved.
 
 ## 1.1.41
 - Spades' How to play now has a step-by-step guide to playing with friends: what you need, hosting a table and seating everyone, joining from another phone, playing together, and what to do if a phone can't find or reach the table.

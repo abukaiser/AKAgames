@@ -138,8 +138,8 @@ object BlockEscapeGame {
         val starCount = BlocksLevels.all.sumOf { stars(prefs, it) }
 
         // A solved level saves its stars and fewest moves, and the number of levels solved is the record.
-        // The writes go on the app's background scope: this effect is cancelled as soon as Next, Replay or
-        // Levels changes the game, which can be before a slow DataStore write has finished.
+        // The saving runs in the app's background scope: this effect restarts as soon as the next
+        // level opens, and a save it ran itself would be cancelled half-way.
         LaunchedEffect(game?.isSolved, game?.level) {
             val g = game ?: return@LaunchedEffect
             if (!g.isSolved) return@LaunchedEffect

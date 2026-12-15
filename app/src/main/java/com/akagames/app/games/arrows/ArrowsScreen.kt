@@ -197,6 +197,8 @@ object ArrowOutGame {
         val game = ui.game
 
         // A cleared level keeps its best stars and opens the next one; the levels cleared are the record.
+        // The saving runs in the app's background scope: this effect restarts as soon as the next
+        // level opens, and a save it ran itself would be cancelled half-way.
         val prefsNow by rememberUpdatedState(prefs)
         LaunchedEffect(game?.won, game?.level?.number, game?.level?.difficulty, ui.round) {
             val g = game ?: return@LaunchedEffect
@@ -205,13 +207,13 @@ object ArrowOutGame {
             val d = g.level.difficulty
             val n = g.level.number
             val earned = starsFor(g.hearts)
-            val p = prefsNow
-            // On the app's background scope, so moving on to the next level cannot cancel a write halfway.
+            val betterStars = earned > stars(prefsNow, d, n)
+            val opensNext = nextLevel(prefsNow, d) < n + 1
+            val total = cleared(prefsNow) + (n + 1 - nextLevel(prefsNow, d))
             container.background.launch {
-                if (earned > stars(p, d, n)) container.gamePrefs.set(ID, starsKey(d, n), earned.toString())
-                if (nextLevel(p, d) < n + 1) {
+                if (betterStars) container.gamePrefs.set(ID, starsKey(d, n), earned.toString())
+                if (opensNext) {
                     container.gamePrefs.set(ID, levelKey(d), (n + 1).toString())
-                    val total = cleared(p) + (n + 1 - nextLevel(p, d))
                     container.records.submitResult(ID, total, ScoreDirection.HigherIsBetter)
                 }
             }
