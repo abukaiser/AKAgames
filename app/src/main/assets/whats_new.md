@@ -1,3 +1,6 @@
+## 1.1.46
+- Arrow Out Hard gets three new twists. Stone walls sit on the board, and no arrow ever points into one. A locked arrow (padlock) can't move until the arrow with the matching key, in the same colour, has left. A frozen arrow (ice, with a number) thaws by one each time any arrow leaves. Tapping a locked or frozen arrow costs no heart. There are more of them as you go.
+
 ## 1.1.45
 - Arrow Out Hard is really hard now: many more, shorter arrows packed tightly together, with long chains to untangle. It plays harder than Normal, as it should.
 

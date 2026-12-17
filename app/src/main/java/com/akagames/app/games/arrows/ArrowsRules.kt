@@ -54,6 +54,9 @@ enum class ArrowsDifficulty(
         /** The difficulty kept under [key], or null. */
         fun byKey(key: String?) = entries.firstOrNull { it.key == key }
     }
+
+    /** Hard adds walls, locked arrows and frozen arrows. */
+    val extras: Boolean get() = this == Hard
 }
 
 /**
@@ -79,6 +82,12 @@ data class ArrowsLevel(
     val shape: ArrowsShape,
     val open: List<Boolean>,
     val arrows: List<Arrow>,
+    /** Squares of stone: no arrow sits on them, and no arrow ever points into one. */
+    val walls: Set<Int> = emptySet(),
+    /** Locked arrows: each can only leave once its key arrow (the value) has left. */
+    val locks: Map<Int, Int> = emptyMap(),
+    /** Frozen arrows: each can only leave once this many arrows have left the board. */
+    val ice: Map<Int, Int> = emptyMap(),
 )
 
 data class ArrowsState(
@@ -94,6 +103,15 @@ data class ArrowsState(
     val lost: Boolean get() = hearts <= 0 && !won
     val over: Boolean get() = won || lost
     val started: Boolean get() = gone.isNotEmpty() || hearts < level.difficulty.hearts
+
+    /** Whether [a]'s key arrow is still on the board. */
+    fun locked(a: Arrow): Boolean = level.locks[a.id]?.let { it !in gone } ?: false
+
+    /** How many more arrows must leave before [a] thaws; 0 once it has. */
+    fun iceLeft(a: Arrow): Int = ((level.ice[a.id] ?: 0) - gone.size).coerceAtLeast(0)
+
+    /** Whether [a] is locked or frozen, and so can't move at all yet. */
+    fun held(a: Arrow): Boolean = locked(a) || iceLeft(a) > 0
 }
 
 /** What a tap did. */
@@ -108,6 +126,9 @@ sealed interface ArrowTap {
 
     /** The arrow ran [run] squares and bumped into arrow [by]; a heart is lost. */
     data class Bumped(override val state: ArrowsState, val arrow: Arrow, val by: Int, val run: Int) : ArrowTap
+
+    /** The arrow is locked or frozen: it shakes and stays, and no heart is lost. */
+    data class Held(override val state: ArrowsState, val arrow: Arrow) : ArrowTap
 }
 
 object ArrowsRules {
@@ -153,6 +174,7 @@ object ArrowsRules {
     fun inTheWay(s: ArrowsState, a: Arrow, grid: IntArray = occupancy(s)): Pair<Int, Int>? {
         for ((i, c) in ahead(a, s.level.width, s.level.height).withIndex()) {
             if (grid[c] >= 0 && grid[c] != a.id) return grid[c] to i
+            if (c in s.level.walls) return -1 to i
         }
         return null
     }
@@ -163,6 +185,7 @@ object ArrowsRules {
     fun tap(s: ArrowsState, cell: Int): ArrowTap {
         if (s.over) return ArrowTap.Missed(s)
         val a = arrowAt(s, cell) ?: return ArrowTap.Missed(s)
+        if (s.held(a)) return ArrowTap.Held(s, a)
         val blocked = inTheWay(s, a)
         return if (blocked == null) {
             ArrowTap.Out(s.copy(gone = s.gone + a.id), a, ahead(a, s.level.width, s.level.height).size)
@@ -174,7 +197,7 @@ object ArrowsRules {
     /** An arrow that can leave now, for a hint, or null if none (which never happens before the end). */
     fun free(s: ArrowsState): Arrow? {
         val grid = occupancy(s)
-        return s.arrows.firstOrNull { canLeave(s, it, grid) }
+        return s.arrows.firstOrNull { !s.held(it) && canLeave(s, it, grid) }
     }
 
     /** Uses a hint: the arrow to show, and the state with one hint fewer; null if none are left. */
@@ -431,12 +454,70 @@ object ArrowsRules {
         val shape = shapeOf(d, number)
         val (w, h, open) = board(d, number, shape)
         val random = Random(number * 7_919 + d.seed * 104_729 + 17)
+        val walls = if (d.extras) walls(w, h, open, number, random) else emptySet()
+        val free = if (walls.isEmpty()) open else open.mapIndexed { c, o -> o && c !in walls }
         // The hardest of a few packings: the most rounds to clear, then the fewest arrows free at the start.
-        val arrows = List(d.tries) { pack(w, h, open, d, random) }.maxBy { a ->
-            val (rounds, free) = rounds(a.map { it.cells }, w, h)!!
-            rounds * 1_000 - free
+        val arrows = List(d.tries) { pack(w, h, free, d, random, walls) }.maxBy { a ->
+            val (rounds, first) = rounds(a.map { it.cells }, w, h, walls)!!
+            rounds * 1_000 - first
         }
-        return ArrowsLevel(d, number, w, h, shape, open, arrows)
+        if (!d.extras) return ArrowsLevel(d, number, w, h, shape, open, arrows)
+        val (locks, ice) = holds(arrows.map { it.cells }, w, h, walls, number, random)
+        return ArrowsLevel(d, number, w, h, shape, open, arrows, walls, locks, ice)
+    }
+
+    /** A few small pieces of wall, one or two squares each, more of them further on. */
+    private fun walls(w: Int, h: Int, open: List<Boolean>, number: Int, random: Random): Set<Int> {
+        val walls = HashSet<Int>()
+        val squares = (0 until w * h).filter { open[it] }
+        repeat((2 + number / 8).coerceAtMost(5)) {
+            val c = squares[random.nextInt(squares.size)]
+            walls += c
+            if (random.nextBoolean()) {
+                val s = Heading.entries[random.nextInt(4)]
+                val x = c % w + s.dx
+                val y = c / w + s.dy
+                if (x in 0 until w && y in 0 until h && open[y * w + x]) walls += y * w + x
+            }
+        }
+        return walls
+    }
+
+    /**
+     * Locks and ice for the arrows that would be free early on: each is kept only if the board still
+     * clears (a lock's key, and enough other arrows for the ice, can always leave first), so the
+     * level can always be finished; they make the early, easy arrows wait.
+     */
+    private fun holds(paths: List<List<Int>>, w: Int, h: Int, walls: Set<Int>, number: Int, random: Random): Pair<Map<Int, Int>, Map<Int, Int>> {
+        val locks = HashMap<Int, Int>()
+        val ice = HashMap<Int, Int>()
+        val order = clearOrder(paths, w, h, walls) ?: return locks to ice
+        val last = order.max()
+        val early = paths.indices.filter { order[it] <= 2 }.shuffled(random)
+        val late = paths.indices.filter { order[it] >= maxOf(2, last / 2) }
+        val wantLocks = (1 + number / 6).coerceAtMost(4)
+        val wantIce = (1 + number / 6).coerceAtMost(4)
+        for (a in early) {
+            if (locks.size >= wantLocks && ice.size >= wantIce) break
+            if (a in locks.values) continue
+            fun depth() = clearOrder(paths, w, h, walls, locks, ice)?.max() ?: -1
+            if (locks.size < wantLocks && late.isNotEmpty() && (ice.size >= wantIce || random.nextBoolean())) {
+                // Of a few possible keys, the one that keeps the board waiting longest.
+                val best = late.shuffled(random).take(6).filter { it != a && it !in locks && it !in ice }
+                    .map { k -> locks[a] = k; (k to depth()).also { locks.remove(a) } }
+                    .filter { it.second > 0 }.maxByOrNull { it.second } ?: continue
+                locks[a] = best.first
+            } else if (ice.size < wantIce) {
+                // As much ice as the board allows, up to a limit that grows with the levels.
+                val most = (5 + number / 6).coerceAtMost(minOf(12, paths.size / 2))
+                for (n in most downTo 3) {
+                    ice[a] = n
+                    if (depth() > 0) break
+                    ice.remove(a)
+                }
+            }
+        }
+        return locks to ice
     }
 
     /**
@@ -449,7 +530,7 @@ object ArrowsRules {
      * most others is taken out of the level. What is left clears in that order, and because taking
      * an arrow off only ever clears the way for others, no order of taps can leave the board stuck.
      */
-    fun pack(w: Int, h: Int, open: List<Boolean>, d: ArrowsDifficulty, random: Random): List<Arrow> {
+    fun pack(w: Int, h: Int, open: List<Boolean>, d: ArrowsDifficulty, random: Random, walls: Set<Int> = emptySet()): List<Arrow> {
         val owner = IntArray(w * h) { -1 }
         val paths = ArrayList<MutableList<Int>>()
         val steps = Heading.entries
@@ -507,7 +588,7 @@ object ArrowsRules {
         val left = paths.indices.toMutableSet()
         fun way(i: Int) = ahead(Arrow(i, paths[i]), w, h)
         // Clear of every arrow still there, its own body too.
-        fun canGo(i: Int) = way(i).none { owner[it] >= 0 }
+        fun canGo(i: Int) = way(i).none { owner[it] >= 0 || it in walls }
         while (left.isNotEmpty()) {
             val go = left.firstOrNull { canGo(it) }
                 ?: left.firstOrNull { i -> paths[i].reverse(); canGo(i).also { if (!it) paths[i].reverse() } }
@@ -523,7 +604,7 @@ object ArrowsRules {
             paths[blocking].clear()
         }
         val kept = paths.filter { it.isNotEmpty() }
-        harden(kept, w, h, d.harden, random)
+        harden(kept, w, h, d.harden, random, walls)
         return kept.mapIndexed { id, path -> Arrow(id, path) }
     }
 
@@ -533,22 +614,41 @@ object ArrowsRules {
      * way must be clear of its own body too, which is stricter than the game, so a board that clears
      * here always clears in play.
      */
-    internal fun rounds(paths: List<List<Int>>, w: Int, h: Int): Pair<Int, Int>? {
+    internal fun rounds(
+        paths: List<List<Int>>, w: Int, h: Int, walls: Set<Int> = emptySet(),
+        locks: Map<Int, Int> = emptyMap(), ice: Map<Int, Int> = emptyMap(),
+    ): Pair<Int, Int>? {
+        val order = clearOrder(paths, w, h, walls, locks, ice) ?: return null
+        return (order.maxOrNull() ?: 0) to order.count { it == 1 }
+    }
+
+    /** The round (from 1) in which each arrow leaves when every arrow that can, does at once; null if the board gets stuck. */
+    internal fun clearOrder(
+        paths: List<List<Int>>, w: Int, h: Int, walls: Set<Int> = emptySet(),
+        locks: Map<Int, Int> = emptyMap(), ice: Map<Int, Int> = emptyMap(),
+    ): IntArray? {
         val owner = IntArray(w * h) { -1 }
         paths.forEachIndexed { i, p -> for (c in p) owner[c] = i }
         val ways = paths.mapIndexed { i, p -> ahead(Arrow(i, p), w, h) }
+        val order = IntArray(paths.size)
         val left = paths.indices.toMutableList()
-        var rounds = 0
-        var first = -1
+        var gone = 0
+        var round = 0
         while (left.isNotEmpty()) {
-            val go = left.filter { i -> ways[i].none { owner[it] >= 0 } }
+            round++
+            val go = left.filter { i ->
+                ways[i].none { owner[it] >= 0 || it in walls } &&
+                    (locks[i]?.let { order[it] > 0 } ?: true) && (ice[i] ?: 0) <= gone
+            }
             if (go.isEmpty()) return null
-            if (first < 0) first = go.size
-            for (i in go) for (c in paths[i]) owner[c] = -1
+            for (i in go) {
+                for (c in paths[i]) owner[c] = -1
+                order[i] = round
+            }
+            gone += go.size
             left -= go.toSet()
-            rounds++
         }
-        return rounds to first
+        return order
     }
 
     /**
@@ -557,12 +657,12 @@ object ArrowsRules {
      * the start. More rounds means longer chains of arrows waiting on each other, so fewer can go at
      * any moment and more of them bump.
      */
-    private fun harden(paths: List<MutableList<Int>>, w: Int, h: Int, passes: Int, random: Random) {
-        var best = rounds(paths, w, h) ?: return
+    private fun harden(paths: List<MutableList<Int>>, w: Int, h: Int, passes: Int, random: Random, walls: Set<Int>) {
+        var best = rounds(paths, w, h, walls) ?: return
         repeat(passes) {
             for (i in paths.indices.shuffled(random)) {
                 paths[i].reverse()
-                val now = rounds(paths, w, h)
+                val now = rounds(paths, w, h, walls)
                 if (now != null && (now.first > best.first || (now.first == best.first && now.second < best.second))) best = now
                 else paths[i].reverse()
             }

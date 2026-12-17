@@ -41,6 +41,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
@@ -217,16 +224,30 @@ internal fun ArrowsBoard(
                     moving.remove(t.arrow.id)
                 }
             }
+            is ArrowTap.Held -> {
+                // A locked or frozen arrow just shudders where it is.
+                val heading = ArrowsRules.heading(t.arrow, level.width)
+                blocker = t.arrow.id
+                bumpDir = Offset(heading.dx.toFloat(), heading.dy.toFloat())
+                shake.snapTo(0f)
+                shake.animateTo(1f, tween(420, easing = LinearEasing))
+            }
             is ArrowTap.Missed -> Unit
         }
+    }
+    val text = rememberTextMeasurer()
+    // Each lock and its key share a colour.
+    val lockColour = remember(level) {
+        level.locks.entries.sortedBy { it.key }.withIndex().flatMap { (i, e) -> listOf(e.key to i, e.value to i) }.toMap()
     }
 
     val free = remember(game) {
         val occupancy = ArrowsRules.occupancy(game)
-        game.arrows.count { ArrowsRules.canLeave(game, it, occupancy) }
+        game.arrows.count { !game.held(it) && ArrowsRules.canLeave(game, it, occupancy) }
     }
+    val held = game.arrows.count { game.held(it) }
     val description = "Arrow Out board, ${level.difficulty.label} level ${level.number}${if (level.shape != ArrowsShape.Square) ", shaped like ${level.shape.phrase}" else ""}. " +
-        "${game.left} ${if (game.left == 1) "arrow" else "arrows"} left, $free can leave now. ${game.hearts} hearts." +
+        "${game.left} ${if (game.left == 1) "arrow" else "arrows"} left, $free can leave now${if (held > 0) ", $held locked or frozen" else ""}. ${game.hearts} hearts." +
         when {
             game.won -> " Cleared!"
             game.lost -> " Out of hearts."
@@ -288,6 +309,8 @@ internal fun ArrowsBoard(
             if (empty || grid) drawCircle(tile.copy(alpha = if (empty) 0.28f else 0.16f), radius = cell * 0.065f, center = centre(c))
         }
 
+        for (c in level.walls) drawWall(Offset(left + (c % level.width) * cell, top + (c / level.width) * cell), cell, dark)
+
         val stroke = (cell * 0.17f).coerceAtLeast(2f)
         // The hinted arrow's clear way to the edge.
         val hinted = game.arrows.firstOrNull { it.id == ui.hint }
@@ -318,6 +341,30 @@ internal fun ArrowsBoard(
             translate(shift.x, shift.y) {
                 if (a.id == ui.hint) drawArrow(points, heading, accent.copy(alpha = 0.22f + 0.3f * glow), stroke * 2.8f, cell, gloss = false, shadow = null)
                 drawArrow(points, heading, if (a.id == ui.hint) lerp(color, accent, 0.5f + 0.5f * glow) else color, stroke, cell, gloss = true, shadow = shadow, alpha = (shown * 3f).coerceAtMost(1f))
+                if (shown >= 1f) {
+                    val badge = centre(a.cells[(a.cells.size - 1) / 2])
+                    val pair = PairColours[(lockColour[a.id] ?: 0) % PairColours.size]
+                    val ice = game.iceLeft(a)
+                    when {
+                        ice > 0 -> {
+                            for (c in a.cells) {
+                                val o = Offset(left + (c % level.width) * cell + inset, top + (c / level.width) * cell + inset)
+                                drawRoundRect(IceBlue.copy(alpha = 0.5f), o, Size(cell - inset * 2, cell - inset * 2), CornerRadius(cell * 0.22f))
+                                drawRoundRect(Color.White.copy(alpha = 0.7f), o, Size(cell - inset * 2, cell - inset * 2), CornerRadius(cell * 0.22f), style = Stroke(width = cell * 0.04f))
+                            }
+                            drawBadge(badge, cell, IceDeep)
+                            drawNumber(text, ice.toString(), badge, (cell * 0.42f).toSp(), Color.White)
+                        }
+                        game.locked(a) -> {
+                            drawBadge(badge, cell, pair)
+                            drawPadlock(badge, cell * 0.36f)
+                        }
+                        a.id in lockColour && level.locks.any { (l, k) -> k == a.id && l !in game.gone } -> {
+                            drawBadge(badge, cell, pair)
+                            drawKey(badge, cell * 0.36f)
+                        }
+                    }
+                }
             }
         }
         for (m in moving.values) {
@@ -453,4 +500,55 @@ private fun DrawScope.drawArrow(
             drawPath(body, Color.White.copy(alpha = 0.32f * alpha), style = Stroke(width = stroke * 0.3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
+}
+
+private val PairColours = listOf(Color(0xFFF5B301), Color(0xFFE5407A), Color(0xFF14B8A6), Color(0xFFF97316))
+private val IceBlue = Color(0xFFB8E6FF)
+private val IceDeep = Color(0xFF3BA7E0)
+
+/** A square of stone. */
+private fun DrawScope.drawWall(o: Offset, cell: Float, dark: Boolean) {
+    val inset = cell * 0.05f
+    val size = Size(cell - inset * 2, cell - inset * 2)
+    val top = o + Offset(inset, inset)
+    val stone = if (dark) Color(0xFF6B7088) else Color(0xFF8A8FA3)
+    drawRoundRect(Color.Black.copy(alpha = 0.25f), top + Offset(0f, cell * 0.06f), size, CornerRadius(cell * 0.18f))
+    drawRoundRect(Brush.verticalGradient(listOf(stone, lerp(stone, Color.Black, 0.35f)), top.y, top.y + size.height), top, size, CornerRadius(cell * 0.18f))
+    // A few cracks between the bricks.
+    val line = Color.Black.copy(alpha = 0.22f)
+    val w = cell * 0.035f
+    drawLine(line, top + Offset(0f, size.height * 0.5f), top + Offset(size.width, size.height * 0.5f), w)
+    drawLine(line, top + Offset(size.width * 0.5f, 0f), top + Offset(size.width * 0.5f, size.height * 0.5f), w)
+    drawLine(line, top + Offset(size.width * 0.25f, size.height * 0.5f), top + Offset(size.width * 0.25f, size.height), w)
+    drawLine(line, top + Offset(size.width * 0.75f, size.height * 0.5f), top + Offset(size.width * 0.75f, size.height), w)
+    drawRoundRect(Color.White.copy(alpha = 0.18f), top, size, CornerRadius(cell * 0.18f), style = Stroke(width = w))
+}
+
+/** A round badge for a lock, key or ice count. */
+private fun DrawScope.drawBadge(c: Offset, cell: Float, colour: Color) {
+    drawCircle(Color.Black.copy(alpha = 0.3f), cell * 0.33f, c + Offset(0f, cell * 0.04f))
+    drawCircle(colour, cell * 0.33f, c)
+    drawCircle(Color.White, cell * 0.33f, c, style = Stroke(width = cell * 0.05f))
+}
+
+private fun DrawScope.drawPadlock(c: Offset, r: Float) {
+    val body = Size(r * 1.1f, r * 0.85f)
+    val bodyTop = c + Offset(-body.width / 2, -body.height * 0.25f)
+    drawArc(Color.White, 180f, 180f, false, c + Offset(-r * 0.36f, -r * 0.75f), Size(r * 0.72f, r * 0.9f), style = Stroke(width = r * 0.18f))
+    drawRoundRect(Color.White, bodyTop, body, CornerRadius(r * 0.15f))
+    drawCircle(Color.Black.copy(alpha = 0.45f), r * 0.11f, bodyTop + Offset(body.width / 2, body.height * 0.45f))
+}
+
+private fun DrawScope.drawKey(c: Offset, r: Float) {
+    val ring = c + Offset(-r * 0.45f, 0f)
+    drawCircle(Color.White, r * 0.32f, ring, style = Stroke(width = r * 0.18f))
+    val w = r * 0.18f
+    drawLine(Color.White, ring + Offset(r * 0.3f, 0f), c + Offset(r * 0.75f, 0f), w, StrokeCap.Round)
+    drawLine(Color.White, c + Offset(r * 0.5f, 0f), c + Offset(r * 0.5f, r * 0.35f), w, StrokeCap.Round)
+    drawLine(Color.White, c + Offset(r * 0.25f, 0f), c + Offset(r * 0.25f, r * 0.28f), w, StrokeCap.Round)
+}
+
+private fun DrawScope.drawNumber(text: TextMeasurer, s: String, c: Offset, size: TextUnit, colour: Color) {
+    val layout = text.measure(s, TextStyle(color = colour, fontSize = size, fontWeight = FontWeight.Bold))
+    drawText(layout, topLeft = c - Offset(layout.size.width / 2f, layout.size.height / 2f))
 }

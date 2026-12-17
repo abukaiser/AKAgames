@@ -151,6 +151,9 @@ object ArrowOutGame {
         "Clear every arrow to finish the level. Each one can always be cleared: free the arrows in the way first.",
         "Clear a level without a bump for three stars; every heart lost costs a star.",
         "Stuck? A hint lights up an arrow that can go now and dots its way out. You have three hints a level, one on Hard.",
+        "Hard adds three twists. Stone walls never move, and no arrow ever points into one.",
+        "A locked arrow (padlock) can't move until the arrow with the matching key, in the same colour, has left the board.",
+        "A frozen arrow (ice, with a number) thaws by one each time any arrow leaves; it can move once the number is gone. Tapping a locked or frozen arrow costs no heart.",
         "The grid button puts a dot on every square, to help you see which way is clear.",
         "Levels lists the levels you have cleared with their stars: play any of them again to win more.",
         "Settings › Board size makes the board Normal (a square), Big (all the space between the scores and the buttons) or Full (edge to edge, with the level and hearts on one slim line).",
@@ -224,6 +227,10 @@ object ArrowOutGame {
                 is ArrowTap.Out -> if (!t.state.won) sound.play(Sfx.Slide)
                 is ArrowTap.Bumped -> {
                     sound.play(if (t.state.lost) Sfx.GameOver else Sfx.TrickLose)
+                    haptics.tick()
+                }
+                is ArrowTap.Held -> {
+                    sound.play(Sfx.Click)
                     haptics.tick()
                 }
                 else -> Unit
