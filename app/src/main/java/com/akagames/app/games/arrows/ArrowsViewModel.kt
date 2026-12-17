@@ -78,7 +78,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
         val g = _state.value.game ?: return null
         if (!g.started || g.over) return null
         val values = mapOf(
-            "difficulty" to g.level.difficulty.name,
+            "difficulty" to g.level.difficulty.key,
             "level" to g.level.number.toString(),
             "maker" to MAKER.toString(),
             "gone" to SavedGame.ints(g.gone.sorted()),
@@ -90,7 +90,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
 
     /** Carries on with a saved level; false if [v] is not one. */
     fun resume(v: Map<String, String>): Boolean {
-        val d = ArrowsDifficulty.entries.firstOrNull { it.name == v["difficulty"] } ?: return false
+        val d = ArrowsDifficulty.byKey(v["difficulty"]) ?: return false
         val number = v["level"]?.toIntOrNull()?.takeIf { it >= 1 } ?: return false
         // Saved before the levels were made the way they are now: the same level, afresh.
         if (v["maker"]?.toIntOrNull() != MAKER) {
@@ -98,8 +98,8 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
             return true
         }
         val gone = SavedGame.ints(v["gone"])?.toSet() ?: return false
-        val hearts = v["hearts"]?.toIntOrNull()?.takeIf { it in 1..ArrowsRules.HEARTS } ?: return false
-        val hints = v["hints"]?.toIntOrNull()?.takeIf { it in 0..ArrowsRules.HINTS } ?: return false
+        val hearts = v["hearts"]?.toIntOrNull()?.takeIf { it in 1..d.hearts } ?: return false
+        val hints = v["hints"]?.toIntOrNull()?.takeIf { it in 0..d.hints } ?: return false
         val start = ArrowsRules.start(d, number)
         if (gone.any { id -> start.level.arrows.none { it.id == id } }) return false
         hintJob?.cancel()

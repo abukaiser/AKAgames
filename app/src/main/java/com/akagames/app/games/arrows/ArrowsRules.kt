@@ -37,10 +37,23 @@ enum class ArrowsDifficulty(
     val harden: Int,
     /** How many boards are packed for a level, keeping the hardest. */
     val tries: Int,
+    /** Hearts and hints a level starts with. */
+    val hearts: Int, val hints: Int,
+    /**
+     * The name progress and saves are kept under, and the seed its levels are made from. Easy and
+     * Normal are the old Normal and Hard moved down a step, so they keep those names and seeds:
+     * players keep their levels and stars, and every level stays the one they played.
+     */
+    val key: String, val seed: Int,
 ) {
-    Easy("Easy", 5, 6, 7, 9, 4, 4, 0.25f, 4, 1, 2),
-    Normal("Normal", 7, 9, 9, 12, 5, 6, 0.35f, 3, 2, 4),
-    Hard("Hard", 9, 12, 12, 16, 4, 7, 0.45f, 3, 3, 8),
+    Easy("Easy", 7, 9, 9, 12, 5, 6, 0.35f, 3, 2, 4, 3, 3, "Normal", 1),
+    Normal("Normal", 9, 12, 12, 16, 4, 7, 0.45f, 3, 3, 8, 3, 3, "Hard", 2),
+    Hard("Hard", 10, 13, 13, 17, 4, 8, 0.5f, 3, 4, 12, 2, 1, "Expert", 3);
+
+    companion object {
+        /** The difficulty kept under [key], or null. */
+        fun byKey(key: String?) = entries.firstOrNull { it.key == key }
+    }
 }
 
 /**
@@ -72,15 +85,15 @@ data class ArrowsState(
     val level: ArrowsLevel,
     /** The arrows already sent off the board. */
     val gone: Set<Int> = emptySet(),
-    val hearts: Int = ArrowsRules.HEARTS,
-    val hintsLeft: Int = ArrowsRules.HINTS,
+    val hearts: Int = level.difficulty.hearts,
+    val hintsLeft: Int = level.difficulty.hints,
 ) {
     val arrows: List<Arrow> get() = level.arrows.filter { it.id !in gone }
     val left: Int get() = level.arrows.size - gone.size
     val won: Boolean get() = gone.size == level.arrows.size
     val lost: Boolean get() = hearts <= 0 && !won
     val over: Boolean get() = won || lost
-    val started: Boolean get() = gone.isNotEmpty() || hearts < ArrowsRules.HEARTS
+    val started: Boolean get() = gone.isNotEmpty() || hearts < level.difficulty.hearts
 }
 
 /** What a tap did. */
@@ -98,8 +111,8 @@ sealed interface ArrowTap {
 }
 
 object ArrowsRules {
+    /** The most hearts any difficulty starts with. */
     const val HEARTS = 3
-    const val HINTS = 3
 
     fun heading(a: Arrow, width: Int): Heading {
         val head = a.cells.last()
@@ -417,7 +430,7 @@ object ArrowsRules {
     fun level(d: ArrowsDifficulty, number: Int): ArrowsLevel {
         val shape = shapeOf(d, number)
         val (w, h, open) = board(d, number, shape)
-        val random = Random(number * 7_919 + d.ordinal * 104_729 + 17)
+        val random = Random(number * 7_919 + d.seed * 104_729 + 17)
         // The hardest of a few packings: the most rounds to clear, then the fewest arrows free at the start.
         val arrows = List(d.tries) { pack(w, h, open, d, random) }.maxBy { a ->
             val (rounds, free) = rounds(a.map { it.cells }, w, h)!!
