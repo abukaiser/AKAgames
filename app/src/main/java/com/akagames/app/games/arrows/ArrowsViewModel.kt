@@ -110,7 +110,7 @@ class ArrowsViewModel(private val records: GameRecordStore) : ViewModel() {
     companion object {
         const val HINT_MS = 4_000L
 
-        /** Which way of making levels a save comes from; 2 is the harder levels of 1.1.39. */
-        const val MAKER = 2
+        /** Which way of making levels a save comes from; 2 is the harder levels of 1.1.39, 3 the tighter Hard of 1.1.45. */
+        const val MAKER = 3
     }
 }

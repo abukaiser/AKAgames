@@ -115,7 +115,7 @@ class ArrowsRulesTest {
         }
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) >= 11)
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) >= 17)
-        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Hard) >= 20)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Hard) >= 26)
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) < rounds.getValue(ArrowsDifficulty.Normal))
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) < rounds.getValue(ArrowsDifficulty.Hard))
     }

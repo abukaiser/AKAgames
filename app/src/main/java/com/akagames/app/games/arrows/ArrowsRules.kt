@@ -48,7 +48,7 @@ enum class ArrowsDifficulty(
 ) {
     Easy("Easy", 7, 9, 9, 12, 5, 6, 0.35f, 3, 2, 4, 3, 3, "Normal", 1),
     Normal("Normal", 9, 12, 12, 16, 4, 7, 0.45f, 3, 3, 8, 3, 3, "Hard", 2),
-    Hard("Hard", 10, 13, 13, 17, 4, 8, 0.5f, 3, 4, 12, 2, 1, "Expert", 3);
+    Hard("Hard", 11, 14, 13, 17, 4, 4, 0.55f, 3, 6, 16, 2, 1, "Expert", 3);
 
     companion object {
         /** The difficulty kept under [key], or null. */
