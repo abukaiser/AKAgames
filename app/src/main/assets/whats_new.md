@@ -1,3 +1,7 @@
+## 1.1.44
+- Arrow Out difficulties moved up a step: the old Normal is now Easy and the old Hard is now Normal, with your levels and stars kept. The old Easy is gone.
+- A new, tougher Hard: bigger, more crowded boards, longer twisting arrows, only 2 hearts and 1 hint a level. Clear a level without a bump for 3 stars.
+
 ## 1.1.43
 - Send the App: share AKAgames with a friend. In Settings › Updates, tap Send the App, enter the password, then Share. Android's share menu opens with a link to the latest version, so you can send it by WhatsApp, e-mail or any other app. Your friend opens the link, downloads the app and installs it.
 
