@@ -2,6 +2,7 @@ package com.akagames.app.games.arrows
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -106,7 +107,7 @@ class ArrowsRulesTest {
             var total = 0.0
             for (n in 1..30) {
                 val level = ArrowsRules.level(d, n)
-                val (r, f) = ArrowsRules.rounds(level.arrows.map { it.cells }, level.width, level.height)!!
+                val (r, f) = ArrowsRules.rounds(level.arrows.map { it.cells }, level.width, level.height, level.walls, level.locks, level.ice)!!
                 free += f.toDouble() / level.arrows.size
                 total += r
             }
@@ -303,5 +304,50 @@ class ArrowsRulesTest {
         assertEquals(8, ArrowOutGame.nextLevel(prefs, ArrowsDifficulty.Normal))
         assertEquals(1, ArrowOutGame.nextLevel(prefs, ArrowsDifficulty.Hard))
         assertEquals(ArrowsDifficulty.Normal, ArrowOutGame.difficulty(prefs))
+    }
+
+    @Test fun hardHasWallsLocksAndIceAndAlwaysClears() {
+        var walls = 0; var locks = 0; var ice = 0
+        for (n in 1..40) {
+            val level = ArrowsRules.level(ArrowsDifficulty.Hard, n)
+            walls += level.walls.size; locks += level.locks.size; ice += level.ice.size
+            // No arrow sits on a wall.
+            assertTrue(level.arrows.none { a -> a.cells.any { it in level.walls } })
+            // Playing only arrows that can go, one at a time, clears the board without a bump.
+            var s = ArrowsState(level)
+            while (!s.won) {
+                val a = ArrowsRules.free(s)
+                assertNotNull("Hard $n stuck with ${s.left} left", a)
+                val t = ArrowsRules.tap(s, a!!.head)
+                assertTrue(t is ArrowTap.Out)
+                s = t.state
+            }
+            assertEquals(2, s.hearts)
+        }
+        assertTrue("walls $walls", walls >= 40)
+        assertTrue("locks $locks", locks >= 40)
+        assertTrue("ice $ice", ice >= 40)
+        // Easy and Normal stay as they were.
+        val normal = ArrowsRules.level(ArrowsDifficulty.Normal, 9)
+        assertTrue(normal.walls.isEmpty() && normal.locks.isEmpty() && normal.ice.isEmpty())
+    }
+
+    @Test fun aLockedOrFrozenArrowStaysAndCostsNoHeart() {
+        val level = (1..40).map { ArrowsRules.level(ArrowsDifficulty.Hard, it) }.first { it.locks.isNotEmpty() && it.ice.isNotEmpty() }
+        val s = ArrowsState(level)
+        val (lockedId, keyId) = level.locks.entries.first()
+        val locked = level.arrows.first { it.id == lockedId }
+        assertTrue(s.locked(locked))
+        val t = ArrowsRules.tap(s, locked.head)
+        assertTrue(t is ArrowTap.Held)
+        assertEquals(s, t.state)
+        // Once the key has gone it is no longer locked.
+        assertFalse(s.copy(gone = setOf(keyId)).locked(locked))
+        val (frozenId, count) = level.ice.entries.first()
+        val frozen = level.arrows.first { it.id == frozenId }
+        assertEquals(count, s.iceLeft(frozen))
+        assertTrue(ArrowsRules.tap(s, frozen.head) is ArrowTap.Held)
+        val others = level.arrows.map { it.id }.filter { it != frozenId }.take(count).toSet()
+        assertEquals(0, s.copy(gone = others).iceLeft(frozen))
     }
 }
