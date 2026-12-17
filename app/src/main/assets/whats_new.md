@@ -1,3 +1,6 @@
+## 1.1.45
+- Arrow Out Hard is really hard now: many more, shorter arrows packed tightly together, with long chains to untangle. It plays harder than Normal, as it should.
+
 ## 1.1.44
 - Arrow Out difficulties moved up a step: the old Normal is now Easy and the old Hard is now Normal, with your levels and stars kept. The old Easy is gone.
 - A new, tougher Hard: bigger, more crowded boards, longer twisting arrows, only 2 hearts and 1 hint a level. Clear a level without a bump for 3 stars.
