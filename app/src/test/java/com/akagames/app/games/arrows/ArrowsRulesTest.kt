@@ -113,15 +113,15 @@ class ArrowsRulesTest {
             assertTrue("$d ${free / 30}", free / 30 < 0.25)
             total / 30
         }
-        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) >= 8)
-        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) >= 11)
-        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Hard) >= 17)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) >= 11)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) >= 17)
+        assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Hard) >= 20)
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Easy) < rounds.getValue(ArrowsDifficulty.Normal))
         assertTrue("$rounds", rounds.getValue(ArrowsDifficulty.Normal) < rounds.getValue(ArrowsDifficulty.Hard))
     }
 
     @Test fun picturesLookLikeWhatTheyAre() {
-        fun board(shape: ArrowsShape) = ArrowsRules.board(ArrowsDifficulty.Normal, 1, shape)
+        fun board(shape: ArrowsShape) = ArrowsRules.board(ArrowsDifficulty.Easy, 1, shape)
         fun row(shape: ArrowsShape, y: Int) = board(shape).let { (w, _, open) -> (0 until w).count { open[y * w + it] } }
         // A star: one point on top, its arms the widest row.
         val (sw, sh, _) = board(ArrowsShape.Star)
@@ -180,7 +180,7 @@ class ArrowsRulesTest {
 
     /** How many closed areas a picture has inside it, not open to the edge (eyes, windows, the middle of a ring). */
     private fun holes(shape: ArrowsShape): Int {
-        val (w, h, open) = ArrowsRules.board(ArrowsDifficulty.Normal, 1, shape)
+        val (w, h, open) = ArrowsRules.board(ArrowsDifficulty.Easy, 1, shape)
         val seen = BooleanArray(w * h)
         var count = 0
         for (start in 0 until w * h) {
@@ -213,10 +213,11 @@ class ArrowsRulesTest {
         val out = ArrowsRules.tap(s, free.cells.first()) as ArrowTap.Out
         assertTrue(free.id in out.state.gone)
         assertEquals(s.left - 1, out.state.left)
-        assertEquals(ArrowsRules.HEARTS, out.state.hearts)
+        assertEquals(ArrowsRules.HEARTS, s.hearts)
+        assertEquals(s.hearts, out.state.hearts)
 
         val bump = ArrowsRules.tap(s, blocked.head) as ArrowTap.Bumped
-        assertEquals(ArrowsRules.HEARTS - 1, bump.state.hearts)
+        assertEquals(s.hearts - 1, bump.state.hearts)
         assertEquals(s.gone, bump.state.gone)
         val (by, run) = ArrowsRules.inTheWay(s, blocked)!!
         assertEquals(by, bump.by)
@@ -227,11 +228,12 @@ class ArrowsRulesTest {
         if (empty != null) assertTrue(ArrowsRules.tap(s, empty) is ArrowTap.Missed)
     }
 
-    @Test fun threeBumpsAndTheLevelIsLost() {
+    @Test fun losingEveryHeartLosesTheLevel() {
         var s = ArrowsRules.start(ArrowsDifficulty.Hard, 5)
+        assertEquals(2, s.hearts)
         val grid = ArrowsRules.occupancy(s)
         val blocked = s.arrows.first { !ArrowsRules.canLeave(s, it, grid) }
-        repeat(ArrowsRules.HEARTS) { s = ArrowsRules.tap(s, blocked.head).state }
+        repeat(2) { s = ArrowsRules.tap(s, blocked.head).state }
         assertTrue(s.lost)
         assertTrue(s.over)
         val free = s.arrows.first { ArrowsRules.canLeave(s, it, grid) }
@@ -239,8 +241,9 @@ class ArrowsRulesTest {
     }
 
     @Test fun hintsShowAnArrowThatCanLeave() {
+        assertEquals(1, ArrowsRules.start(ArrowsDifficulty.Hard, 1).hintsLeft)
         var s = ArrowsRules.start(ArrowsDifficulty.Easy, 1)
-        repeat(ArrowsRules.HINTS) {
+        repeat(3) {
             val (a, next) = ArrowsRules.hint(s)!!
             assertTrue(ArrowsRules.canLeave(s, a))
             assertEquals(s.hintsLeft - 1, next.hintsLeft)
@@ -275,9 +278,11 @@ class ArrowsRulesTest {
     }
 
     @Test fun everyHeartLeftIsAStar() {
-        assertEquals(3, ArrowOutGame.starsFor(3))
-        assertEquals(2, ArrowOutGame.starsFor(2))
-        assertEquals(1, ArrowOutGame.starsFor(1))
+        assertEquals(3, ArrowOutGame.starsFor(3, ArrowsDifficulty.Normal))
+        assertEquals(2, ArrowOutGame.starsFor(2, ArrowsDifficulty.Normal))
+        assertEquals(1, ArrowOutGame.starsFor(1, ArrowsDifficulty.Normal))
+        assertEquals(3, ArrowOutGame.starsFor(2, ArrowsDifficulty.Hard))
+        assertEquals(2, ArrowOutGame.starsFor(1, ArrowsDifficulty.Hard))
         val prefs = mapOf(
             ArrowOutGame.levelKey(ArrowsDifficulty.Easy) to "4",
             ArrowOutGame.starsKey(ArrowsDifficulty.Easy, 1) to "3",
@@ -288,5 +293,15 @@ class ArrowsRulesTest {
         assertEquals(6, ArrowOutGame.totalStars(prefs, ArrowsDifficulty.Easy))
         assertEquals(0, ArrowOutGame.totalStars(prefs, ArrowsDifficulty.Hard))
         assertEquals(3, ArrowOutGame.cleared(prefs))
+    }
+
+    @Test fun easyAndNormalKeepTheOldNormalAndHardProgress() {
+        // Easy and Normal are the old Normal and Hard: their progress, stars and levels carry over.
+        val prefs = mapOf("level_Normal" to "5", "stars_Normal_1" to "3", "level_Hard" to "8", "difficulty" to "Hard")
+        assertEquals(5, ArrowOutGame.nextLevel(prefs, ArrowsDifficulty.Easy))
+        assertEquals(3, ArrowOutGame.stars(prefs, ArrowsDifficulty.Easy, 1))
+        assertEquals(8, ArrowOutGame.nextLevel(prefs, ArrowsDifficulty.Normal))
+        assertEquals(1, ArrowOutGame.nextLevel(prefs, ArrowsDifficulty.Hard))
+        assertEquals(ArrowsDifficulty.Normal, ArrowOutGame.difficulty(prefs))
     }
 }

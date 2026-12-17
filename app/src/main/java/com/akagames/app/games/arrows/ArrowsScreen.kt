@@ -129,28 +129,28 @@ object ArrowOutGame {
     fun boardSize(prefs: Map<String, String>?) = BoardSize.entries.firstOrNull { it.key == prefs?.get(BOARD) } ?: BoardSize.Big
 
     /** The next level to play at [d], stored as the levels are cleared. */
-    fun levelKey(d: ArrowsDifficulty) = "level_${d.name}"
+    fun levelKey(d: ArrowsDifficulty) = "level_${d.key}"
     fun nextLevel(prefs: Map<String, String>?, d: ArrowsDifficulty) = prefs?.get(levelKey(d))?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-    fun difficulty(prefs: Map<String, String>?) = ArrowsDifficulty.entries.firstOrNull { it.name == prefs?.get(DIFFICULTY) } ?: ArrowsDifficulty.Normal
+    fun difficulty(prefs: Map<String, String>?) = ArrowsDifficulty.byKey(prefs?.get(DIFFICULTY)) ?: ArrowsDifficulty.Normal
 
     /** Levels cleared at every difficulty together: the record on the home screen. */
     fun cleared(prefs: Map<String, String>?) = ArrowsDifficulty.entries.sumOf { nextLevel(prefs, it) - 1 }
 
-    /** Stars for clearing a level: one for every heart still left. */
-    fun starsFor(hearts: Int) = hearts.coerceIn(1, ArrowsRules.HEARTS)
+    /** Stars for clearing a level: three without a bump, one fewer for every heart lost. */
+    fun starsFor(hearts: Int, d: ArrowsDifficulty) = (3 - (d.hearts - hearts)).coerceIn(1, 3)
 
     /** The best stars won on level [number] of [d]. */
-    fun starsKey(d: ArrowsDifficulty, number: Int) = "stars_${d.name}_$number"
+    fun starsKey(d: ArrowsDifficulty, number: Int) = "stars_${d.key}_$number"
     fun stars(prefs: Map<String, String>?, d: ArrowsDifficulty, number: Int) = prefs?.get(starsKey(d, number))?.toIntOrNull()?.coerceIn(0, 3) ?: 0
     fun totalStars(prefs: Map<String, String>?, d: ArrowsDifficulty) = (1 until nextLevel(prefs, d)).sumOf { stars(prefs, d, it) }
 
     val rules = listOf(
         "Every arrow points the way it will go. Tap one to send it sliding off the board, its tail following its head.",
         "An arrow can only leave if nothing stands in a straight line ahead of its head, all the way to the edge.",
-        "Tap one whose way is blocked and it bumps into the arrow in the way: you lose a heart. Lose all three and the level starts again.",
+        "Tap one whose way is blocked and it bumps into the arrow in the way: you lose a heart. Lose all your hearts (three, or two on Hard) and the level starts again.",
         "Clear every arrow to finish the level. Each one can always be cleared: free the arrows in the way first.",
-        "Every heart you still have at the end is a star: clear a level without a bump for all three.",
-        "Stuck? A hint lights up an arrow that can go now and dots its way out. You have three hints a level.",
+        "Clear a level without a bump for three stars; every heart lost costs a star.",
+        "Stuck? A hint lights up an arrow that can go now and dots its way out. You have three hints a level, one on Hard.",
         "The grid button puts a dot on every square, to help you see which way is clear.",
         "Levels lists the levels you have cleared with their stars: play any of them again to win more.",
         "Settings › Board size makes the board Normal (a square), Big (all the space between the scores and the buttons) or Full (edge to edge, with the level and hearts on one slim line).",
@@ -203,10 +203,10 @@ object ArrowOutGame {
         LaunchedEffect(game?.won, game?.level?.number, game?.level?.difficulty, ui.round) {
             val g = game ?: return@LaunchedEffect
             if (!g.won) return@LaunchedEffect
-            sound.play(if (g.hearts == ArrowsRules.HEARTS) Sfx.GameWin else Sfx.LevelUp)
+            sound.play(if (g.hearts == g.level.difficulty.hearts) Sfx.GameWin else Sfx.LevelUp)
             val d = g.level.difficulty
             val n = g.level.number
-            val earned = starsFor(g.hearts)
+            val earned = starsFor(g.hearts, d)
             val betterStars = earned > stars(prefsNow, d, n)
             val opensNext = nextLevel(prefsNow, d) < n + 1
             val total = cleared(prefsNow) + (n + 1 - nextLevel(prefsNow, d))
@@ -255,7 +255,7 @@ object ArrowOutGame {
                     if (game != null) {
                         StatChip(game.level.difficulty.label, game.level.number.toString(), accent, Modifier.semantics { contentDescription = "${game.level.difficulty.label} level ${game.level.number}" })
                         StatChip("Left", game.left.toString(), accent)
-                        HeartsChip(game.hearts)
+                        HeartsChip(game.hearts, game.level.difficulty.hearts)
                         ProgressStrip(game.level.arrows.size - game.left, game.level.arrows.size, accent)
                     }
                 },
@@ -302,7 +302,7 @@ object ArrowOutGame {
                 current = game.level,
                 onPlay = { d, n ->
                     showLevels = false
-                    if (d != difficulty) save(DIFFICULTY, d.name)
+                    if (d != difficulty) save(DIFFICULTY, d.key)
                     vm.play(d, n)
                 },
                 onDismiss = { showLevels = false },
@@ -320,7 +320,7 @@ object ArrowOutGame {
                     { i ->
                         val d = ArrowsDifficulty.entries[i]
                         if (d != difficulty) {
-                            save(DIFFICULTY, d.name)
+                            save(DIFFICULTY, d.key)
                             vm.play(d, nextLevel(prefs, d))
                         }
                     },
@@ -382,9 +382,9 @@ private fun SlimStats(game: ArrowsState, accent: Color) {
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = "${game.hearts} of ${ArrowsRules.HEARTS} hearts left" },
+                modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = "${game.hearts} of ${game.level.difficulty.hearts} hearts left" },
             ) {
-                repeat(ArrowsRules.HEARTS) { i ->
+                repeat(game.level.difficulty.hearts) { i ->
                     Canvas(Modifier.size(heart)) {
                         val p = heart(size.width, size.height)
                         if (i < game.hearts) drawPath(p, HeartRed)
@@ -398,14 +398,14 @@ private fun SlimStats(game: ArrowsState, accent: Color) {
 }
 
 @Composable
-private fun HeartsChip(hearts: Int) {
+private fun HeartsChip(hearts: Int, max: Int) {
     val reduced = LocalReducedMotion.current
     val size = with(LocalDensity.current) { 24.sp.toDp() }
     val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     Surface(
         modifier = Modifier
             .stylePanel(currentLook(), MaterialTheme.shapes.medium, accent = HeartRed)
-            .semantics(mergeDescendants = true) { stateDescription = "$hearts of ${ArrowsRules.HEARTS} hearts left" },
+            .semantics(mergeDescendants = true) { stateDescription = "$hearts of $max hearts left" },
         shape = MaterialTheme.shapes.medium,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -413,7 +413,7 @@ private fun HeartsChip(hearts: Int) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("HEARTS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
-                repeat(ArrowsRules.HEARTS) { i ->
+                repeat(max) { i ->
                     val fill by animateFloatAsState(if (i < hearts) 1f else 0f, if (reduced) snap() else tween(480), label = "heart")
                     Canvas(Modifier.size(size).scale(1f + 0.4f * sin(PI.toFloat() * fill))) {
                         val p = heart(this.size.width, this.size.height)
@@ -508,7 +508,7 @@ private fun StarRow(earned: Int, size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun Cleared(game: ArrowsState, accent: Color, onReplay: () -> Unit, onNext: () -> Unit) {
-    val stars = ArrowOutGame.starsFor(game.hearts)
+    val stars = ArrowOutGame.starsFor(game.hearts, game.level.difficulty)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Level cleared with $stars of 3 stars" },
@@ -579,8 +579,8 @@ private fun OutOfHearts(accent: Color, onRetry: () -> Unit) {
 /** A small picture of a board [shape], square by square. */
 @Composable
 private fun MiniShape(shape: ArrowsShape, color: Color, modifier: Modifier = Modifier) {
-    // The picture's own board, as Normal plays it, fitted into a small box.
-    val (w, h, open) = remember(shape) { ArrowsRules.board(ArrowsDifficulty.Normal, ArrowsDifficulty.Normal.shapeEvery, shape) }
+    // The picture's own board, as Easy plays it, fitted into a small box.
+    val (w, h, open) = remember(shape) { ArrowsRules.board(ArrowsDifficulty.Easy, ArrowsDifficulty.Easy.shapeEvery, shape) }
     val cell = 20f / maxOf(w, h)
     Canvas(modifier.size(width = (cell * w).dp, height = (cell * h).dp)) {
         val c = size.width / w

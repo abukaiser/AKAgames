@@ -202,8 +202,8 @@ class SavedGamesTest {
         vm.hint()
         assertNotNull(vm.state.value.hint)
         g = vm.state.value.game!!
-        assertEquals(2, g.hearts)
-        assertEquals(ArrowsRules.HINTS - 1, g.hintsLeft)
+        assertEquals(1, g.hearts)
+        assertEquals(0, g.hintsLeft)
         val (values, about) = vm.snapshot()!!
         assertEquals("Hard level 4, ${g.left} arrows left", about)
         val again = ArrowsViewModel(FakeRecordStore())
