@@ -97,6 +97,16 @@ import com.akagames.app.ui.onAccentColor
 import com.akagames.app.ui.rememberGamePrefs
 import com.akagames.app.ui.rememberGameSound
 import kotlinx.coroutines.launch
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import com.akagames.app.ui.GameSettingsDialog
+import com.akagames.app.ui.SettingChoiceRow
+import com.akagames.app.ui.SettingSection
+import com.akagames.app.ui.SoundSettingRows
+import com.akagames.app.ui.LocalAppSettings
 import kotlin.math.roundToInt
 
 object BlockEscapeGame {
@@ -114,6 +124,12 @@ object BlockEscapeGame {
 
     /** Stored progress for level [index]: best stars and fewest moves. */
     fun starsKey(index: Int) = "stars_$index"
+    const val BOARD = "board"
+    const val BARS = "bars"
+    const val SUCCESS = "success"
+    fun boardStyle(prefs: Map<String, String>) = BoardStyle.entries.firstOrNull { it.name == prefs[BOARD] } ?: BoardStyle.Wood
+    fun barStyle(prefs: Map<String, String>) = BarStyle.entries.firstOrNull { it.name == prefs[BARS] } ?: BarStyle.Wood
+    fun successSound(prefs: Map<String, String>) = SuccessSound.entries.firstOrNull { it.name == prefs[SUCCESS] } ?: SuccessSound.LevelUp
     fun movesKey(index: Int) = "moves_$index"
 
     fun stars(prefs: Map<String, String>, level: BlocksLevel) = prefs[starsKey(level.index)]?.toIntOrNull() ?: 0
@@ -148,6 +164,8 @@ object BlockEscapeGame {
         val scope = rememberCoroutineScope()
         val soundPrefs = SoundPrefs.from(prefs)
         val sound = rememberGameSound(soundPrefs.on, soundPrefs.volume)
+        var showSettings by remember { mutableStateOf(false) }
+        fun save(key: String, value: String) { container.background.launch { container.gamePrefs.set(ID, key, value) } }
         val game = ui.game
         val solvedCount = BlocksLevels.all.count { stars(prefs, it) > 0 }
         val starCount = BlocksLevels.all.sumOf { stars(prefs, it) }
@@ -158,7 +176,7 @@ object BlockEscapeGame {
         LaunchedEffect(game?.isSolved, game?.level) {
             val g = game ?: return@LaunchedEffect
             if (!g.isSolved) return@LaunchedEffect
-            sound.play(Sfx.LevelUp)
+            successSound(prefs).sfx?.let(sound::play)
             val i = g.level.index
             val earned = BlocksRules.stars(g.moves, g.level.minMoves)
             val old = prefs[starsKey(i)]?.toIntOrNull() ?: 0
@@ -188,6 +206,11 @@ object BlockEscapeGame {
             onRestart = { if (game != null) vm.reset() },
             onExit = onExit,
             save = GameSave(ID, vm::snapshot),
+            actions = {
+                IconButton(onClick = { showSettings = true }, modifier = Modifier.testTag("blocks_settings")) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Game settings")
+                }
+            },
             hint = when {
                 game == null -> "Choose a level. Solve one to open the next."
                 game.isSolved -> null
@@ -219,22 +242,87 @@ object BlockEscapeGame {
             if (game == null) {
                 LevelPicker(ui.pack, prefs, accent, side, onPack = vm::choosePack, onPlay = vm::play)
             } else {
-                Board(game, ui.hint, side, onMove = vm::move)
+                Board(game, ui.hint, side, boardStyle(prefs), barStyle(prefs), onMove = vm::move)
+            }
+        }
+
+        if (showSettings) {
+            var volume by remember { mutableFloatStateOf(soundPrefs.volume) }
+            GameSettingsDialog(onDismiss = { showSettings = false }) {
+                SettingSection("Look")
+                SettingChoiceRow("Board style", BoardStyle.entries.map { it.label }, boardStyle(prefs).ordinal, { save(BOARD, BoardStyle.entries[it].name) })
+                SettingChoiceRow(
+                    "Block style", BarStyle.entries.map { it.label }, barStyle(prefs).ordinal, { save(BARS, BarStyle.entries[it].name) },
+                    note = "The red block stays red in every style.",
+                )
+                SettingSection("Sound")
+                SettingChoiceRow(
+                    "Success sound", SuccessSound.entries.map { it.label }, successSound(prefs).ordinal,
+                    { i ->
+                        val s = SuccessSound.entries[i]
+                        save(SUCCESS, s.name)
+                        s.sfx?.let { sound.preview(it, volume) }
+                    },
+                    note = "Plays when the red block gets out. Pick one to hear it.",
+                )
+                SoundSettingRows(
+                    sound = soundPrefs.copy(volume = volume),
+                    onSound = { on -> save("sound", if (on) "on" else "off") },
+                    onVolume = { volume = it },
+                    onPreview = { save("volume", volume.toString()); sound.preview(Sfx.Slide, volume) },
+                    haptics = LocalAppSettings.current.haptics,
+                    onHaptics = { on -> scope.launch { container.settings.setHaptics(on) } },
+                )
             }
         }
     }
 }
 
-private val Frame = Color(0xFF6B3F1F)
-private val FrameLight = Color(0xFF8B5A2B)
-private val Felt = Color(0xFFE9CFA3)
+/** Settings › Board style: the frame and the floor the blocks slide on. */
+enum class BoardStyle(val label: String, val frame: Color, val frameLight: Color, val felt: Color) {
+    Wood("WOOD", Color(0xFF6B3F1F), Color(0xFF8B5A2B), Color(0xFFE9CFA3)),
+    Slate("SLATE", Color(0xFF374151), Color(0xFF4B5563), Color(0xFFD1D5DB)),
+    Garden("GARDEN", Color(0xFF166534), Color(0xFF15803D), Color(0xFFBBF7D0)),
+    Night("NIGHT", Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF475569)),
+}
+
+/** Settings › Block style: how the other blocks look; the key block is always red. */
+enum class BarStyle(val label: String) { Wood("WOOD"), Colour("COLOUR"), Stone("STONE"), Candy("CANDY") }
+
+/** Settings › Success sound: what plays when the red block gets out. */
+enum class SuccessSound(val label: String, val sfx: Sfx?) {
+    LevelUp("SPARK", Sfx.LevelUp), Fanfare("TA-DA", Sfx.GameWin), Cheer("CHEER", Sfx.HandWin), Chime("CHIME", Sfx.PowerUp), Off("OFF", null),
+}
+
+private val BrightBars = listOf(
+    Color(0xFF60A5FA) to Color(0xFF1D4ED8), Color(0xFF34D399) to Color(0xFF047857), Color(0xFFFBBF24) to Color(0xFFB45309),
+    Color(0xFFA78BFA) to Color(0xFF6D28D9), Color(0xFF22D3EE) to Color(0xFF0E7490), Color(0xFFF472B6) to Color(0xFFBE185D),
+    Color(0xFFFB923C) to Color(0xFFC2410C), Color(0xFFA3E635) to Color(0xFF4D7C0F),
+)
+private val CandyBars = listOf(
+    Color(0xFFFBCFE8) to Color(0xFFF472B6), Color(0xFFBAE6FD) to Color(0xFF38BDF8), Color(0xFFFDE68A) to Color(0xFFF59E0B),
+    Color(0xFFDDD6FE) to Color(0xFFA78BFA), Color(0xFFBBF7D0) to Color(0xFF4ADE80), Color(0xFFFED7AA) to Color(0xFFFB923C),
+)
+
+/** A block's light and dark shades in [style]. */
+private fun barColours(style: BarStyle, id: Char): Pair<Color, Color> = when {
+    id == BlocksRules.KEY -> KeyLight to KeyDark
+    style == BarStyle.Wood -> WoodLight to WoodDark
+    style == BarStyle.Stone -> Color(0xFFB8BCC4) to Color(0xFF6B7280)
+    style == BarStyle.Colour -> BrightBars[(id - 'B').mod(BrightBars.size)]
+    else -> CandyBars[(id - 'B').mod(CandyBars.size)]
+}
+
 private val WoodLight = Color(0xFFD9A066)
 private val WoodDark = Color(0xFFA96A33)
 private val KeyLight = Color(0xFFEF4444)
 private val KeyDark = Color(0xFFB91C1C)
 
 @Composable
-private fun Board(game: BlocksState, hint: Pair<Char, Int>?, side: Dp, onMove: (Char, Int) -> Unit) {
+private fun Board(game: BlocksState, hint: Pair<Char, Int>?, side: Dp, board: BoardStyle, bars: BarStyle, onMove: (Char, Int) -> Unit) {
+    val Frame = board.frame
+    val FrameLight = board.frameLight
+    val Felt = board.felt
     val density = LocalDensity.current
     val frame = side * 0.06f
     val cell = (side - frame * 2) / BlocksRules.N
@@ -278,7 +366,7 @@ private fun Board(game: BlocksState, hint: Pair<Char, Int>?, side: Dp, onMove: (
             },
     ) {
         for (b in game.blocks) key(b.id) {
-            BlockPiece(b, game, cellPx, frame, cell, hinted = hint?.first == b.id, onMove = onMove)
+            BlockPiece(b, game, cellPx, frame, cell, hinted = hint?.first == b.id, bars = bars, onMove = onMove)
         }
     }
 }
@@ -290,7 +378,7 @@ private fun describe(b: Block): String {
 }
 
 @Composable
-private fun BlockPiece(b: Block, game: BlocksState, cellPx: Float, frame: Dp, cell: Dp, hinted: Boolean, onMove: (Char, Int) -> Unit) {
+private fun BlockPiece(b: Block, game: BlocksState, cellPx: Float, frame: Dp, cell: Dp, hinted: Boolean, bars: BarStyle, onMove: (Char, Int) -> Unit) {
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     // Where the block is drawn along its axis, in pixels from the first square.
@@ -355,13 +443,13 @@ private fun BlockPiece(b: Block, game: BlocksState, cellPx: Float, frame: Dp, ce
             .drawBehind {
                 val r = CornerRadius(size.minDimension * 0.18f)
                 drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(3f, 5f), size, r)
-                val (light, dark) = if (isKey) KeyLight to KeyDark else WoodLight to WoodDark
+                val (light, dark) = barColours(bars, b.id)
                 drawRoundRect(
                     if (b.horizontal) Brush.verticalGradient(listOf(light, dark)) else Brush.horizontalGradient(listOf(light, dark)),
                     cornerRadius = r,
                 )
-                // Wood grain along the block.
-                val lines = 4
+                // Wood grain along the block (the painted styles are smooth).
+                val lines = if (bars == BarStyle.Wood || isKey) 4 else 0
                 for (i in 1..lines) {
                     val t = i / (lines + 1f)
                     if (b.horizontal) drawLine(dark.copy(alpha = 0.35f), Offset(size.width * 0.08f, size.height * t), Offset(size.width * 0.92f, size.height * t + (i % 2) * 3f), strokeWidth = 2f)
