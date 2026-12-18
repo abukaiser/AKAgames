@@ -29,7 +29,7 @@ class SpadesHostTable(
     var trickMillis: Long = SpadesViewModel.TRICK_MS,
 ) {
     /** A phone that has said hello: its id, its player's name and its connection while it is here. */
-    private data class Guest(val clientId: String, val name: String, val key: Int?)
+    private data class Guest(val clientId: String, val name: String, val key: Int?, val avatar: String = "")
 
     /** The host's own picture of the table. */
     data class View(
@@ -53,6 +53,8 @@ class SpadesHostTable(
     var target = SpadesRules.DEFAULT_TARGET
     var house = SpadesHouseRules()
     var cpu = CpuStyle()
+    /** The host's own picture (see [SpadesAvatar]). */
+    var hostAvatar = ""
     private var driver: Job? = null
 
     private val _view = MutableStateFlow(view())
@@ -65,8 +67,8 @@ class SpadesHostTable(
     fun seats(): List<Seat> = List(4) { i ->
         val id = seatIds[i]
         when {
-            i == 0 -> Seat.Friend(hostName)
-            id != null -> guest(id)?.let { Seat.Friend(it.name, it.key != null) } ?: Seat.Empty
+            i == 0 -> Seat.Friend(hostName, avatar = hostAvatar)
+            id != null -> guest(id)?.let { Seat.Friend(it.name, it.key != null, it.avatar) } ?: Seat.Empty
             cpus[i] != null -> Seat.Cpu(cpus[i]!!)
             else -> Seat.Empty
         }
@@ -80,6 +82,9 @@ class SpadesHostTable(
         game = game,
         deal = deal,
     )
+
+    /** Sends everyone the table again, after something only shown (like a picture) changed. */
+    fun refresh() = publish()
 
     /** Tells every phone (and the host's screen) where things stand. */
     private fun publish() {
@@ -132,7 +137,7 @@ class SpadesHostTable(
         // A phone coming back replaces its old connection.
         known?.key?.takeIf { it != key }?.let(drop)
         guests.remove(known)
-        guests += Guest(msg.clientId, name, key)
+        guests += Guest(msg.clientId, name, key, SpadesAvatar.clean(msg.avatar))
         publish()
         drive()
     }

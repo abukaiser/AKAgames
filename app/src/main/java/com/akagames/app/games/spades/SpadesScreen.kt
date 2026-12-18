@@ -43,6 +43,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -162,6 +164,7 @@ object SpadesGame {
         "4. Wait while the host seats you and starts the game.",
         "# Playing together",
         "Every phone shows its own player at the bottom, with only its own cards, and its partner at the top. Bid and play when your name is lit in gold.",
+        "Your picture: tap Picture on your seat (on the player selection, or YOU at a table) and choose a photo from your phone, one of the drawn faces, or none. Everyone at the table sees it, and it changes for them as soon as you pick another.",
         "The host taps CONTINUE to deal each new hand. At the end of a game, the host chooses Rematch (same seats) or Lobby.",
         "There's no Undo when playing with friends. Speech bubbles only come from computer players.",
         "To stop, open Menu: a friend taps Leave the table; the host taps Close the table, which ends it for everyone.",
@@ -181,7 +184,7 @@ object SpadesGame {
         "Undo takes back your last bid or card. Menu has the settings (table, cards, computer players), stats and a new game.",
     ) + friendsGuide
 
-    private enum class Sheet { Menu, Settings, Stats, Rules, Name }
+    private enum class Sheet { Menu, Settings, Stats, Rules, Name, Picture }
 
     @Composable
     fun Screen(onExit: () -> Unit) {
@@ -276,6 +279,7 @@ object SpadesGame {
                             save(SpadesSettings.SEATS[i], next.id)
                         },
                         onEditName = { sheet = Sheet.Name },
+                        onPicture = { sheet = Sheet.Picture },
                         onPlay = { vm.start(settings.players, settings.target, settings.house) },
                         onRules = { sheet = Sheet.Rules },
                         onStats = { sheet = Sheet.Stats },
@@ -292,7 +296,7 @@ object SpadesGame {
         if (prefs != null) {
             ContinueSavedGame(ID) { saved ->
                 val (game, players) = SpadesSave.read(saved, settings.yourName) ?: return@ContinueSavedGame false
-                vm.resume(game, players)
+                vm.resume(game, players.mapIndexed { i, p -> if (i == 0) p.copy(avatar = settings.avatar) else p })
                 true
             }
         }
@@ -326,6 +330,11 @@ object SpadesGame {
             Sheet.Name -> NameDialog(
                 current = settings.yourName,
                 onSave = { save(SpadesSettings.NAME, it.trim().take(SpadesSettings.MAX_NAME)); sheet = null },
+                onDismiss = { sheet = null },
+            )
+            Sheet.Picture -> AvatarDialog(
+                current = settings.avatar,
+                onPick = { save(SpadesSettings.AVATAR, it); sheet = null },
                 onDismiss = { sheet = null },
             )
             null -> Unit
@@ -462,8 +471,8 @@ internal fun Modifier.tablePanel(shape: Shape, width: Dp = 1.dp, edge: Color = P
 private val UsColor = Color(0xFF4F8EF7)
 private val ThemColor = Color(0xFFE5484D)
 /** Dark blue behind the computer players' portraits, grey behind your silhouette. */
-private val PortraitBg = listOf(Color(0xFF3C64A3), Color(0xFF14264B))
-private val YouBg = listOf(Color(0xFF6B7A93), Color(0xFF2D3748))
+internal val PortraitBg = listOf(Color(0xFF3C64A3), Color(0xFF14264B))
+internal val YouBg = listOf(Color(0xFF6B7A93), Color(0xFF2D3748))
 private val GreenButtonColors = listOf(Color(0xFF34C46A), Color(0xFF16843F))
 
 internal const val TABLE_FONT_SCALE = 1.3f
@@ -490,6 +499,7 @@ private fun Lobby(
     onHelp: () -> Unit,
     onChange: (Int) -> Unit,
     onEditName: () -> Unit,
+    onPicture: () -> Unit,
     onPlay: () -> Unit,
     onRules: () -> Unit,
     onStats: () -> Unit,
@@ -500,7 +510,8 @@ private fun Lobby(
     val difficulty = players[1].stars + players[3].stars
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("spades_lobby")) {
         TableBackdrop(settings.background, Modifier.fillMaxSize())
-        val face = (maxWidth * 0.24f).coerceIn(64.dp, 112.dp).coerceAtMost(maxHeight * 0.13f)
+        // Sized so the whole page fits on the screen without scrolling.
+        val face = seatFace(maxWidth, maxHeight, fixed = 350.dp)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -514,14 +525,17 @@ private fun Lobby(
                 RoundIconButton(null, "How to play", onHelp, text = "?")
             }
             Spacer(Modifier.height(8.dp))
-            LobbySeat("PARTNER · NORTH", players[2], face, "Change", "spades_change_north") { onChange(0) }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LobbySeat("WEST", players[1], face, "Change", "spades_change_west") { onChange(1) }
-                LobbySeat("EAST", players[3], face, "Change", "spades_change_east") { onChange(2) }
-            }
-            Spacer(Modifier.height(8.dp))
-            LobbySeat("SOUTH", players[0], face, "Edit name", "spades_edit_name", onEditName)
+            CrossSeats(
+                north = { LobbySeat("PARTNER · NORTH", players[2], face, listOf(SeatButton("Change", "spades_change_north") { onChange(0) })) },
+                west = { LobbySeat("WEST", players[1], face, listOf(SeatButton("Change", "spades_change_west") { onChange(1) })) },
+                east = { LobbySeat("EAST", players[3], face, listOf(SeatButton("Change", "spades_change_east") { onChange(2) })) },
+                south = {
+                    LobbySeat(
+                        "SOUTH", players[0], face,
+                        listOf(SeatButton("Name", "spades_edit_name", "Edit name", Icons.Filled.Edit, onEditName), SeatButton("Picture", "spades_edit_picture", "Change picture", Icons.Filled.Face, onPicture)),
+                    )
+                },
+            )
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier
@@ -550,8 +564,54 @@ private fun Lobby(
     }
 }
 
+/** A button under a seat: its [label], test [tag], what it says to a screen reader, and what it does. */
+internal class SeatButton(val label: String, val tag: String, val description: String = label, val icon: ImageVector? = null, val onClick: () -> Unit)
+
+/**
+ * The seat portraits' size: as big as three seats side by side allow, and small enough that two rows
+ * of seats and the [fixed] height of everything else on the page fit without scrolling.
+ */
+internal fun seatFace(width: Dp, height: Dp, fixed: Dp): Dp {
+    val across = (width - 40.dp) / 3 - 48.dp
+    val down = (height - fixed - 8.dp) / 2 - 122.dp
+    return minOf(across, down, 112.dp).coerceAtLeast(40.dp)
+}
+
+/** The four seats as a cross: [north] above [south], with [west] and [east] to the sides, level with the gap between. */
 @Composable
-private fun LobbySeat(label: String, player: Player, face: Dp, button: String, tag: String, onClick: () -> Unit) {
+internal fun CrossSeats(north: @Composable () -> Unit, west: @Composable () -> Unit, east: @Composable () -> Unit, south: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().widthIn(max = 520.dp)) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            north()
+            Spacer(Modifier.height(8.dp))
+            south()
+        }
+        Box(Modifier.align(Alignment.CenterStart)) { west() }
+        Box(Modifier.align(Alignment.CenterEnd)) { east() }
+    }
+}
+
+/** A blue button that fills its share of a seat's width. */
+@Composable
+internal fun SeatButtonBox(b: SeatButton, name: String, modifier: Modifier, compact: Boolean = false) {
+    Box(
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))))
+            .clickable(role = Role.Button, onClick = b.onClick)
+            .testTag(b.tag)
+            .semantics { contentDescription = "${b.description}: $name" },
+        contentAlignment = Alignment.Center,
+    ) {
+        // On a narrow seat, two buttons show their icons instead of words that would be cut short.
+        if (compact && b.icon != null) Icon(b.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        else Text(b.label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(13.dp), maxLines = 1)
+    }
+}
+
+@Composable
+private fun LobbySeat(label: String, player: Player, face: Dp, buttons: List<SeatButton>) {
     Column(
         Modifier
             .width(face + 48.dp)
@@ -566,18 +626,8 @@ private fun LobbySeat(label: String, player: Player, face: Dp, button: String, t
         Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         if (player.face != null) Stars(player.stars, 14.dp) else Text("Your seat", color = Color.White.copy(alpha = 0.6f), fontSize = tableSp(12.dp))
         Spacer(Modifier.height(6.dp))
-        Box(
-            Modifier
-                .heightIn(min = 40.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))))
-                .clickable(role = Role.Button, onClick = onClick)
-                .testTag(tag)
-                .semantics { contentDescription = "$button: ${player.name}" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(button, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp), maxLines = 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (b in buttons) SeatButtonBox(b, player.name, Modifier.weight(1f), compact = buttons.size > 1 && face < 76.dp)
         }
     }
 }
@@ -590,7 +640,7 @@ internal fun Portrait(player: Player, size: Dp, ring: Color = Color.White.copy(a
             .clip(RoundedCornerShape(8.dp))
             .border(ringWidth, ring, RoundedCornerShape(8.dp)),
     ) {
-        PlayerPortrait(player.face, if (player.face == null) YouBg else PortraitBg, Color(0xFFC9D1DE), Modifier.fillMaxSize())
+        PlayerPicture(player, Color(0xFFC9D1DE), Modifier.fillMaxSize())
     }
 }
 

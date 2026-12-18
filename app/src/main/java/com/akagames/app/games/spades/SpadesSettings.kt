@@ -31,12 +31,14 @@ data class SpadesSettings(
     val cpu: CpuStyle = CpuStyle(),
     val house: SpadesHouseRules = SpadesHouseRules(),
     val yourName: String = "You",
+    /** Your picture (see [SpadesAvatar]). */
+    val avatar: String = "",
     val north: String? = null,
     val west: String? = null,
     val east: String? = null,
 ) {
     /** Seats 0–3 from the picks: you, West, North, East. */
-    val players: List<Player> get() = SpadesPlayers.table(yourName, north, west, east)
+    val players: List<Player> get() = SpadesPlayers.table(yourName, north, west, east, avatar)
 
     companion object {
         const val SPEED = "speed"
@@ -55,6 +57,7 @@ data class SpadesSettings(
         const val NIL_BONUS = "nilbonus"
         const val BREAKING = "breaking"
         const val NAME = "name"
+        const val AVATAR = "avatar"
         const val STATS = "stats"
         /** This phone's id at tables with friends, so it gets its seat back after a dropped connection. */
         const val FRIEND_ID = "friendid"
@@ -89,6 +92,7 @@ data class SpadesSettings(
                 breakSpades = map[BREAKING] != "off",
             ),
             yourName = map[NAME]?.take(MAX_NAME)?.takeIf { it.isNotBlank() } ?: "You",
+            avatar = SpadesAvatar.clean(map[AVATAR]),
             north = map[SEATS[0]],
             west = map[SEATS[1]],
             east = map[SEATS[2]],

@@ -13,7 +13,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akagames.app.MainActivity
 import com.akagames.app.games.spades.SpadesConnection
+import com.akagames.app.games.spades.Seat
 import com.akagames.app.games.spades.SpadesMsg
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import com.akagames.app.games.spades.SpadesNet
 import com.akagames.app.games.spades.SpadesWire
 import kotlinx.coroutines.CoroutineScope
@@ -86,7 +89,7 @@ class SpadesFriendsFlowTest {
             }.getOrNull()
             link != null
         }
-        link!!.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, "Sam", "phone-sam"))
+        link!!.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, "Sam", "phone-sam", "f:rosa"))
         until("Sam to appear") { shows("spades_waiting_list") }
         // The host's screen and Sam's phone are told separately, Sam's over the network.
         until("Sam's lobby") { received.any { it is SpadesMsg.Lobby && it.yourSeat == null } }
@@ -95,6 +98,14 @@ class SpadesFriendsFlowTest {
         compose.onNodeWithTag("spades_seat_2_change").performScrollTo().performClick()
         compose.onNodeWithText("Seat Sam").performClick()
         until("Sam to be seated") { received.any { it is SpadesMsg.Lobby && it.yourSeat == 2 } }
+        // Sam's picture goes round the table with Sam.
+        assertEquals("f:rosa", ((received.last { it is SpadesMsg.Lobby } as SpadesMsg.Lobby).seats[2] as Seat.Friend).avatar)
+        // The whole lobby fits on the screen, START and Rule settings included, without scrolling.
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        for (tag in listOf("spades_seat_1_change", "spades_seat_3_change", "spades_friends_picture", "spades_friends_start", "spades_friends_rules")) {
+            val b = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue("$tag off screen ($b)", b.bottom <= root.bottom && b.left >= root.left && b.right <= root.right)
+        }
         compose.onNodeWithTag("spades_friends_start").performScrollTo().performClick()
         until("the table") { shows("spades_table") }
         until("Sam's cards") { received.any { it is SpadesMsg.Table } }
