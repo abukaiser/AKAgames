@@ -85,6 +85,8 @@ class SpadesFriendsViewModel(
     private var joinJob: Job? = null
     private var target: Pair<String, Int>? = null
     private var myName = ""
+    /** The picture this phone plays under (see [SpadesAvatar]); set before hosting or joining. */
+    private var avatar = ""
     private var clientId = ""
     private var lastTable: SpadesMsg.Table? = null
 
@@ -150,6 +152,7 @@ class SpadesFriendsViewModel(
             it.target = target
             it.house = house
             it.cpu = cpu
+            it.hostAvatar = avatar
         }
         host = table
         server = srv
@@ -188,6 +191,14 @@ class SpadesFriendsViewModel(
     fun seatFriend(seat: Int, clientId: String) = host?.seatFriend(seat, clientId)
     fun seatCpu(seat: Int) = host?.seatCpu(seat)
     fun clearSeat(seat: Int) = host?.clearSeat(seat)
+
+    /** Sets this phone's picture, and shows it at the table if hosting or seated at one. */
+    fun setAvatar(value: String) {
+        if (value == avatar) return
+        avatar = value
+        host?.let { it.hostAvatar = value; it.refresh() }
+        link?.takeIf { clientId.isNotEmpty() }?.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, myName, clientId, value))
+    }
 
     fun setRules(target: Int, house: SpadesHouseRules, cpu: CpuStyle) {
         val h = host ?: return
@@ -253,7 +264,7 @@ class SpadesFriendsViewModel(
             }.getOrNull()
             if (connection != null) {
                 link = connection
-                connection.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, myName, clientId))
+                connection.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, myName, clientId, avatar))
                 return
             }
             if (System.currentTimeMillis() >= deadline) {

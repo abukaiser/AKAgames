@@ -1,3 +1,7 @@
+## 1.1.47
+- Spades: the player selection and the Play with friends lobby now fit on one screen, no scrolling. Your partner sits at the top, you at the bottom, and your opponents left and right.
+- Spades: choose your picture. Tap Picture on your seat and pick a photo from your phone, one of the drawn faces, or none. At a table with friends, everyone sees each other's pictures. Everyone needs 1.1.47 to play together.
+
 ## 1.1.46
 - Arrow Out Hard gets three new twists. Stone walls sit on the board, and no arrow ever points into one. A locked arrow (padlock) can't move until the arrow with the matching key, in the same colour, has left. A frozen arrow (ice, with a number) thaws by one each time any arrow leaves. Tapping a locked or frozen arrow costs no heart. There are more of them as you go.
 

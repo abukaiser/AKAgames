@@ -72,4 +72,19 @@ class SpadesWireTest {
         assertNull(SpadesNet.parse("abu's table"))
         assertNull(SpadesNet.parse("10.0.0.5:99999"))
     }
+
+    @Test fun `pictures go with the players, and broken ones are dropped`() {
+        val photo = SpadesAvatar.photo(ByteArray(3_000) { it.toByte() })
+        val seats = listOf(Seat.Friend("Ann~x", avatar = photo), Seat.Friend("Bo", false, "f:rosa"), Seat.Friend("Cy"), Seat.Cpu("dev"))
+        val lobby = SpadesWire.decode(SpadesWire.encode(SpadesMsg.Lobby(seats, 1, emptyList(), 300))) as SpadesMsg.Lobby
+        assertEquals(seats, lobby.seats)
+        assertEquals(photo, SpadesWire.players(lobby.seats)[0].avatar)
+        val hello = SpadesWire.decode(SpadesWire.encode(SpadesMsg.Hello(SpadesWire.PROTOCOL, "Bo", "id", "f:rosa"))) as SpadesMsg.Hello
+        assertEquals("f:rosa", hello.avatar)
+        // Unknown faces, junk and oversized photos fall back to the silhouette.
+        assertEquals("", SpadesAvatar.clean("f:nobody"))
+        assertEquals("", SpadesAvatar.clean("p:not base64!"))
+        assertEquals("", SpadesAvatar.clean("p:" + "A".repeat(SpadesAvatar.MAX + 1)))
+        assertEquals(3_000, SpadesAvatar.photoOf(photo)!!.size)
+    }
 }

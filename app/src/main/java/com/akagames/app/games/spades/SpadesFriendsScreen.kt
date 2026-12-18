@@ -68,7 +68,10 @@ import com.akagames.app.ui.SettingLinkRow
 /** How to play while playing with friends: the guide first, then the rules of the game. */
 private val friendsRules = SpadesGame.friendsGuide + listOf("# The rules of Spades") + SpadesGame.gameRules
 
-private enum class FriendsSheet { Menu, Settings, Rules, Name }
+private enum class FriendsSheet { Menu, Settings, Rules, Name, Picture }
+
+/** The size of the page under the header, so the lobbies can fit their seats on it without scrolling. */
+private val LocalPageSize = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.ui.unit.DpSize(400.dp, 800.dp) }
 
 /**
  * Spades with friends: choosing to host or join, the lobbies, and the table. Back leaves the table
@@ -96,6 +99,8 @@ internal fun SpadesFriendsScreen(
     val game = ui.table?.game
     val playing = ui.step == FriendsStep.Playing && game != null
 
+    // Your picture goes with you to the table, and changes there when you pick another.
+    LaunchedEffect(settings.avatar) { vm.setAvatar(settings.avatar) }
     // The host's Rule settings apply to the table until the game starts.
     if (ui.isHost) {
         LaunchedEffect(settings.target, settings.house, settings.cpu) { vm.setRules(settings.target, settings.house, settings.cpu) }
@@ -132,6 +137,7 @@ internal fun SpadesFriendsScreen(
                     onBack = back,
                     onHelp = help,
                     onSeat = { seatToFill = it },
+                    onPicture = { sheet = FriendsSheet.Picture },
                     onRules = { sheet = FriendsSheet.Rules },
                     onStart = { vm.start() },
                 )
@@ -146,7 +152,7 @@ internal fun SpadesFriendsScreen(
                     onJoinCode = { vm.join(it, settings.yourName, friendId) },
                 )
                 FriendsStep.Connecting -> MessageView(settings.background, "Joining the table…", busy = true, button = "Cancel", onButton = { vm.back() })
-                FriendsStep.Waiting -> GuestLobbyView(ui, settings.background, onBack = back, onHelp = help)
+                FriendsStep.Waiting -> GuestLobbyView(ui, settings.background, onBack = back, onHelp = help, onPicture = { sheet = FriendsSheet.Picture })
                 FriendsStep.Playing -> if (ui.table != null) {
                     Box(Modifier.fillMaxSize()) {
                         Table(ui.table, settings, vm, onMenu = { sheet = FriendsSheet.Menu })
@@ -187,6 +193,11 @@ internal fun SpadesFriendsScreen(
             onReset = { SpadesSettings.RULE_DEFAULTS.forEach { (k, v) -> onSave(k, v) } },
             onDismiss = { sheet = null },
         )
+        FriendsSheet.Picture -> AvatarDialog(
+            current = settings.avatar,
+            onPick = { onSave(SpadesSettings.AVATAR, it); sheet = null },
+            onDismiss = { sheet = null },
+        )
         FriendsSheet.Name -> NameDialog(
             current = settings.yourName,
             onSave = { onSave(SpadesSettings.NAME, it.trim().take(SpadesSettings.MAX_NAME)); sheet = null },
@@ -210,9 +221,10 @@ private fun FriendsPage(
     tag: String,
     content: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().clipToBounds().testTag(tag)) {
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag(tag)) {
         TableBackdrop(background, Modifier.fillMaxSize())
-        Column(
+        val page = androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+        CompositionLocalProvider(LocalPageSize provides page) { Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -227,7 +239,7 @@ private fun FriendsPage(
             Spacer(Modifier.height(10.dp))
             content()
             Spacer(Modifier.height(10.dp))
-        }
+        } }
     }
 }
 
@@ -305,7 +317,7 @@ private fun seatNote(seat: Seat): String = when (seat) {
 
 /** One seat in a lobby: where it is, who sits there, and (for the host) a button to change it. */
 @Composable
-private fun FriendSeat(label: String, seat: Seat, face: Dp, highlight: Boolean, button: String?, tag: String, onClick: () -> Unit = {}) {
+private fun FriendSeat(label: String, seat: Seat, face: Dp, highlight: Boolean, button: String?, tag: String, buttonTag: String = "${tag}_change", onClick: () -> Unit = {}) {
     val player = SpadesWire.players(listOf(seat, Seat.Empty, Seat.Empty, Seat.Empty))[0]
     Column(
         Modifier
@@ -333,7 +345,7 @@ private fun FriendSeat(label: String, seat: Seat, face: Dp, highlight: Boolean, 
                     .clip(RoundedCornerShape(8.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))))
                     .clickable(role = Role.Button, onClick = onClick)
-                    .testTag("${tag}_change")
+                    .testTag(buttonTag)
                     .semantics { contentDescription = "$button: $label" },
                 contentAlignment = Alignment.Center,
             ) {
@@ -348,22 +360,26 @@ private fun FriendSeat(label: String, seat: Seat, face: Dp, highlight: Boolean, 
  * opponents left and right. [onSeat] (the host only) gets the table's real seat number.
  */
 @Composable
-private fun SeatsLayout(seats: List<Seat>, mySeat: Int, face: Dp, onSeat: ((Int) -> Unit)?) {
+private fun SeatsLayout(seats: List<Seat>, mySeat: Int, fixed: Dp, onSeat: ((Int) -> Unit)?, onPicture: () -> Unit) {
+    val page = LocalPageSize.current
+    val face = seatFace(page.width, page.height, fixed)
     fun real(position: Int) = SpadesSeatView.real(position, mySeat)
     @Composable
     fun seatAt(position: Int, label: String) {
         val r = real(position)
-        val editable = onSeat != null && r != 0
-        FriendSeat(label, seats[r], face, highlight = position == 0, button = if (editable) "Change" else null, tag = "spades_seat_$r") { onSeat?.invoke(r) }
+        if (position == 0) {
+            FriendSeat(label, seats[r], face, highlight = true, button = "Picture", tag = "spades_seat_$r", buttonTag = "spades_friends_picture", onClick = onPicture)
+        } else {
+            val editable = onSeat != null && r != 0
+            FriendSeat(label, seats[r], face, highlight = false, button = if (editable) "Change" else null, tag = "spades_seat_$r") { onSeat?.invoke(r) }
+        }
     }
-    seatAt(2, "PARTNER")
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        seatAt(1, "OPPONENT")
-        seatAt(3, "OPPONENT")
-    }
-    Spacer(Modifier.height(8.dp))
-    seatAt(0, "YOU")
+    CrossSeats(
+        north = { seatAt(2, "PARTNER") },
+        west = { seatAt(1, "OPPONENT") },
+        east = { seatAt(3, "OPPONENT") },
+        south = { seatAt(0, "YOU") },
+    )
 }
 
 @Composable
@@ -380,6 +396,7 @@ private fun HostLobbyView(
     onBack: () -> Unit,
     onHelp: () -> Unit,
     onSeat: (Int) -> Unit,
+    onPicture: () -> Unit,
     onRules: () -> Unit,
     onStart: () -> Unit,
 ) {
@@ -393,12 +410,7 @@ private fun HostLobbyView(
             Text(code, color = Color.White, fontWeight = FontWeight.Black, fontSize = tableSp(26.dp), letterSpacing = 1.sp, modifier = Modifier.padding(top = 6.dp).testTag("spades_join_code"))
         }
         Spacer(Modifier.height(10.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val face = (maxWidth * 0.2f).coerceIn(56.dp, 96.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                SeatsLayout(ui.seats, 0, face, onSeat)
-            }
-        }
+        SeatsLayout(ui.seats, 0, fixed = if (ui.waiting.isEmpty()) 330.dp else 400.dp, onSeat, onPicture)
         Spacer(Modifier.height(10.dp))
         WaitingList(ui.waiting.map { it.second })
         if (ui.waiting.isNotEmpty()) {
@@ -414,7 +426,7 @@ private fun HostLobbyView(
 
 /** A friend's lobby: who sits where, waiting for the host to start. */
 @Composable
-private fun GuestLobbyView(ui: FriendsUi, background: TableBackground, onBack: () -> Unit, onHelp: () -> Unit) {
+private fun GuestLobbyView(ui: FriendsUi, background: TableBackground, onBack: () -> Unit, onHelp: () -> Unit, onPicture: () -> Unit) {
     FriendsPage("${ui.hostName.uppercase()}'S TABLE", background, onBack, onHelp, "spades_guest_lobby") {
         Note(
             if (ui.mySeat == null) "You've joined. Waiting for ${ui.hostName} to give you a seat…"
@@ -422,12 +434,7 @@ private fun GuestLobbyView(ui: FriendsUi, background: TableBackground, onBack: (
             color = Gold,
         )
         Spacer(Modifier.height(10.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val face = (maxWidth * 0.2f).coerceIn(56.dp, 96.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                SeatsLayout(ui.seats, ui.mySeat ?: 0, face, null)
-            }
-        }
+        SeatsLayout(ui.seats, ui.mySeat ?: 0, fixed = 260.dp, null, onPicture)
         Spacer(Modifier.height(10.dp))
         WaitingList(ui.waiting.map { it.second })
         if (ui.reconnecting) {

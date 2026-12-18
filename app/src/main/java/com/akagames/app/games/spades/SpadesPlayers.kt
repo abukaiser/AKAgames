@@ -27,7 +27,34 @@ data class Face(
  * A player at the table. Computer players come from a fixed cast, each with its own look and a
  * skill rating of 1–5 [stars]; [id] is how the seat and the stats are saved. You have no face.
  */
-data class Player(val name: String, val face: Face?, val stars: Int = 0, val id: String = name.lowercase())
+data class Player(val name: String, val face: Face?, val stars: Int = 0, val id: String = name.lowercase(), val avatar: String = "")
+
+/**
+ * The picture a person plays under, kept and sent as text: "" for the plain silhouette, "f:" and a
+ * cast id for one of the drawn faces, or "p:" and a small JPEG photo in URL-safe base64.
+ */
+object SpadesAvatar {
+    const val MAX = 12_000
+    private val photo = Regex("p:[A-Za-z0-9_-]{16,$MAX}")
+
+    fun face(id: String) = "f:$id"
+
+    /** The drawn face [avatar] picks, if any. */
+    fun faceOf(avatar: String): Face? = if (avatar.startsWith("f:")) SpadesPlayers.byId(avatar.drop(2))?.face else null
+
+    /** The photo's JPEG bytes, if [avatar] is one. */
+    fun photoOf(avatar: String): ByteArray? =
+        if (avatar.startsWith("p:")) runCatching { java.util.Base64.getUrlDecoder().decode(avatar.drop(2)) }.getOrNull() else null
+
+    fun photo(jpeg: ByteArray) = "p:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(jpeg)
+
+    /** [text] if it is a well-formed avatar, else "" (so a broken or oversized one shows the silhouette). */
+    fun clean(text: String?): String = when {
+        text.isNullOrEmpty() -> ""
+        text.startsWith("f:") -> text.takeIf { faceOf(it) != null }.orEmpty()
+        else -> text.takeIf { photo.matches(it) }.orEmpty()
+    }
+}
 
 /** The cast of computer players. You pick your partner and opponents from it before a game. */
 object SpadesPlayers {
@@ -75,7 +102,7 @@ object SpadesPlayers {
     val defaultSeats = listOf("dev", "rosa", "lena")
 
     /** You: shown as a plain silhouette, with the name you chose. */
-    fun you(name: String = "You") = Player(name.trim().ifEmpty { "You" }, null, 0, "you")
+    fun you(name: String = "You", avatar: String = "") = Player(name.trim().ifEmpty { "You" }, null, 0, "you", SpadesAvatar.clean(avatar))
 
     /**
      * The next character after [current] in the cast who isn't already seated ([taken]); the "Change"
@@ -91,7 +118,7 @@ object SpadesPlayers {
     }
 
     /** Seats 0–3: you, West, North (your partner) and East, from the saved picks (by id). */
-    fun table(yourName: String, north: String?, west: String?, east: String?): List<Player> {
+    fun table(yourName: String, north: String?, west: String?, east: String?, avatar: String = ""): List<Player> {
         val picks = mutableListOf<Player>()
         listOf(north, west, east).forEachIndexed { i, id ->
             val chosen = byId(id)?.takeIf { p -> picks.none { it.id == p.id } }
@@ -100,7 +127,7 @@ object SpadesPlayers {
             picks += chosen
         }
         val (n, w, e) = picks
-        return listOf(you(yourName), w, n, e)
+        return listOf(you(yourName, avatar), w, n, e)
     }
 
     /** Three different characters at random, for a quick table (and tests). */

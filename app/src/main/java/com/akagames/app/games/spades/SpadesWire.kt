@@ -10,7 +10,7 @@ import java.net.URLEncoder
 sealed interface Seat {
     data object Empty : Seat
     data class Cpu(val id: String) : Seat
-    data class Friend(val name: String, val connected: Boolean = true) : Seat
+    data class Friend(val name: String, val connected: Boolean = true, val avatar: String = "") : Seat
 }
 
 /**
@@ -20,7 +20,7 @@ sealed interface Seat {
 sealed interface SpadesMsg {
     // From a joining phone to the host.
     /** The first message: the app's [version], the player's [name] and a [clientId] kept by the phone, so it can rejoin. */
-    data class Hello(val version: Int, val name: String, val clientId: String) : SpadesMsg
+    data class Hello(val version: Int, val name: String, val clientId: String, val avatar: String = "") : SpadesMsg
     data class Bid(val value: Int) : SpadesMsg
     data class Play(val card: Card) : SpadesMsg
     data object Leave : SpadesMsg
@@ -45,10 +45,10 @@ sealed interface SpadesMsg {
 
 object SpadesWire {
     /** Raised when the message format changes; phones must match. Separate from the app version, so updates that don't touch it still play together. */
-    const val PROTOCOL = 1
+    const val PROTOCOL = 2
 
     /** The longest line accepted, so a stray connection can't fill the memory. */
-    const val MAX_LINE = 16_000
+    const val MAX_LINE = 80_000
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun dec(s: String) = URLDecoder.decode(s, "UTF-8")
@@ -63,14 +63,18 @@ object SpadesWire {
     private fun seat(s: Seat) = when (s) {
         Seat.Empty -> "e"
         is Seat.Cpu -> "c" + s.id
-        is Seat.Friend -> (if (s.connected) "h" else "a") + enc(s.name)
+        // The name is encoded, so it never holds a "~"; the avatar follows it after one.
+        is Seat.Friend -> (if (s.connected) "h" else "a") + enc(s.name) + (if (s.avatar.isNotEmpty()) "~" + s.avatar else "")
     }
+
+    private fun friend(text: String, connected: Boolean) =
+        Seat.Friend(dec(text.substringBefore('~')), connected, SpadesAvatar.clean(text.substringAfter('~', "")))
 
     private fun seat(text: String): Seat? = when (text.firstOrNull()) {
         'e' -> Seat.Empty
         'c' -> SpadesPlayers.byId(text.drop(1))?.let { Seat.Cpu(it.id) }
-        'h' -> Seat.Friend(dec(text.drop(1)), true)
-        'a' -> Seat.Friend(dec(text.drop(1)), false)
+        'h' -> friend(text.drop(1), true)
+        'a' -> friend(text.drop(1), false)
         else -> null
     }
 
@@ -81,7 +85,7 @@ object SpadesWire {
         (listOf(type) + fields.map { (k, v) -> "$k=${enc(v)}" }).joinToString("\t")
 
     fun encode(msg: SpadesMsg): String = when (msg) {
-        is SpadesMsg.Hello -> line("HELLO", mapOf("v" to msg.version.toString(), "name" to msg.name, "id" to msg.clientId))
+        is SpadesMsg.Hello -> line("HELLO", mapOf("v" to msg.version.toString(), "name" to msg.name, "id" to msg.clientId, "av" to msg.avatar))
         is SpadesMsg.Bid -> line("BID", mapOf("bid" to msg.value.toString()))
         is SpadesMsg.Play -> line("PLAY", mapOf("card" to card(msg.card)))
         SpadesMsg.Leave -> line("LEAVE")
@@ -111,7 +115,7 @@ object SpadesWire {
         val parts = line.split('\t')
         val f = parts.drop(1).associate { p -> p.substringBefore('=') to dec(p.substringAfter('=', "")) }
         when (parts[0]) {
-            "HELLO" -> SpadesMsg.Hello(f["v"]?.toIntOrNull() ?: return null, f["name"] ?: return null, f["id"] ?: return null)
+            "HELLO" -> SpadesMsg.Hello(f["v"]?.toIntOrNull() ?: return null, f["name"] ?: return null, f["id"] ?: return null, SpadesAvatar.clean(f["av"]))
             "BID" -> SpadesMsg.Bid(f["bid"]?.toIntOrNull() ?: return null)
             "PLAY" -> SpadesMsg.Play(card(f["card"]) ?: return null)
             "LEAVE" -> SpadesMsg.Leave
@@ -140,7 +144,7 @@ object SpadesWire {
     fun players(seats: List<Seat>): List<Player> = seats.mapIndexed { i, s ->
         when (s) {
             is Seat.Cpu -> SpadesPlayers.byId(s.id) ?: SpadesPlayers.cast[i]
-            is Seat.Friend -> Player(s.name, null, 0, "friend$i")
+            is Seat.Friend -> Player(s.name, null, 0, "friend$i", s.avatar)
             Seat.Empty -> Player("Empty", null, 0, "empty$i")
         }
     }
