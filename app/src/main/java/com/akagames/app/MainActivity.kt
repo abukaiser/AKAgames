@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +24,7 @@ import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.StyleBackdrop
 import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.updates.UpdateViewModel
+import com.akagames.app.ui.updates.UpdateDialog
 import com.akagames.app.ui.updates.UpdatedNoticeDialog
 
 class MainActivity : ComponentActivity() {
@@ -66,6 +68,10 @@ class MainActivity : ComponentActivity() {
                     // Once after an update: "AKAgames was updated" with what is new.
                     val updatedTo by updates.updatedTo.collectAsStateWithLifecycle()
                     updatedTo?.let { notes -> UpdatedNoticeDialog(notes, updates::dismissUpdatedNotice) }
+                    // Check automatically: once on opening, and the update dialog only if there is a new version.
+                    LaunchedEffect(loaded.autoUpdateCheck) { if (loaded.autoUpdateCheck) updates.checkOnOpen() }
+                    val foundOnOpen by updates.foundOnOpen.collectAsStateWithLifecycle()
+                    if (foundOnOpen && updatedTo == null) UpdateDialog(updates, updates::closeFoundOnOpen)
                 }
             }
         }

@@ -58,6 +58,40 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { _updatedTo.value = updater.checkWhetherUpdated() }
     }
 
+    private var checkedOnOpen = false
+    private val _foundOnOpen = MutableStateFlow(false)
+    /** True when the check on opening found a newer version, until its dialog is closed. */
+    val foundOnOpen: StateFlow<Boolean> = _foundOnOpen
+
+    /**
+     * Settings > Updates > Check automatically: once each time the app opens, asks quietly for a new
+     * version. Only a newer version is shown (as the update dialog); no internet or an error says nothing.
+     */
+    fun checkOnOpen() {
+        if (checkedOnOpen) return
+        checkedOnOpen = true
+        // Never from the app's own tests, which run without a real phone or network.
+        if (android.os.Build.FINGERPRINT == "robolectric") return
+        if (_state.value != UpdateState.Idle) return
+        job = viewModelScope.launch {
+            val release = try {
+                updater.fetchLatest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            if (updater.isNewer(release) && _state.value == UpdateState.Idle) {
+                _state.value = UpdateState.Available(release)
+                _foundOnOpen.value = true
+            }
+        }
+    }
+
+    fun closeFoundOnOpen() {
+        _foundOnOpen.value = false
+    }
+
     private val _sendApp = MutableStateFlow<SendAppState>(SendAppState.Idle)
     val sendApp: StateFlow<SendAppState> = _sendApp
     private var sendAppJob: Job? = null

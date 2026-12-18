@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The games are offline. INTERNET is used when the player taps Settings > Check for updates, and by
+    <!-- The games are offline. INTERNET is used by Settings > Updates (Check for updates, and Check automatically
+         once when the app opens, unless turned off), and by
          Spades > Play with friends, which talks only to phones on the same Wi-Fi or hotspot (local sockets
          and network service discovery). REQUEST_INSTALL_PACKAGES lets Android's installer update the app
          from the downloaded APK. Remove it (and the update feature) before publishing on Google Play;
