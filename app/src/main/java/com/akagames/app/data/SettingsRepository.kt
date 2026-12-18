@@ -32,6 +32,8 @@ data class AppSettings(
     val font: AppFont = AppFont.Inter,
     /** Text size in percent of the phone's own text size; one of [FontSizes.STEPS]. */
     val fontSize: Int = FontSizes.DEFAULT,
+    /** When the app opens, ask GitHub once whether there is a newer version. */
+    val autoUpdateCheck: Boolean = true,
 )
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -47,6 +49,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             colorTheme = prefs[COLORS]?.let { enumValueOrNull<ColorTheme>(it) } ?: ColorTheme.AkaGames,
             font = prefs[FONT]?.let { enumValueOrNull<AppFont>(it) } ?: AppFont.Inter,
             fontSize = FontSizes.valid(prefs[FONT_SIZE]),
+            autoUpdateCheck = prefs[AUTO_UPDATE_CHECK] ?: true,
         )
     }
 
@@ -56,6 +59,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLibraryLayout(layout: LibraryLayout) {
         dataStore.edit { it[LAYOUT] = layout.name }
+    }
+
+    suspend fun setAutoUpdateCheck(enabled: Boolean) {
+        dataStore.edit { it[AUTO_UPDATE_CHECK] = enabled }
     }
 
     suspend fun setHaptics(enabled: Boolean) {
@@ -90,6 +97,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val THEME = stringPreferencesKey("theme_mode")
         val LAYOUT = stringPreferencesKey("library_layout")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val AUTO_UPDATE_CHECK = booleanPreferencesKey("auto_update_check")
         val CONFIRM_LEAVE = booleanPreferencesKey("confirm_leave")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val STYLE = stringPreferencesKey("interface_style")

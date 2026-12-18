@@ -1,3 +1,6 @@
+## 1.1.48
+- Check automatically: when AKAgames opens, it asks GitHub once whether there is a new version, and offers it if there is. Turn it off in Settings › Updates › Check automatically. Nothing is shown when you're up to date or offline.
+
 ## 1.1.47
 - Spades: the player selection and the Play with friends lobby now fit on one screen, no scrolling. Your partner sits at the top, you at the bottom, and your opponents left and right.
 - Spades: choose your picture. Tap Picture on your seat and pick a photo from your phone, one of the drawn faces, or none. At a table with friends, everyone sees each other's pictures. Everyone needs 1.1.47 to play together.

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Update
@@ -284,6 +285,12 @@ fun SettingsScreen(
                                     updates.check()
                                     updateDialog = "check"
                                 }
+                                RowDivider()
+                                SwitchRow(
+                                    Icons.Filled.Autorenew, "Check automatically",
+                                    "When AKAgames opens, ask GitHub (github.com) if there is a new version. The games themselves never use the internet.",
+                                    settings.autoUpdateCheck, { on -> scope.launch { store.setAutoUpdateCheck(on) } },
+                                )
                                 RowDivider()
                                 NavRow(Icons.Filled.History, "Version history", "What changed in each version") {
                                     updateDialog = "history"
