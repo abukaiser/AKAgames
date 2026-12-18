@@ -1,3 +1,8 @@
+## 1.1.49
+- Block Escape: 90 new levels, so every pack now has 30, from 4 moves in Beginner up to 36 in Expert. Each pack runs from its easiest level to its hardest.
+- Block Escape: packs now open in order. Solve every Beginner level to open Easy, every Easy level to open Medium, and so on. Packs you've already played in stay open.
+- Block Escape settings (gear at the top): pick a board style (Wood, Slate, Garden, Night), a block style (Wood, Colour, Stone, Candy) and the sound when you solve a level (Spark, Ta-da, Cheer, Chime or off). The red block stays red in every style.
+
 ## 1.1.48
 - Check automatically: when AKAgames opens, it asks GitHub once whether there is a new version, and offers it if there is. Turn it off in Settings › Updates › Check automatically. Nothing is shown when you're up to date or offline.
 

@@ -107,10 +107,11 @@ class BlocksViewModel(private val records: GameRecordStore) : ViewModel() {
         return true
     }
 
-    /** The level after the current one in the same pack, or null at the end of the pack. */
+    /** The level after the current one: the next in its pack, or the first of the next pack; null after the last. */
     fun nextLevel(): BlocksLevel? {
         val level = _state.value.game?.level ?: return null
         return BlocksLevels.inPack(level.pack).getOrNull(level.number)
+            ?: BlocksPack.entries.getOrNull(level.pack.ordinal + 1)?.let { BlocksLevels.inPack(it).firstOrNull() }
     }
 
     companion object {

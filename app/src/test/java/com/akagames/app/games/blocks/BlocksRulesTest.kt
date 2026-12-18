@@ -76,12 +76,12 @@ class BlocksRulesTest {
     }
 
     @Test fun `every level is a fair puzzle that takes exactly its stated moves`() {
-        assertEquals(60, BlocksLevels.all.size)
+        assertEquals(150, BlocksLevels.all.size)
         assertEquals(BlocksLevels.all.size, BlocksLevels.all.map { it.layout }.toSet().size)
         for (pack in BlocksPack.entries) {
             val levels = BlocksLevels.inPack(pack)
-            assertEquals(12, levels.size)
-            assertEquals((1..12).toList(), levels.map { it.number })
+            assertEquals(30, levels.size)
+            assertEquals((1..30).toList(), levels.map { it.number })
             assertEquals(levels.map { it.minMoves }.sorted(), levels.map { it.minMoves })
         }
         // Each pack is harder on average than the one before.
@@ -110,7 +110,7 @@ class BlocksRulesTest {
     }
 
     @Test fun `levels open one after another in each pack`() {
-        val easy = BlocksLevels.inPack(BlocksPack.Easy)
+        val easy = BlocksLevels.inPack(BlocksPack.Beginner)
         val none = emptyMap<String, String>()
         assertTrue(BlockEscapeGame.unlocked(none, easy[0]))
         assertFalse(BlockEscapeGame.unlocked(none, easy[1]))
@@ -119,7 +119,30 @@ class BlocksRulesTest {
         assertFalse(BlockEscapeGame.unlocked(one, easy[2]))
         assertEquals(2, BlockEscapeGame.stars(one, easy[0]))
         assertEquals(0, BlockEscapeGame.stars(one, easy[1]))
-        // The first level of every pack is open from the start.
-        assertTrue(BlocksPack.entries.all { BlockEscapeGame.unlocked(none, BlocksLevels.inPack(it)[0]) })
+        // Only Beginner's first level is open from the start; the other packs wait (see below).
+        assertEquals(listOf(true, false, false, false, false), BlocksPack.entries.map { BlockEscapeGame.unlocked(none, BlocksLevels.inPack(it)[0]) })
+    }
+
+    @Test fun `a pack opens once the pack before it is solved in full`() {
+        fun solved(vararg levels: BlocksLevel) = levels.associate { BlockEscapeGame.starsKey(it.index) to "1" }
+        val beginner = BlocksLevels.inPack(BlocksPack.Beginner)
+        val easy = BlocksLevels.inPack(BlocksPack.Easy)
+        assertTrue(BlockEscapeGame.packOpen(emptyMap(), BlocksPack.Beginner))
+        assertFalse(BlockEscapeGame.packOpen(emptyMap(), BlocksPack.Easy))
+        assertFalse(BlockEscapeGame.unlocked(emptyMap(), easy[0]))
+        // All but one of Beginner is not enough.
+        assertFalse(BlockEscapeGame.packOpen(solved(*beginner.dropLast(1).toTypedArray()), BlocksPack.Easy))
+        val all = solved(*beginner.toTypedArray())
+        assertTrue(BlockEscapeGame.packOpen(all, BlocksPack.Easy))
+        assertTrue(BlockEscapeGame.unlocked(all, easy[0]))
+        assertFalse(BlockEscapeGame.unlocked(all, easy[1]))
+        assertFalse(BlockEscapeGame.packOpen(all, BlocksPack.Medium))
+        // A pack already played in stays open, and its solved levels too.
+        val old = solved(easy[5])
+        assertTrue(BlockEscapeGame.packOpen(old, BlocksPack.Easy))
+        assertTrue(BlockEscapeGame.unlocked(old, easy[5]) && BlockEscapeGame.unlocked(old, easy[6]))
+        // The first 60 levels keep their places, so saved stars stay with the same puzzles.
+        assertEquals("BBooJJIIoooHAAoEoHGooEooGoooCCGoDDFF", BlocksLevels.all[0].layout)
+        assertEquals("ooDoJJoIDoGooIAAGooooEEHoCCCFHoBBoFH", BlocksLevels.all[59].layout)
     }
 }
