@@ -108,7 +108,8 @@ object BlockEscapeGame {
         "Every slide counts as one move, however far it goes. Undo takes a move back.",
         "Each level can be solved; the goal shows the fewest moves it takes. Solve it in that many for 3 stars, a few more for 2.",
         "Stuck? Hint shows the next move of the shortest way out.",
-        "Five packs from Beginner to Expert. Solve a level to open the next one in its pack.",
+        "Five packs from Beginner to Expert, 30 levels each. Solve a level to open the next one in its pack.",
+        "Solve every level of a pack to open the next pack: all of Beginner opens Easy, all of Easy opens Medium, and so on.",
     )
 
     /** Stored progress for level [index]: best stars and fewest moves. */
@@ -117,9 +118,23 @@ object BlockEscapeGame {
 
     fun stars(prefs: Map<String, String>, level: BlocksLevel) = prefs[starsKey(level.index)]?.toIntOrNull() ?: 0
 
-    /** The first level of a pack is always open; the others open when the one before is solved. */
-    fun unlocked(prefs: Map<String, String>, level: BlocksLevel): Boolean =
-        level.number == 1 || BlocksLevels.inPack(level.pack).getOrNull(level.number - 2)?.let { stars(prefs, it) > 0 } == true
+    /**
+     * Beginner is always open; every other pack opens once the pack before it is solved in full.
+     * A pack you have already solved a level in stays open, so progress from before packs were
+     * locked is kept.
+     */
+    fun packOpen(prefs: Map<String, String>, pack: BlocksPack): Boolean {
+        if (pack.ordinal == 0) return true
+        if (BlocksLevels.inPack(pack).any { stars(prefs, it) > 0 }) return true
+        return BlocksLevels.inPack(BlocksPack.entries[pack.ordinal - 1]).all { stars(prefs, it) > 0 }
+    }
+
+    /** In an open pack, the first level is open, and each other one once the one before it (or itself) is solved. */
+    fun unlocked(prefs: Map<String, String>, level: BlocksLevel): Boolean {
+        if (!packOpen(prefs, level.pack)) return false
+        if (level.number == 1 || stars(prefs, level) > 0) return true
+        return BlocksLevels.inPack(level.pack).getOrNull(level.number - 2)?.let { stars(prefs, it) > 0 } == true
+    }
 
     @Composable
     fun Screen(onExit: () -> Unit) {
@@ -191,7 +206,12 @@ object BlockEscapeGame {
             controls = {
                 when {
                     game == null -> {}
-                    game.isSolved -> LevelComplete(game, accent, vm.nextLevel(), onNext = vm::play, onReplay = vm::reset, onLevels = vm::showLevels)
+                    game.isSolved -> {
+                        // The level just solved counts, even before its stars are saved.
+                        val withThis = prefs + (starsKey(game.level.index) to maxOf(1, stars(prefs, game.level)).toString())
+                        val next = vm.nextLevel()?.takeIf { unlocked(withThis, it) }
+                        LevelComplete(game, accent, next, onNext = vm::play, onReplay = vm::reset, onLevels = vm::showLevels)
+                    }
                     else -> PlayButtons(game, accent, vm::undo, vm::hint, vm::showLevels)
                 }
             },
@@ -442,16 +462,28 @@ private fun LevelPicker(pack: BlocksPack, prefs: Map<String, String>, accent: Co
             BlocksPack.entries.forEach { p ->
                 val levels = BlocksLevels.inPack(p)
                 val done = levels.count { BlockEscapeGame.stars(prefs, it) > 0 }
+                val packOpen = BlockEscapeGame.packOpen(prefs, p)
                 FilterChip(
                     selected = p == pack,
                     onClick = { onPack(p) },
                     label = { Text("${p.label} $done/${levels.size}") },
+                    leadingIcon = if (packOpen) null else ({ Icon(Icons.Filled.Lock, contentDescription = "Locked", modifier = Modifier.size(16.dp)) }),
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = onAccentColor()),
                     modifier = Modifier.testTag("blocks_pack_${p.name}"),
                 )
             }
         }
         Spacer(Modifier.size(8.dp))
+        if (!BlockEscapeGame.packOpen(prefs, pack)) {
+            val before = BlocksPack.entries[pack.ordinal - 1]
+            val left = BlocksLevels.inPack(before).count { BlockEscapeGame.stars(prefs, it) == 0 }
+            Text(
+                "Solve all ${before.label} levels to open ${pack.label}. ${if (left == 1) "1 level" else "$left levels"} to go.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp).testTag("blocks_pack_locked"),
+            )
+        }
         val levels = BlocksLevels.inPack(pack)
         val columns = 4
         val look = currentLook()
