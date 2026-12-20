@@ -90,8 +90,8 @@ class AppFlowTest {
                 compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag(if (grid) "game_card_${game.id}" else "game_row_${game.id}"))
                 compose.onNodeWithText(game.description).assertExists()
                 compose.openGameFromLibrary(game.id, grid)
-                // Spades opens on its player selection, Highway Dash and Moto Rush on their menus: nothing to restart yet.
-                if (game.id !in setOf("spades", "racer", "moto")) compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
+                // Spades opens on its player selection, Highway Dash, Moto Rush and Hazari on their menus: nothing to restart yet.
+                if (game.id !in setOf("spades", "racer", "moto", "hazari")) compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
                 compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
                 compose.onNodeWithText(game.title, ignoreCase = true).assertIsDisplayed()
                 backToLibraryViaHeader()

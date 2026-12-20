@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.games.arrows.ArrowOutGame
 import com.akagames.app.games.blocks.BlockEscapeGame
+import com.akagames.app.games.hazari.HazariGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
 import com.akagames.app.games.numberslide.NumberSlideGame
@@ -151,6 +152,16 @@ object GameRegistry {
             category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
             content = { onExit -> SpadesGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = HazariGame.ID,
+            title = "Hazari",
+            description = "হাজারী: arrange 13 cards into 3-3-3-4 groups and race to 1000 points against the computer or friends on Wi-Fi.",
+            artwork = R.drawable.art_hazari,
+            accent = Accents.Amber,
+            category = GameCategory.CardsAndBoard,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 match won" else "$it matches won" },
+            content = { onExit -> HazariGame.Screen(onExit) },
         ),
     )
 

@@ -1,3 +1,9 @@
+## 1.1.50
+- New game: Hazari (হাজারী), the Bangladeshi card game. Arrange your 13 cards into groups of 3 + 3 + 3 + 4, press UP, and win rounds with the strongest group (Troy, Colour Run, Run, Colour, Pair, Indi). The first to 1000 points (or 500) wins.
+- Play against three computer players at Easy, Medium or Expert, with drag-and-drop or tap-to-move arranging, Auto-arrange, Hint, Undo and an optional timer. A match in progress is saved and can be resumed.
+- Play with friends on the same Wi-Fi or one phone's hotspot: create a room, share the room code, and empty seats are played by the computer. A phone that drops out can rejoin. Internet play isn't available.
+- Hazari can be played in English or Bangla (Hazari › Settings › Language).
+
 ## 1.1.49
 - Block Escape: 90 new levels, so every pack now has 30, from 4 moves in Beginner up to 36 in Expert. Each pack runs from its easiest level to its hardest.
 - Block Escape: packs now open in order. Solve every Beginner level to open Easy, every Easy level to open Medium, and so on. Packs you've already played in stay open.
