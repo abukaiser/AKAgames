@@ -220,8 +220,9 @@ private fun Page(tag: String, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private val panelModifier @Composable get() =
-    Modifier.widthIn(max = 480.dp).fillMaxWidth().tablePanel(RoundedCornerShape(14.dp), 1.dp, Gold.copy(alpha = 0.4f)).padding(14.dp)
+/** A page's panel: no wider than a phone held upright, on the table's dark glass. */
+private fun Modifier.roomPanel(): Modifier =
+    widthIn(max = 480.dp).fillMaxWidth().tablePanel(RoundedCornerShape(14.dp), 1.dp, Gold.copy(alpha = 0.4f)).padding(14.dp)
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
@@ -327,7 +328,7 @@ private fun FriendsMenu(
     var name by rememberSaveable { mutableStateOf(settings.name) }
     Page("hazari_friends_menu") {
         Header(text.playFriends, text.back, onBack)
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Note(text.friendsIntro, color = Color.White)
             OutlinedTextField(
                 value = name,
@@ -353,7 +354,7 @@ private fun HostLobby(friends: FriendsUi, text: HazariText, onBack: () -> Unit, 
     val context = LocalContext.current
     Page("hazari_host_lobby") {
         Header(text.hostRoom, text.closeRoom, onBack)
-        Column(panelModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.roomPanel(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.roomCode, color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(13.dp))
             val code = friends.roomCode
             if (code != null) {
@@ -382,7 +383,7 @@ private fun HostLobby(friends: FriendsUi, text: HazariText, onBack: () -> Unit, 
             }
         }
         Spacer(Modifier.height(10.dp))
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text.players, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
             friends.seats.forEachIndexed { i, seat ->
                 SeatRow(i, seat, mine = i == 0, text = text, onCpu = if (i > 0 && seat !is Seat.Cpu) ({ onCpu(i) }) else null)
@@ -406,7 +407,7 @@ private fun JoinPage(
     var code by rememberSaveable { mutableStateOf("") }
     Page("hazari_join_page") {
         Header(text.joinRoom, text.back, onBack)
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.roomsNearby, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
             if (friends.found.isEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +434,7 @@ private fun JoinPage(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Note(text.orTypeCode)
             OutlinedTextField(
                 value = code,
@@ -457,7 +458,7 @@ private fun JoinPage(
 private fun GuestLobby(friends: FriendsUi, text: HazariText, onLeave: () -> Unit) {
     Page("hazari_guest_lobby") {
         Header(friends.hostName, text.leaveRoom, onLeave)
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text.players, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
             friends.seats.forEachIndexed { i, seat -> SeatRow(i, seat, mine = i == friends.mySeat, text = text, onCpu = null) }
             Note(text.target(friends.target), color = Color.White.copy(alpha = 0.6f))
