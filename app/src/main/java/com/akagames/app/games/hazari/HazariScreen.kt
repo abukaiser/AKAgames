@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,6 +136,7 @@ object HazariGame {
         val context = LocalContext.current.applicationContext
         val friends = gameViewModel { c -> HazariFriendsViewModel(c.records, c.random, HazariDiscovery(context)) }
         val friendsUi by friends.friends.collectAsStateWithLifecycle()
+        val friendsTable by friends.ui.collectAsStateWithLifecycle()
 
         LaunchedEffect(settings.speed) {
             vm.setTiming(settings.speed.timing())
@@ -186,7 +186,6 @@ object HazariGame {
                     TableBackdrop(settings.background, Modifier.fillMaxSize())
                     when {
                         friendsUi.step != FriendsStep.Off -> {
-                            val friendsTable by friends.ui.collectAsStateWithLifecycle()
                             HazariSounds(friendsTable.game, sound, haptics)
                             HazariFriendsScreen(
                                 vm = friends,
@@ -261,7 +260,7 @@ object HazariGame {
                         onLeave = { sheet = Sheet.Leave },
                         leaveLabel = text.leave,
                     )
-                    Sheet.Scoreboard -> ScoreboardDialog(if (friendsUi.step != FriendsStep.Off) friends.ui.value else ui, text) { sheet = null }
+                    Sheet.Scoreboard -> ScoreboardDialog(if (friendsUi.step != FriendsStep.Off) friendsTable else ui, text) { sheet = null }
                     Sheet.Settings -> HazariSettingsDialog(
                         settings = settings,
                         text = text,
@@ -459,7 +458,7 @@ private fun ComputerSetup(
     onStart: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(settings.name) }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("hazari_setup")) {
+    Box(Modifier.fillMaxSize().testTag("hazari_setup")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

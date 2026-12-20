@@ -417,7 +417,7 @@ private fun Tray(
             draft.tray.forEachIndexed { i, card ->
                 key(card) {
                     val x by animateDpAsState(start + step * i, tween(200), label = "trayX")
-                    Box(Modifier.offset(x = x).align(Alignment.CenterStart)) {
+                    Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.align(Alignment.CenterStart)) {
                         DraftCard(card, draft, trayW, style, drag, enabled, actions, highlight = card in draft.hint, dealIndex = i)
                     }
                 }
@@ -452,7 +452,7 @@ private fun DraftCard(
     val dragging = drag.card == card
     Box(
         Modifier
-            .offset(y = lift)
+            .offset { IntOffset(0, lift.roundToPx()) }
             .graphicsLayer {
                 alpha = (if (dragging) 0.25f else 1f) * appear.value
                 translationY = (1f - appear.value) * -60f
