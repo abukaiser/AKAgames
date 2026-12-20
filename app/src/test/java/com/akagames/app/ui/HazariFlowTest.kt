@@ -1,0 +1,111 @@
+package com.akagames.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akagames.app.MainActivity
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Hazari in the app: the home page, a game against the computer, resuming it, and the friends pages. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-port-xhdpi")
+class HazariFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    @Before fun launch() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitForTag("game_library")
+        compose.openGameFromLibrary("hazari", grid = true)
+        compose.waitForTag("hazari_home")
+    }
+
+    @After fun close() = scenario.close()
+
+    private fun has(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private fun until(what: String, ms: Long = 30_000, done: () -> Boolean) {
+        var left = ms
+        while (!done()) {
+            check(left > 0) { "Timed out waiting for $what" }
+            compose.advance(100)
+            Thread.sleep(5)
+            left -= 100
+        }
+    }
+
+    @Test fun playAgainstTheComputerLeaveAndResume() {
+        compose.onNodeWithTag("hazari_play_computer").performClick()
+        compose.waitForTag("hazari_setup")
+        compose.onNodeWithTag("hazari_level_Easy").performScrollTo().performClick()
+        compose.onNodeWithTag("hazari_start").performScrollTo().performClick()
+        until("the arrangement screen") { has("hazari_arrange") }
+
+        // UP stays off until every card is placed legally; Auto fills in a legal arrangement.
+        compose.onNodeWithTag("hazari_up").assertIsNotEnabled()
+        compose.onNodeWithTag("hazari_auto").performClick()
+        until("auto-arrange") { runCatching { compose.onNodeWithTag("hazari_up").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithTag("hazari_up").performClick()
+
+        // Once everyone is ready the rounds begin; play your group when it's your turn.
+        until("the first round") { has("hazari_play") }
+        until("your turn") { runCatching { compose.onNodeWithTag("hazari_play").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithTag("hazari_play").performClick()
+
+        // Play out the deal: the results show every round and the deal's 360 points.
+        until("the deal's results", 120_000) {
+            if (runCatching { compose.onNodeWithTag("hazari_play").assertIsEnabled() }.isSuccess) compose.onNodeWithTag("hazari_play").performClick()
+            has("hazari_deal_summary")
+        }
+        assertTrue(compose.hasText("(360)", substring = true))
+        compose.onNodeWithTag("hazari_next_deal").performClick()
+        until("the second deal") { has("hazari_arrange") }
+
+        // Leave from the menu: the match is kept to resume.
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithTag("hazari_confirm").performClick()
+        until("Hazari's home page") { has("hazari_home") }
+        until("the saved match") { has("hazari_resume") }
+        compose.onNodeWithTag("hazari_resume").performClick()
+        until("the resumed table") { has("hazari_arrange") }
+    }
+
+    @Test fun friendsPagesOfferOnlyLocalPlay() {
+        compose.onNodeWithTag("hazari_play_friends").performClick()
+        compose.waitForTag("hazari_friends_menu")
+        compose.onNodeWithTag("hazari_host").assertIsDisplayed()
+        compose.onNodeWithTag("hazari_join").assertIsDisplayed()
+        // It says plainly that internet play isn't available.
+        assertTrue(compose.hasText("online game server", substring = true))
+
+        compose.onNodeWithTag("hazari_join").performClick()
+        compose.waitForTag("hazari_join_page")
+        compose.onNodeWithTag("hazari_join_code").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("hazari_friends_menu")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForTag("hazari_home")
+    }
+
+    @Test fun rulesAndHowToPlayOpen() {
+        compose.onNodeWithContentDescription("How to play").performClick()
+        compose.waitForTag("hazari_text_sheet")
+        assertTrue(compose.hasText("3 + 3 + 3 + 4", substring = true))
+    }
+}

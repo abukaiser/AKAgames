@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#7A1F2B" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- A fan of four cards: the 3 + 3 + 3 + 4 groups -->
+    <group android:rotation="-27" android:pivotX="60" android:pivotY="104">
+        <path android:fillColor="#F8FAFC" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M42,24 h34 a5,5 0 0 1 5,5 v54 a5,5 0 0 1 -5,5 h-34 a5,5 0 0 1 -5,-5 v-54 a5,5 0 0 1 5,-5 Z" />
+        <path android:fillColor="#DC2626" android:pathData="M59,40 L66,50 L59,60 L52,50 Z" />
+    </group>
+    <group android:rotation="-9" android:pivotX="60" android:pivotY="104">
+        <path android:fillColor="#F8FAFC" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M42,24 h34 a5,5 0 0 1 5,5 v54 a5,5 0 0 1 -5,5 h-34 a5,5 0 0 1 -5,-5 v-54 a5,5 0 0 1 5,-5 Z" />
+        <path android:fillColor="#111827" android:pathData="M59,40 a5,5 0 1 1 0.1,0 Z M53,52 a5,5 0 1 1 0.1,0 Z M65,52 a5,5 0 1 1 0.1,0 Z M57,50 h4 l2,12 h-8 Z" />
+    </group>
+    <group android:rotation="9" android:pivotX="60" android:pivotY="104">
+        <path android:fillColor="#F8FAFC" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M42,24 h34 a5,5 0 0 1 5,5 v54 a5,5 0 0 1 -5,5 h-34 a5,5 0 0 1 -5,-5 v-54 a5,5 0 0 1 5,-5 Z" />
+        <path android:fillColor="#DC2626" android:pathData="M59,62 C46,52 47,42 53,42 C56,42 58,44 59,47 C60,44 62,42 65,42 C71,42 72,52 59,62 Z" />
+    </group>
+    <group android:rotation="27" android:pivotX="60" android:pivotY="104">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#9CA3AF" android:strokeWidth="1"
+            android:pathData="M42,24 h34 a5,5 0 0 1 5,5 v54 a5,5 0 0 1 -5,5 h-34 a5,5 0 0 1 -5,-5 v-54 a5,5 0 0 1 5,-5 Z" />
+        <path android:fillColor="#111827" android:pathData="M59,38 C53,48 45,52 45,59 C45,63 49,66 53,66 C55,66 57,65 58,63 C57,67 55,70 52,72 L66,72 C63,70 61,67 60,63 C61,65 63,66 65,66 C69,66 73,63 73,59 C73,52 65,48 59,38 Z" />
+    </group>
+    <!-- 1000 -->
+    <path android:fillColor="#FBBF24" android:pathData="M30,98 h60 a6,6 0 0 1 6,6 v0 a6,6 0 0 1 -6,6 h-60 a6,6 0 0 1 -6,-6 v0 a6,6 0 0 1 6,-6 Z" />
+</vector>
