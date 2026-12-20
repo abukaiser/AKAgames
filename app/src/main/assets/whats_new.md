@@ -1,3 +1,7 @@
+## 1.1.51
+- Hazari: bigger cards everywhere. The groups played on the table are about half as big again, your cards while arranging are bigger, and so are your groups along the bottom.
+- Hazari: the round's winner is now shown once every group has turned face up, not while the last one is still turning over.
+
 ## 1.1.50
 - New game: Hazari (হাজারী), the Bangladeshi card game. Arrange your 13 cards into groups of 3 + 3 + 3 + 4, press UP, and win rounds with the strongest group (Troy, Colour Run, Run, Colour, Pair, Indi). The first to 1000 points (or 500) wins.
 - Play against three computer players at Easy, Medium or Expert, with drag-and-drop or tap-to-move arranging, Auto-arrange, Hint, Undo and an optional timer. A match in progress is saved and can be resumed.

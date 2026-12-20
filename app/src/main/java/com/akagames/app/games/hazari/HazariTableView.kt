@@ -77,15 +77,26 @@ private class PlayMetrics(val w: Dp, val h: Dp) {
     val seatH = face + 58.dp
     val history = 26.dp
     val groupBoxW = (w - 16.dp - 18.dp) / 4
-    val smallW = minOf(groupBoxW / 2.45f, 46.dp)
+    // Your own groups along the bottom: as big as a quarter of the width allows, rank corners still showing.
+    val smallW = minOf(groupBoxW * 0.5f, 58.dp)
     // The cards, the label under them, and the padding around both.
     val strip = smallW * CARD_RATIO + 42.dp
     val playBar = 60.dp
     val bottomTop = h - strip - playBar
-    val regionTop = topBar + history + seatH + 8.dp
-    val regionH = (bottomTop - regionTop).coerceAtLeast(120.dp)
-    val cy = regionTop + regionH / 2
-    val playW = minOf(w * 0.125f, regionH * 0.34f / CARD_RATIO, 62.dp)
+    // The table between the top player and the status line above your PLAY bar.
+    // (The top player's badge runs a little taller than seatH, with its card count.)
+    val regionTop = topBar + history + seatH + 24.dp
+    val regionBottom = bottomTop - 40.dp
+    val regionH = (regionBottom - regionTop).coerceAtLeast(150.dp)
+    val chip = 24.dp
+    // The groups on the table: three rows (top, middle, bottom), each a card high plus its label,
+    // and three groups side by side in the middle row, a group being two card widths wide.
+    // On short screens the rows may touch rather than the cards getting tiny.
+    val playW = minOf(w * 0.19f, maxOf((regionH - chip * 3 - 16.dp) / 3 / CARD_RATIO, 50.dp), 88.dp)
+    private val playH = playW * CARD_RATIO
+    private val topY = regionTop + playH / 2
+    private val bottomY = regionTop + regionH - chip - playH / 2
+    val cy = (topY + bottomY) / 2
 
     val seats = listOf(
         Spot(w / 2, h - strip / 2),
@@ -94,9 +105,9 @@ private class PlayMetrics(val w: Dp, val h: Dp) {
         Spot(6.dp + seatW / 2, topBar + history + seatH / 2 + 34.dp),
     )
     val slots = listOf(
-        Spot(w / 2, cy + regionH * 0.29f),
+        Spot(w / 2, bottomY),
         Spot(w / 2 + w * 0.26f, cy),
-        Spot(w / 2, cy - regionH * 0.29f),
+        Spot(w / 2, topY),
         Spot(w / 2 - w * 0.26f, cy),
     )
 }
@@ -160,13 +171,23 @@ internal fun PlayView(
         val roundKey = "${game.dealNumber}-${game.round}-${game.history.size}"
         val winner = game.roundWinner
         val winningPlay = if (winner != null) game.table.firstOrNull { it.seat == winner } else null
+        // Each group flies in and turns over; the round's result waits until the last one is face up.
+        val flyMillis = (380 * settings.speed.factor).toInt()
+        val flipMillis = (420 * settings.speed.factor).toInt()
+        val revealMillis = (flyMillis + flipMillis).toLong()
+        val gatherAt = maxOf(timing.collectMillis * 55 / 100, revealMillis + 250)
+        val gatherMillis = (timing.collectMillis - gatherAt - 50).coerceAtLeast(150).toInt()
         var gathering by remember(roundKey) { mutableStateOf(false) }
+        var revealed by remember(roundKey, winner) { mutableStateOf(!animate) }
         LaunchedEffect(roundKey, winner) {
             if (winner != null && animate) {
-                delay(timing.collectMillis * 55 / 100)
+                delay(revealMillis)
+                revealed = true
+                delay(gatherAt - revealMillis)
                 gathering = true
             }
         }
+        val shownWinner = winner?.takeIf { revealed }
         for (play in game.table) {
             key(roundKey, play.seat) {
                 PlayedGroup(
@@ -177,20 +198,23 @@ internal fun PlayView(
                     width = m.playW,
                     settings = settings,
                     animate = animate,
-                    winning = winningPlay == play,
-                    losing = winner != null && winningPlay != play,
+                    winning = shownWinner != null && winningPlay == play,
+                    losing = shownWinner != null && winningPlay != play,
                     gathering = gathering,
-                    gatherMillis = (timing.collectMillis * 40 / 100).toInt(),
+                    gatherMillis = gatherMillis,
+                    flyMillis = flyMillis,
+                    flipMillis = flipMillis,
                 )
             }
         }
 
         // What's happening.
         val status = when {
-            winner != null -> {
+            shownWinner != null -> {
                 val pts = HazariDeck.points(game.table.flatMap { it.cards })
-                if (winner == 0) text.youWinRound(game.round, pts) else text.winsRound(ui.name(winner), game.round, pts)
+                if (shownWinner == 0) text.youWinRound(game.round, pts) else text.winsRound(ui.name(shownWinner), game.round, pts)
             }
+            winner != null -> null
             game.phase != HazariPhase.Playing -> null
             game.turn == 0 -> text.yourTurn
             game.turn > 0 -> text.isPlaying(ui.name(game.turn))
@@ -247,12 +271,14 @@ private fun PlayedGroup(
     losing: Boolean,
     gathering: Boolean,
     gatherMillis: Int,
+    flyMillis: Int,
+    flipMillis: Int,
 ) {
     val arrive = remember { Animatable(if (animate) 0f else 1f) }
     var faceUp by remember { mutableStateOf(!animate) }
     LaunchedEffect(Unit) {
         if (animate) {
-            arrive.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+            arrive.animateTo(1f, tween(flyMillis, easing = FastOutSlowInEasing))
             faceUp = true
         }
     }
@@ -260,7 +286,7 @@ private fun PlayedGroup(
     LaunchedEffect(gathering) { if (gathering) gather.animateTo(1f, tween(gatherMillis, easing = FastOutSlowInEasing)) }
 
     val n = play.cards.size
-    val step = width * 0.52f
+    val step = width * 0.5f
     val groupW = width + step * (n - 1)
     val cardH = width * CARD_RATIO
     val center = Spot(lerp(from.x, slot.x, arrive.value), lerp(from.y, slot.y, arrive.value))
@@ -288,6 +314,7 @@ private fun PlayedGroup(
                 style = settings.cardStyle,
                 back = settings.cardBack,
                 animate = animate,
+                flipMillis = flipMillis,
                 highlight = winning && faceUp,
                 modifier = Modifier.offset(x = step * i).graphicsLayer { alpha = if (losing && g == 0f) 0.8f else 1f },
             )
