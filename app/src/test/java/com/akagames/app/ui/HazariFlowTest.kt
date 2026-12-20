@@ -82,8 +82,11 @@ class HazariFlowTest {
         compose.onNodeWithTag("hazari_confirm").performClick()
         until("Hazari's home page") { has("hazari_home") }
         until("the saved match") { has("hazari_resume") }
+        // Let the autosave settle, so nothing but Resume itself can bring the table back.
+        compose.advance(2_000)
         compose.onNodeWithTag("hazari_resume").performClick()
-        until("the resumed table") { has("hazari_arrange") }
+        compose.waitForIdle()
+        assertTrue("Resume shows the table straight away", has("hazari_arrange"))
     }
 
     @Test fun friendsPagesOfferOnlyLocalPlay() {

@@ -203,7 +203,7 @@ object HazariGame {
                                 onExit = onExit,
                             )
                         }
-                        vm.inMatch -> {
+                        ui.game != null -> {
                             HazariSounds(ui.game, sound, haptics)
                             BackHandler(enabled = sheet == null) { sheet = Sheet.Menu }
                             HazariTableHost(

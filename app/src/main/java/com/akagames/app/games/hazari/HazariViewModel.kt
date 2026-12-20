@@ -238,6 +238,7 @@ class HazariViewModel(
         viewModelScope.launch { records.markPlayed(HazariGame.ID) }
     }
 
+    /** Not observable: screens should read [ui] instead, so they redraw when a match starts or resumes. */
     val inMatch: Boolean get() = _ui.value.game != null
 
     /** Exposed for tests: the true table. */
