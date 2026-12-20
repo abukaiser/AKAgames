@@ -109,8 +109,8 @@ internal fun HzCard(card: Card, width: Dp, style: CardStyle, modifier: Modifier 
  * A card that turns over: the back shows until [faceUp], then it flips (or shows at once when not [animate]).
  */
 @Composable
-internal fun FlipCard(card: Card, faceUp: Boolean, width: Dp, style: CardStyle, back: CardBackColor, animate: Boolean, modifier: Modifier = Modifier, highlight: Boolean = false) {
-    val turn by animateFloatAsState(if (faceUp) 180f else 0f, if (animate) tween(420) else tween(0), label = "flip")
+internal fun FlipCard(card: Card, faceUp: Boolean, width: Dp, style: CardStyle, back: CardBackColor, animate: Boolean, modifier: Modifier = Modifier, highlight: Boolean = false, flipMillis: Int = 420) {
+    val turn by animateFloatAsState(if (faceUp) 180f else 0f, if (animate) tween(flipMillis) else tween(0), label = "flip")
     val showFace = turn >= 90f
     Box(
         modifier

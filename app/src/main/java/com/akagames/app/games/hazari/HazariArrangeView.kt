@@ -141,8 +141,9 @@ internal fun ArrangeView(
         val fixed = 56.dp + 40.dp + 58.dp + 34.dp + 4 * 22.dp + 26.dp
         val byHeight = (h - fixed) / 5f / CARD_RATIO
         val labelW = (w * 0.24f).coerceIn(76.dp, 104.dp)
-        val byWidth = (w - labelW - 40.dp) / 4.15f
-        val cardW = minOf(byHeight, byWidth, 74.dp).coerceAtLeast(30.dp)
+        // A group's cards may overlap a little (a fifth of a card) so they can be bigger.
+        val byWidth = (w - labelW - 22.dp) / 3.4f
+        val cardW = minOf(byHeight, byWidth, 88.dp).coerceAtLeast(30.dp)
         val cardH = cardW * CARD_RATIO
 
         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
@@ -359,16 +360,18 @@ private fun GroupRow(
             if (strength != null) ComboChip(strength, size = 10.dp)
             else Spacer(Modifier.height(16.dp))
         }
-        Box(Modifier.weight(1f).height(cardH + 8.dp), contentAlignment = Alignment.CenterStart) {
+        BoxWithConstraints(Modifier.weight(1f).height(cardH + 8.dp), contentAlignment = Alignment.CenterStart) {
+            // Four cards side by side, overlapping only when the row is too narrow.
+            val step = minOf(cardW + 4.dp, (maxWidth - cardW) / 3)
             // Empty slots show where cards go.
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(capacity) {
-                    Box(Modifier.size(cardW, cardH).clip(RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp)))
-                }
+            repeat(capacity) { i ->
+                Box(Modifier.offset { IntOffset((step * i).roundToPx(), 0) }.size(cardW, cardH).clip(RoundedCornerShape(8.dp)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp)))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (card in cards) {
-                    key(card) { DraftCard(card, draft, cardW, style, drag, enabled, actions, highlight = card in draft.hint) }
+            cards.forEachIndexed { i, card ->
+                key(card) {
+                    Box(Modifier.offset { IntOffset((step * i).roundToPx(), 0) }) {
+                        DraftCard(card, draft, cardW, style, drag, enabled, actions, highlight = card in draft.hint)
+                    }
                 }
             }
         }
