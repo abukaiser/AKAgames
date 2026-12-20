@@ -1,3 +1,6 @@
+## 1.1.52
+- Fixed: in Hazari, Resume Game sometimes did nothing. It now always opens your saved match.
+
 ## 1.1.51
 - Hazari: bigger cards everywhere. The groups played on the table are about half as big again, your cards while arranging are bigger, and so are your groups along the bottom.
 - Hazari: the round's winner is now shown once every group has turned face up, not while the last one is still turning over.
