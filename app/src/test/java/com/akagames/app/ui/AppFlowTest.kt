@@ -253,12 +253,12 @@ class AppFlowTest {
         compose.advance(100)
         assertTrue(compose.onNodeWithTag("racer_road").description().contains("lane 2 of 4") || compose.onNodeWithTag("racer_road").description().contains("lane 1 of 4"))
 
-        // Holding the brake doesn't stop the round; it carries on until a crash ends it.
+        // Holding the brake doesn't stop the round; it carries on until the fifth knock ends it.
         compose.onNodeWithTag("racer_brake").performTouchInput { down(center); }
         compose.advance(500)
         compose.onNodeWithTag("racer_brake").performTouchInput { up() }
         var waited = 0
-        while (!compose.hasText("Crashed", substring = true) && waited < 120_000) {
+        while (!compose.hasText("Crashed", substring = true) && waited < 600_000) {
             compose.advance(500); waited += 500
         }
         assertTrue(

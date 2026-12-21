@@ -14,6 +14,7 @@ import com.akagames.app.games.racer.RacerState
 import com.akagames.app.games.racer.RacerView
 import com.akagames.app.games.racer.buildFrame
 import com.akagames.app.games.racer.drawCrashEffects
+import com.akagames.app.games.racer.drawKnock
 import com.akagames.app.games.racer.drawSpeedStreaks
 
 /**
@@ -50,6 +51,8 @@ internal fun RacerRoad3D(
                     val a = (0.45f - game.crashAge * 0.3f).coerceIn(0f, 0.45f)
                     if (a > 0f) drawRect(Color(0xFFB91C1C).copy(alpha = a))
                 }
+            } else {
+                drawKnock(game)
             }
         }
     }

@@ -44,6 +44,8 @@ data class Vehicle(
     val signal: Float = 0f,
     /** True once it is behind the player, so it is counted only once. */
     val passed: Boolean = false,
+    /** True once it has knocked into the player: it costs a life only once, and you drive through it. */
+    val hit: Boolean = false,
 )
 
 /** Points floating up after a close pass. */
@@ -84,6 +86,10 @@ data class RacerState(
     val crashAge: Float = 0f,
     /** Kilometres reached, for the milestone sound. */
     val milestones: Int = 0,
+    /** Knocks left: each touch costs one, and the run ends when none are left. */
+    val lives: Int = RacerRules.LIVES,
+    /** Seconds since the last knock; for [RacerRules.SAFE_SECONDS] after it nothing else can hit you. */
+    val hitAge: Float = 99f,
 ) {
     val score: Int get() = points.toInt()
     val isOver: Boolean get() = status == RacerStatus.Crashed
@@ -91,6 +97,8 @@ data class RacerState(
     val kilometres: Float get() = RacerRules.metres(distance) / 1000f
     /** True while driving in an oncoming lane, which doubles the points. */
     val inOncoming: Boolean get() = mode == RoadMode.TwoWay && playerX < RacerRules.CENTER_LINE
+    /** True just after a knock, while you can't be hit again (the car flashes). */
+    val shielded: Boolean get() = status != RacerStatus.Crashed && hitAge < RacerRules.SAFE_SECONDS
 }
 
 object RacerRules {
@@ -133,6 +141,12 @@ object RacerRules {
     const val COMBO_SECONDS = 2.5f
     /** How long a vehicle blinks before it changes lane. */
     const val SIGNAL_SECONDS = 1.1f
+    /** Knocks a run can take: the last one ends it. */
+    const val LIVES = 5
+    /** After a knock nothing can hit you for this long, so you can get clear. */
+    const val SAFE_SECONDS = 2.2f
+    /** A knock cuts your speed to this share of what it was. */
+    const val KNOCK_SLOWDOWN = 0.6f
 
     fun laneCenter(lane: Int) = ROAD_LEFT + LANE_WIDTH * (lane + 0.5f)
     fun laneOf(x: Float) = ((x - ROAD_LEFT) / LANE_WIDTH).toInt().coerceIn(0, LANES - 1)
@@ -151,8 +165,11 @@ object RacerRules {
 
     fun boostSpeed(time: Float) = (topSpeed(time) * BOOST).coerceAtMost(BOOST_MAX)
 
-    /** Spacing between rows of traffic, in field units: closer together the further you go. */
-    fun rowSpacing(distance: Float): Float = (70f - metres(distance) / 1000f * 9f).coerceAtLeast(34f)
+    /** Spacing between rows of traffic, in field units: closer together the further you go, but never packed. */
+    fun rowSpacing(distance: Float): Float = (100f - metres(distance) / 1000f * 7f).coerceAtLeast(56f)
+
+    /** The chance a row of traffic has two vehicles rather than one, rising slowly with the kilometres. */
+    fun pairChance(km: Float): Float = (0.12f + km * 0.03f).coerceAtMost(0.35f)
 
     fun newGame(mode: RoadMode = RoadMode.OneWay, height: Float = HEIGHT) = RacerState(mode = mode, height = height)
 
@@ -258,7 +275,7 @@ object RacerRules {
         var lastRow = s.lastRow
         if (spawnIn <= 0f) {
             spawnIn += rowSpacing(distance) * (0.75f + random.nextFloat() * 0.5f)
-            val count = if (random.nextFloat() < (0.25f + km * 0.05f).coerceAtMost(0.55f)) 2 else 1
+            val count = if (random.nextFloat() < pairChance(km)) 2 else 1
             val lanes = (0 until LANES).shuffled(random).filter { l ->
                 vehicles.none { (it.lane == l || it.targetLane == l) && it.y < 30f }
             }
@@ -300,12 +317,30 @@ object RacerRules {
             }
             v.copy(passed = true)
         }
-        val crashed = vehicles.any { v -> overlaps(steered.playerX, py, PLAYER_WIDTH, PLAYER_LENGTH, v.x, v.y, v.kind.width, v.kind.length) }
+        // Knocks: a touch costs a life, slows you down and leaves you a moment to get clear (anything
+        // you touch meanwhile is driven through). The last life ends the run.
+        var hitAge = s.hitAge + dt
+        var lives = s.lives
+        var knockedSpeed = speed
+        val touching = { v: Vehicle -> !v.hit && overlaps(steered.playerX, py, PLAYER_WIDTH, PLAYER_LENGTH, v.x, v.y, v.kind.width, v.kind.length) }
+        if (vehicles.any(touching)) {
+            if (hitAge >= SAFE_SECONDS) {
+                lives--
+                hitAge = 0f
+                knockedSpeed = max(speed * KNOCK_SLOWDOWN, BRAKE_SPEED)
+                combo = 0
+                comboTime = 0f
+            }
+            vehicles = vehicles.map { if (touching(it)) it.copy(hit = true) else it }
+        }
+        val crashed = lives <= 0
         val milestones = km.toInt()
 
         return s.copy(
             status = if (crashed) RacerStatus.Crashed else RacerStatus.Running,
-            speed = if (crashed) 0f else speed,
+            speed = if (crashed) 0f else knockedSpeed,
+            lives = lives,
+            hitAge = hitAge,
             braking = if (crashed) false else s.braking,
             gas = if (crashed) false else s.gas,
             steering = if (crashed) 0f else s.steering,

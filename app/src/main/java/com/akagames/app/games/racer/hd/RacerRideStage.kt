@@ -68,6 +68,8 @@ internal class RacerRideStage(
     private var followD = Float.NaN
     private var shownSpeed = -1f
     private var shownRevs = 0f
+    private var carHidden = false
+    private var carBody = IntArray(0)
 
     override fun readFrame(): Boolean {
         state = stateNow() ?: return false
@@ -99,6 +101,7 @@ internal class RacerRideStage(
         }
         // Your own indicators stay off.
         for (name in listOf("BlinkL", "BlinkR")) parts[name]?.let { scene.remove(it) }
+        carBody = carAsset.renderableEntities.filter { carAsset.getName(it) !in setOf("BlinkL", "BlinkR") }.toIntArray()
         forEachMaterial(carAsset.renderableEntities) { _, _, mi ->
             when (mi.name) {
                 "CarTail" -> tailLamp = mi
@@ -158,6 +161,13 @@ internal class RacerRideStage(
         Mat4.place(carWorld, px, py, 0f, h, state.lean * 0.035f)
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(carAsset.root), carWorld)
+        // Just after a knock the car flashes (from behind) while nothing can hit it.
+        val flashOff = viewMode != RacerView.Cockpit && state.shielded && state.status == RacerStatus.Running &&
+            ((state.hitAge * 9f).toInt() % 2 == 1)
+        if (flashOff != carHidden) {
+            carHidden = flashOff
+            if (flashOff) scene.removeEntities(carBody) else scene.addEntities(carBody)
+        }
 
         // The steering wheel follows your steering; the needles ease towards the speed and revs.
         val ease = if (shownSpeed < 0f) 1f else min(1f, dt * 10f)
@@ -194,7 +204,8 @@ internal class RacerRideStage(
         val tm = engine.transformManager
         // Wider at speed, which makes it feel faster.
         val kick = ((state.speed - 90f) / 190f).coerceIn(0f, 1f)
-        val shake = if (crashed) max(0f, 1f - state.crashAge / 1.2f) * 0.05f else 0f
+        val shake = if (crashed) max(0f, 1f - state.crashAge / 1.2f) * 0.05f
+        else max(0f, 0.5f - state.hitAge) * 0.08f
         val wobble = if (state.status == RacerStatus.Running) state.speed / RacerRules.MAX_SPEED * 0.0025f else 0f
         val jx = (shake + wobble) * sin(clock * 47f)
         val jz = (shake + wobble) * sin(clock * 53f + 1f)
