@@ -117,6 +117,12 @@ class HazariText(lang: HazariLanguage) {
     val winner = t("Winner", "বিজয়ী")
     val leading = t("Leading", "এগিয়ে")
     val history = t("Rounds this deal", "এই ডিলের রাউন্ড")
+    val playedRounds = t("Played rounds", "খেলা হওয়া রাউন্ড")
+    val noRoundsYet = t("No groups played yet this deal.", "এই ডিলে এখনও কোনো গ্রুপ খেলা হয়নি।")
+    val inPlay = t("Being played", "খেলা চলছে")
+    val led = t("led", "প্রথমে")
+    val youTookIt = t("You took it", "আপনি নিয়েছেন")
+    fun tookIt(name: String) = t("$name took it", "$name নিয়েছে")
 
     // Deal and match results
     fun dealResults(d: Int) = t("Deal $d results", "ডিল ${n(d)}-এর ফলাফল")

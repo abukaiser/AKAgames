@@ -67,6 +67,15 @@ class HazariFlowTest {
         until("your turn") { runCatching { compose.onNodeWithTag("hazari_play").assertIsEnabled() }.isSuccess }
         compose.onNodeWithTag("hazari_play").performClick()
 
+        // Tapping the round history shows every group played so far, with who led it.
+        compose.onNodeWithTag("hazari_round_history").performClick()
+        compose.waitForIdle()
+        assertTrue("the played rounds open", has("hazari_played_rounds"))
+        assertTrue(compose.hasText("Round 1", substring = false))
+        assertTrue(compose.hasText("· led", substring = true))
+        compose.onNodeWithTag("settings_done").performClick()
+        compose.waitForIdle()
+
         // Play out the deal: the results show every round and the deal's 360 points.
         until("the deal's results", 120_000) {
             if (runCatching { compose.onNodeWithTag("hazari_play").assertIsEnabled() }.isSuccess) compose.onNodeWithTag("hazari_play").performClick()

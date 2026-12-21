@@ -1,3 +1,6 @@
+## 1.1.53
+- Hazari: review the rounds already played. Tap the round strip at the top of the table (or the eye button at its end) to see every group played this deal: who led, each player's cards and combination, and who took each round and for how many points.
+
 ## 1.1.52
 - Fixed: in Hazari, Resume Game sometimes did nothing. It now always opens your saved match.
 
