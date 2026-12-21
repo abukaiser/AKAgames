@@ -1,3 +1,8 @@
+## 1.1.56
+- Tap a game on the home screen to see its details: its picture, what it's about and your best result, with Favorite and Play buttons.
+- Stats is now its own page: tap Stats in the bottom bar, or the robot picture at the top, to see how many games you've made progress in and your best result in each. Manage game records takes you to Settings.
+- Search now uses the whole top bar. It looks through every game whatever category you picked, and shows "Search results". Tap the X to go back.
+
 ## 1.1.55
 - A new home screen, with new painted artwork for every game.
 - A big banner at the top: swipe through it to see the game you played last (Play again) and some featured games, then tap Play now.
