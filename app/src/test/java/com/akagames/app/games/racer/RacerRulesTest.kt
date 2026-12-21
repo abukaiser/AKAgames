@@ -287,6 +287,45 @@ class RacerRulesTest {
         }
     }
 
+    @Test fun `traffic never walls off the road for long`() {
+        for (mode in RoadMode.entries) for (seed in 1..6) {
+            // Out of the way, with lives to spare, so the traffic runs on its own.
+            var s = running(mode).copy(playerX = -100f, lives = 1_000_000)
+            val random = Random(seed)
+            var walled = 0f
+            var longest = 0f
+            var run = 0f
+            repeat((200f / RacerRules.STEP).toInt()) {
+                s = RacerRules.step(s, random)
+                val wall = RacerRules.wall(s.vehicles, s.mode, s.playerY)
+                if (wall != null && wall.last().y > 0f) {
+                    walled += RacerRules.STEP
+                    run += RacerRules.STEP
+                    longest = maxOf(longest, run)
+                } else {
+                    run = 0f
+                }
+                // Traffic stays at believable speeds while it sorts itself out.
+                s.vehicles.forEach { assertTrue("${it.speed}", it.speed in 40f..RacerRules.WALL_FAST_MAX) }
+            }
+            assertTrue("$mode seed $seed: a wall lasted ${longest}s", longest < 3f)
+            assertTrue("$mode seed $seed: walled ${walled}s", walled < 20f)
+        }
+    }
+
+    @Test fun `a wall is traffic too close to slip between, right across the road`() {
+        fun car(id: Int, lane: Int, y: Float) = Vehicle(id, VehicleKind.Car, lane, RacerRules.laneCenter(lane), y, 70f, false, 0)
+        val py = RacerRules.HEIGHT - 20f
+        val across = (0 until RacerRules.LANES).map { car(it, it, 40f + it * 10f) }
+        assertEquals(4, RacerRules.wall(across, RoadMode.OneWay, py)?.size)
+        // A lane left open, a gap big enough to slip through, or a car you've already knocked into: a way through.
+        assertEquals(null, RacerRules.wall(across.dropLast(1), RoadMode.OneWay, py))
+        assertEquals(null, RacerRules.wall(across.mapIndexed { i, v -> if (i == 3) v.copy(y = v.y + 60f) else v }, RoadMode.OneWay, py))
+        assertEquals(null, RacerRules.wall(across.mapIndexed { i, v -> if (i == 2) v.copy(hit = true) else v }, RoadMode.OneWay, py))
+        // On a two-way road only your own side counts.
+        assertEquals(2, RacerRules.wall(across, RoadMode.TwoWay, py)?.filter { it.lane >= 2 }?.size)
+    }
+
     @Test fun `the same seed drives the same road`() {
         val a = run(running(), 30f, Random(5))
         val b = run(running(), 30f, Random(5))

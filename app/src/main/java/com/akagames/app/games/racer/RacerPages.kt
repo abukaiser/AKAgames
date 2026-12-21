@@ -94,6 +94,7 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
         },
         onInterrupt = city::pause,
         fullBleed = true,
+        edgeToEdge = page == RacerPage.Drive,
         topBar = { controls -> SideEffect { controlsRef = controls } },
     ) { _ ->
         val controls = controlsRef

@@ -106,6 +106,9 @@ class GameControls internal constructor(
  *
  * With [fullBleed] the board fills everything under the header, edge to edge, and the game draws
  * its own stats and hint; the controls area then only shows the result panel.
+ *
+ * With [edgeToEdge] as well, the board also runs under the system bars and the camera cutout, to the
+ * very edges of the screen; the game then keeps its own buttons clear of them (see [WindowInsets.safeDrawing]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -120,6 +123,7 @@ fun GameScaffold(
     modifier: Modifier = Modifier,
     hint: String? = null,
     fullBleed: Boolean = false,
+    edgeToEdge: Boolean = false,
     actions: @Composable RowScope.(GameControls) -> Unit = {},
     topBar: (@Composable (GameControls) -> Unit)? = null,
     onInterrupt: () -> Unit = {},
@@ -161,7 +165,7 @@ fun GameScaffold(
         modifier
             .fillMaxSize()
             .styleBackdrop(currentLook())
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .then(if (edgeToEdge) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
     ) {
         if (topBar != null) {
             topBar(controls)

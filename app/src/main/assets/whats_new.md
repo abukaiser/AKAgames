@@ -1,3 +1,9 @@
+## 1.1.59
+- Highway Dash: no more walls of traffic. Vehicles no longer line up side by side across every lane with no way past: new traffic never closes the road, drivers don't change lane into a gap you need, and if a line does form, the vehicles in it spread out again within a moment or two.
+- Highway Dash: working mirrors. From the driver's seat the rear-view mirror and the door mirrors now show the road and the traffic behind you, as real mirrors do. Vehicles you pass stay in view in them for longer.
+- Highway Dash: a new dashboard. A digital instrument cluster with a speedometer and rev counter whose needles move as you drive, a centre touch screen with a map, air vents, an alloy strip with ambient lighting, and a flat-bottomed sports steering wheel.
+- Highway Dash and Moto Rush: the road now fills the whole screen when you drive, right into the corners and past the camera cutout, with no empty strip at the side. The buttons still keep clear of the cutout.
+
 ## 1.1.58
 - Highway Dash: five lives. Touching another vehicle no longer ends the run: it costs one of the five hearts under your score and slows you down, then your car flashes for a moment while nothing can hit it. The fifth knock ends the run.
 - Highway Dash: lighter traffic. Vehicles come in rows further apart, and fewer rows have two vehicles side by side, so there is more room to drive. It still gets busier the further you go.

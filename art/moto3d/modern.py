@@ -277,9 +277,14 @@ STYLES["sport"] = dict(STYLES["coupe"], roof=1.34, belt=0.82, player=True)
 STYLES["rally"] = dict(STYLES["hatch"], L=3.95, W=1.8, sport=True, spokes=10, r=0.32, tw=0.22, roof=1.5, player=True)
 
 
+# The last car's door mirrors, by side (-1 left, 1 right): the centre of the back of each, and its width and height.
+MIRRORS = {}
+
+
 def car(name, s=None):
-    """Builds car [name]; returns its objects and where its windscreen is (for a cockpit)."""
+    """Builds car [name]; returns its objects and where its windscreen is (for a cockpit). See also MIRRORS."""
     C.reset()
+    MIRRORS.clear()
     M = mats()
     s = s or STYLES[name]
     L, W = s["L"], s["W"]
@@ -382,13 +387,16 @@ def car(name, s=None):
         parts.append(csurf.patch(f"BPillar{side}", "x", side, (yb - 0.05, yb + 0.05), (belt + 0.02, roof - 0.04), M["gloss"], out=0.01, nu=1, nv=6))
         if s.get("chrome"):
             parts.append(csurf.patch(f"Belt{side}", "x", side, (yr + 0.15, yf - 0.1), (belt + 0.02, belt + 0.045), M["chrome"], out=0.01, nu=10, nv=1))
-        # Mirrors on the doors, by the foot of the windscreen.
-        mx = side * (hw + 0.06)
+        # Mirrors on the doors, by the foot of the windscreen: bigger on your own car, whose mirrors
+        # you look into (the cockpit puts their glass on; see MIRRORS).
+        k = 1.5 if s.get("player") else 1.0
+        mx = side * (hw + 0.06 * k)
         my = yf - 0.12
         mz = curve(s["top"], my / L) + 0.07
-        parts.append(C.box(f"MirrorArm{side}", (side * (hw - 0.07), my + 0.02, mz - 0.04), (0.22, 0.06, 0.04), M["gloss"]))
-        parts.append(C.box(f"Mirror{side}", (mx, my, mz), (0.12, 0.09, 0.11), paint, bevel=0.035))
-        parts.append(C.box(f"MirrorBack{side}", (mx, my - 0.05, mz), (0.1, 0.02, 0.09), M["gloss"], bevel=0.01))
+        parts.append(C.box(f"MirrorArm{side}", (side * (hw - 0.07), my + 0.02, mz - 0.04), (0.22 + 0.06 * (k - 1), 0.06, 0.04), M["gloss"]))
+        parts.append(C.box(f"Mirror{side}", (mx, my, mz), (0.12 * k, 0.09, 0.11 * k), paint, bevel=0.035))
+        parts.append(C.box(f"MirrorBack{side}", (mx, my - 0.05, mz), (0.1 * k, 0.02, 0.09 * k), M["gloss"], bevel=0.01))
+        MIRRORS[side] = (Vector((mx, my - 0.06, mz)), 0.1 * k, 0.09 * k)
         # Door handles.
         for hy in ((yf - 0.35, (yrf + yrr) / 2 - 0.25) if name not in ("coupe", "coupe2", "muscle") else (yf - 0.6,)):
             parts.append(surf.patch(f"Handle{side}{hy}", "x", side, (hy - 0.09, hy + 0.09), (belt - 0.1, belt - 0.07), M["chrome" if s.get("chrome") else "gloss"], out=0.01, nu=2, nv=1))

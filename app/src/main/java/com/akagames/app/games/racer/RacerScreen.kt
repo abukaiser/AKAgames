@@ -26,14 +26,17 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -222,6 +225,7 @@ object HighwayDashGame {
             onExit = onExit,
             onInterrupt = vm::pause,
             fullBleed = true,
+            edgeToEdge = true,
             topBar = { controls -> SideEffect { controlsRef = controls } },
         ) { _ ->
             val controls = controlsRef
@@ -408,23 +412,26 @@ private fun Stage(
             if (drawn.isOver) drawCrashEffects(frame) else drawKnock(drawn)
         }
 
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
-            Hud(game, settings.view, accent, best, onBack, onPause, onAskRestart, onHelp, onSettings, onCamera)
-        }
+        // The road fills the screen to its very edges; the buttons keep clear of the bars and the camera cutout.
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+                Hud(game, settings.view, accent, best, onBack, onPause, onAskRestart, onHelp, onSettings, onCamera)
+            }
 
-        if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
-            SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-            PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
-        } else if (game.status == RacerStatus.Ready) {
-            // The pedals are shown, but the round starts with Start.
-            PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
-        }
+            if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
+                SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+            } else if (game.status == RacerStatus.Ready) {
+                // The pedals are shown, but the round starts with Start.
+                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+            }
 
-        when (game.status) {
-            RacerStatus.Ready, RacerStatus.Paused -> StartPanel(game, tilt, accent, onStart, Modifier.align(Alignment.Center))
-            RacerStatus.Crashed -> if (game.crashAge >= 0.8f) CrashPanel(game, newBest, accent, onRestart, onExit, Modifier.align(Alignment.Center))
-            else -> Unit
+            when (game.status) {
+                RacerStatus.Ready, RacerStatus.Paused -> StartPanel(game, tilt, accent, onStart, Modifier.align(Alignment.Center))
+                RacerStatus.Crashed -> if (game.crashAge >= 0.8f) CrashPanel(game, newBest, accent, onRestart, onExit, Modifier.align(Alignment.Center))
+                else -> Unit
+            }
         }
     }
 }

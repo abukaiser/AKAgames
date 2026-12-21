@@ -171,6 +171,61 @@ object RacerRules {
     /** The chance a row of traffic has two vehicles rather than one, rising slowly with the kilometres. */
     fun pairChance(km: Float): Float = (0.12f + km * 0.03f).coerceAtMost(0.35f)
 
+    /** How far below the bottom of the field traffic you have passed is kept: you see it in the mirrors. */
+    const val BEHIND_KEPT = 110f
+
+    /** Where traffic has closed the road, the vehicles either side of the split part to this much difference, km/h ... */
+    const val WALL_SPREAD_KMH = 30f
+    /** ... none faster than this, none slower than that ... */
+    const val WALL_FAST_MAX = 120f
+    const val WALL_SLOW_MIN = 40f
+    /** ... changing speed by this many km/h a second. */
+    const val WALL_EASE = 40f
+
+    /** The gap, front to back, a car needs to slip from one lane into the next between two vehicles. */
+    const val SLIP_GAP = PLAYER_LENGTH + 7f
+
+    /**
+     * A wall of traffic ahead: vehicles going your way, each too close to one in the next lane for
+     * your car to slip between them, linked right across every lane you could pass in. Returns its
+     * vehicles, front first, or null if there is a way through. Vehicles already knocked into don't
+     * count (you drive through them), nor do those behind you. With [through], only a wall that
+     * vehicle is part of counts.
+     */
+    fun wall(vehicles: List<Vehicle>, mode: RoadMode, playerY: Float, through: Vehicle? = null): List<Vehicle>? =
+        walls(vehicles, mode, playerY, through).firstOrNull()
+
+    /** Every [wall] across the road ahead. */
+    fun walls(vehicles: List<Vehicle>, mode: RoadMode, playerY: Float, through: Vehicle? = null): List<List<Vehicle>> {
+        val lanes = sameDirectionLanes(mode)
+        val ahead = vehicles.filter { !it.oncoming && !it.hit && it.y - it.kind.length / 2 < playerY + PLAYER_LENGTH / 2 }
+        if (ahead.size < lanes.count()) return emptyList()
+        fun lanesOf(v: Vehicle) = if (v.targetLane >= 0) intArrayOf(v.lane, v.targetLane) else intArrayOf(v.lane)
+        fun linked(a: Vehicle, b: Vehicle) =
+            abs(a.y - b.y) - (a.kind.length + b.kind.length) / 2 < SLIP_GAP &&
+                lanesOf(a).any { la -> lanesOf(b).any { lb -> abs(la - lb) <= 1 } }
+        val seen = BooleanArray(ahead.size)
+        val found = mutableListOf<List<Vehicle>>()
+        for (start in ahead.indices) {
+            if (seen[start]) continue
+            if (through != null && ahead[start] !== through) continue
+            // Gather everything linked to this vehicle, then see if it reaches across the road.
+            val group = mutableListOf(start)
+            seen[start] = true
+            var i = 0
+            while (i < group.size) {
+                val a = ahead[group[i++]]
+                for (j in ahead.indices) if (!seen[j] && linked(a, ahead[j])) {
+                    seen[j] = true
+                    group += j
+                }
+            }
+            val covered = group.flatMap { lanesOf(ahead[it]).toList() }.toSet()
+            if (lanes.all { it in covered }) found += group.map { ahead[it] }.sortedBy { it.y }
+        }
+        return found
+    }
+
     fun newGame(mode: RoadMode = RoadMode.OneWay, height: Float = HEIGHT) = RacerState(mode = mode, height = height)
 
     fun start(s: RacerState) = if (s.status == RacerStatus.Ready || s.status == RacerStatus.Paused) s.copy(status = RacerStatus.Running) else s
@@ -234,6 +289,20 @@ object RacerRules {
             var lane = v.lane
             var targetLane = v.targetLane
             var signal = v.signal
+            // A driver whose new lane fills up drops the move and eases back into their own.
+            if (targetLane >= 0 && s.vehicles.any { o ->
+                    o.id != v.id && o.oncoming == v.oncoming && (o.lane == targetLane || o.targetLane == targetLane) &&
+                        abs(o.y - v.y) < (o.kind.length + v.kind.length) / 2 + 3f
+                }
+            ) {
+                targetLane = -1
+                signal = 0f
+            }
+            if (targetLane < 0 && x != laneCenter(lane)) {
+                val move = 14f * dt
+                val home = laneCenter(lane)
+                x = if (abs(home - x) <= move) home else x + move * if (home > x) 1 else -1
+            }
             if (targetLane >= 0) {
                 if (signal > 0f) signal = (signal - dt).coerceAtLeast(0f)
                 else {
@@ -244,7 +313,7 @@ object RacerRules {
                 }
             }
             v.copy(y = v.y + dy, x = x, lane = lane, targetLane = targetLane, signal = signal)
-        }.filter { it.y < s.height + 40f && it.y > -80f }
+        }.filter { it.y < s.height + BEHIND_KEPT && it.y > -80f }
 
         // Vehicles in the same lane never drive through each other: the one behind slows down.
         // (Ahead means higher up the screen for your direction, lower down for oncoming traffic.)
@@ -263,7 +332,9 @@ object RacerRules {
                 if (v.oncoming || v.targetLane >= 0 || v.y < 0f || v.y > s.playerY - 40f) return@map v
                 if (random.nextFloat() > 0.0025f * (1f + km * 0.3f).coerceAtMost(3f)) return@map v
                 val options = listOf(v.lane - 1, v.lane + 1).filter { l ->
-                    l in sameDirectionLanes(s.mode) && vehicles.none { o -> o !== v && (o.lane == l || o.targetLane == l) && abs(o.y - v.y) < 34f }
+                    l in sameDirectionLanes(s.mode) && vehicles.none { o -> o !== v && (o.lane == l || o.targetLane == l) && abs(o.y - v.y) < 34f } &&
+                        // Never a move that would close the road.
+                        v.copy(targetLane = l).let { moved -> wall(vehicles.map { if (it === v) moved else it }, s.mode, s.playerY, moved) == null }
                 }
                 if (options.isEmpty()) v else v.copy(targetLane = options[random.nextInt(options.size)], signal = SIGNAL_SECONDS)
             }
@@ -283,16 +354,41 @@ object RacerRules {
             for (lane in lanes) {
                 if (row.size >= count) break
                 if ((lastRow + row + lane).size >= LANES) continue
-                row += lane
-            }
-            for (lane in row) {
                 val oncoming = s.mode == RoadMode.TwoWay && lane < 2
                 val kind = when (random.nextInt(10)) { in 0..5 -> VehicleKind.Car; 6, 7 -> VehicleKind.Van; 8 -> VehicleKind.Truck; else -> VehicleKind.Bus }
                 val big = kind == VehicleKind.Truck || kind == VehicleKind.Bus
                 val own = if (oncoming) 55f + random.nextFloat() * 30f else (if (big) 45f else 55f) + random.nextFloat() * 30f
-                vehicles = vehicles + Vehicle(nextId++, kind, lane, laneCenter(lane), -kind.length, own, oncoming, random.nextInt(TRAFFIC_COLORS))
+                val v = Vehicle(nextId, kind, lane, laneCenter(lane), -kind.length, own, oncoming, random.nextInt(TRAFFIC_COLORS))
+                // Never one that would close the road with the traffic already there.
+                if (!oncoming && wall(vehicles + v, s.mode, s.playerY, v) != null) continue
+                nextId++
+                row += lane
+                vehicles = vehicles + v
             }
             if (row.isNotEmpty()) lastRow = row
+        }
+
+        // If the traffic has still closed the road ahead, it opens up again where it is least tight:
+        // the vehicles in front of the widest gap speed up a little and those behind it ease off,
+        // until there is room to slip through.
+        for (w in walls(vehicles, s.mode, s.playerY)) {
+            if (w.size < 2) continue
+            var split = 1
+            for (k in 2 until w.size) if (w[k].y - w[k - 1].y > w[split].y - w[split - 1].y) split = k
+            val front = w.subList(0, split)
+            val back = w.subList(split, w.size)
+            val fast = (back.maxOf { it.speed } + WALL_SPREAD_KMH).coerceAtMost(WALL_FAST_MAX)
+            val slow = (front.minOf { it.speed } - WALL_SPREAD_KMH).coerceAtLeast(WALL_SLOW_MIN)
+            val ease = WALL_EASE * dt
+            val ids = front.map { it.id }.toSet()
+            val all = w.map { it.id }.toSet()
+            vehicles = vehicles.map { v ->
+                when {
+                    v.id !in all -> v
+                    v.id in ids -> if (v.speed < fast) v.copy(speed = min(fast, v.speed + ease)) else v
+                    else -> if (v.speed > slow) v.copy(speed = max(slow, v.speed - ease)) else v
+                }
+            }
         }
 
         // Scoring, close passes and crashes.

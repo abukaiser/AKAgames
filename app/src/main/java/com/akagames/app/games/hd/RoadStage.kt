@@ -101,6 +101,15 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
     /** Places a game's own models along the road. */
     protected open fun extraThings() = Unit
 
+    /** How far behind the player the road is laid and vehicles are drawn, in metres: further for mirrors. */
+    protected open val behind: Float get() = BEHIND
+
+    /** How far behind the player the roadside is filled in. */
+    protected open val propsBehind: Float get() = BEHIND
+
+    /** Called when the sky and the fog change, after the main view's fog is set. */
+    protected open fun skyChanged() = Unit
+
     // ---------------------------------------------------------------- this frame
 
     /** The player's distance along the road, set by [readFrame]. */
@@ -199,11 +208,12 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
             groundMats[texture] = mi
         }
         val firstGround = groundMats.getValue(SceneLook.of(sceneryAt(0f)).groundTexture)
-        road = mesh(800, asphalt, castShadows = false)
-        verge = mesh(800, lend("Matte"), castShadows = false)
-        marks = mesh(6000, lend("Paint"), castShadows = false)
-        metal = mesh(12000, lend("Metal"), castShadows = true)
-        matte = mesh(8000, kit.copy(lend("Matte"), "Walls"), castShadows = true)
+        // Room for the road from well behind (for mirrors) to the far distance.
+        road = mesh(1600, asphalt, castShadows = false)
+        verge = mesh(1100, lend("Matte"), castShadows = false)
+        marks = mesh(7000, lend("Paint"), castShadows = false)
+        metal = mesh(16000, lend("Metal"), castShadows = true)
+        matte = mesh(10000, kit.copy(lend("Matte"), "Walls"), castShadows = true)
         glow = mesh(1200, lend("Glow"), castShadows = false, receiveShadows = false)
         groundHere = mesh(GROUND_N * GROUND_N * 8, firstGround, castShadows = false, priority = 2)
         groundNext = mesh(GROUND_N * GROUND_N * 8, firstGround, castShadows = false, priority = 2)
@@ -306,7 +316,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
 
     /** Lays out the road from just behind [sp] to the far distance, with the player at the origin facing +y. */
     private fun layRoad(sp: Float) {
-        var s = sp - BEHIND
+        var s = sp - behind
         var x = 0f
         var y = 0f
         var h = 0f
@@ -317,6 +327,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
             if (s > sp + FAR) break
             val ahead = s - sp
             val step = when {
+                ahead < -40f -> 8f
                 ahead < 40f -> 3f
                 ahead < 120f -> 5f
                 else -> 8f
@@ -439,6 +450,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
             skyVersion = sky.version
             sky.fog(view)
             sky.paintDome(dome, 1500f)
+            skyChanged()
         }
         if (look.bloom != bloom) {
             bloom = look.bloom
@@ -809,7 +821,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
 
     private fun placeThings() {
         propPools.values.forEach { it.used = 0 }
-        val s0 = sp - BEHIND + 4f
+        val s0 = sp - propsBehind + 4f
         val s1 = sp + FAR
         var tunnelFrom = Float.NaN
         cutsTmp.clear()
@@ -894,7 +906,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
     private fun prop(pick: Int, vararg names: String): Prop? = propPools[names[pick % names.size]]?.take()
 
     /** True if [s] is on the stretch of road where vehicles are drawn. */
-    protected fun drawn(s: Float) = s >= sp - BEHIND + 4f && s <= sp + FAR
+    protected fun drawn(s: Float) = s >= sp - behind + 4f && s <= sp + FAR
 
     /**
      * Draws one vehicle of [model] (hatch, saloon, taxi, coupe, coupe2, suv, van, lorry or bus) at
