@@ -1,9 +1,9 @@
 """
-Highway Dash's three player cars: Quaternius' CC0 sports cars and hatch (converted as for the
-traffic, in traffic.py), each with a driver's cockpit of our own inside.
+Highway Dash's three player cars: a sports coupe, a muscle GT and a rally hatch, with modern bodies
+modelled in modern.py, each with a driver's cockpit of our own inside.
 
-The bodies are double-sided, so from the driver's seat their roof, doors and pillars make the
-cabin; only the glass is one-sided (PlayerGlass), so it is seen from outside but not from in.
+The bodies are double-sided, so from the driver's seat their roof and pillars make the cabin; only
+the glass is one-sided (PlayerGlass), so it is seen from outside but not from in.
 Inside: a dashboard, a binnacle with two dials whose needles turn (nodes NeedleSpeed and NeedleRev,
 turning about their local -Z in glTF), a steering wheel that turns (node Wheel, about its local -Z)
 and a rear-view mirror, all placed from where each body's windscreen is. An empty node, Eye, is
@@ -22,13 +22,13 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import common as C  # noqa: E402
-import traffic as T  # noqa: E402
+import modern as MO  # noqa: E402
 
-# Game car, source body, its length and width, the body colour material to recolour, its paint.
+# Game car, its body style in modern.py, and its paint.
 PLAYERS = [
-    ("coupe", "cars/SportsCar.blend", 4.4, 1.86, "Orange", (0.58, 0.01, 0.03)),
-    ("muscle", "cars/SportsCar2.blend", 4.7, 1.92, "White", (0.015, 0.02, 0.03)),
-    ("rally", "cars/NormalCar2.blend", 3.95, 1.8, "LightBlue", (0.02, 0.07, 0.7)),
+    ("coupe", "sport", (0.58, 0.01, 0.03)),
+    ("muscle", "muscle", (0.015, 0.02, 0.03)),
+    ("rally", "rally", (0.02, 0.07, 0.7)),
 ]
 
 
@@ -87,7 +87,7 @@ def steering_wheel(center, radius, tilt, M):
     return wheel
 
 
-def cockpit(car, length, width):
+def cockpit(car, length, width, screen=None):
     M = dict(
         dash=C.mat("Dash", (0.035, 0.036, 0.04), rough=0.75),
         trim=C.mat("DashTrim", (0.12, 0.12, 0.13), metal=0.5, rough=0.35),
@@ -97,8 +97,8 @@ def cockpit(car, length, width):
         chrome=C.mat("Chrome", (0.92, 0.92, 0.94), metal=1.0, rough=0.08),
         mirror=C.mat("MirrorGlass", (0.75, 0.8, 0.86), metal=1.0, rough=0.05),
     )
-    lo, hi = T._bounds([car])
-    (yb, zb), (yt, zt) = windscreen(car)
+    lo, hi = MO.bounds(car)
+    (yb, zb), (yt, zt) = screen or windscreen(car)
     dx = -width * 0.2
     inner = width - 0.3
     objs = []
@@ -108,11 +108,12 @@ def cockpit(car, length, width):
     objs.append(C.box("DashTrim", (0, yb - 0.62, zb - 0.13), (inner - 0.1, 0.02, 0.03), M["trim"]))
     # The binnacle over the dials, in front of the driver.
     tilt = math.radians(18)
-    objs.append(C.box("Binnacle", (dx, yb - 0.5, zb + 0.03), (0.46, 0.2, 0.13), M["dash"], bevel=0.03))
-    objs.append(C.box("Hood", (dx, yb - 0.53, zb + 0.105), (0.48, 0.16, 0.02), M["dash"], bevel=0.008))
+    lift = 0.03 if screen else 0.0
+    objs.append(C.box("Binnacle", (dx, yb - 0.5, zb + 0.03 + lift), (0.46, 0.2, 0.13), M["dash"], bevel=0.03))
+    objs.append(C.box("Hood", (dx, yb - 0.53, zb + 0.105 + lift), (0.48, 0.16, 0.02), M["dash"], bevel=0.008))
     dials = []
     for k, name in ((-1, "NeedleSpeed"), (1, "NeedleRev")):
-        c = Vector((dx + k * 0.105, yb - 0.6, zb + 0.0))
+        c = Vector((dx + k * 0.105, yb - 0.6, zb + lift))
         objs.append(disc(f"Ring{k}", c + Vector((0, 0.004, 0)), 0.078, 0.012, M["trim"], tilt))
         objs.append(disc(f"Face{k}", c, 0.07, 0.008, M["face"], tilt))
         dials.append(needle(name, c + Vector((0, -0.006, 0)), 0.058, M["needle"], tilt))
@@ -127,7 +128,7 @@ def cockpit(car, length, width):
     dash = C.join("Dash", objs)
     eye = bpy.data.objects.new("Eye", None)
     # As in a real car: the wheel half a metre ahead, the dials seen through its top.
-    ez = min(zb + 0.27, hi.z - 0.12)
+    ez = min(zb + 0.3, hi.z - 0.1) if screen else min(zb + 0.27, hi.z - 0.12)
     eye.location = (dx, yb - 1.25, ez)
     bpy.context.scene.collection.objects.link(eye)
     return [dash, wheel, eye] + dials
@@ -144,34 +145,42 @@ def one_sided_glass(car):
 
 
 def rally_kit(car, length, width):
-    """A roof spoiler and a bonnet light pod for the rally car."""
-    lo, hi = T._bounds([car])
-    # The back edge of the roof: the rearmost point near the top.
-    roof = [car.matrix_world @ v.co for v in car.data.vertices]
-    rear = min(p.y for p in roof if p.z > hi.z - 0.08)
-    black = C.mat("Black", (0.025, 0.025, 0.028), rough=0.55)
-    white = C.mat("White", (0.85, 0.86, 0.87), rough=0.45)
-    lamp = C.mat("CarHead", (1.0, 0.97, 0.9), emit=(1.0, 0.95, 0.85), strength=3.0)
+    """The rally car's kit: a roof spoiler, twin white stripes, side bands and a pair of spot lamps."""
+    st = MO.STYLES["rally"]
+    surf = MO.Surface(car)
+    black = C.mat("GlossBlack", (0.008, 0.008, 0.01), metal=0.4, rough=0.1)
+    white = C.mat("White", (0.88, 0.89, 0.9), rough=0.35, coat=0.6)
+    lamp = C.mat("CarHead", (1.0, 0.98, 0.94), emit=(1.0, 0.97, 0.92), strength=3.0)
+    roof, rear = st["roof"], st["roof_r"] * length
     parts = [
-        C.box("Spoiler", (0, rear - 0.08, hi.z + 0.05), (width - 0.3, 0.3, 0.035), black, bevel=0.01),
-        C.box("SpoilerL", (-(width / 2 - 0.25), rear - 0.02, hi.z - 0.0), (0.04, 0.16, 0.1), black),
-        C.box("SpoilerR", ((width / 2 - 0.25), rear - 0.02, hi.z - 0.0), (0.04, 0.16, 0.1), black),
-        C.box("Roundel", (width / 2 + 0.003, 0.1, (lo.z + hi.z) * 0.45), (0.005, 0.5, 0.36), white),
-        C.box("RoundelL", (-width / 2 - 0.003, 0.1, (lo.z + hi.z) * 0.45), (0.005, 0.5, 0.36), white),
+        C.box("Spoiler", (0, rear - 0.12, roof - 0.01), (width * 0.72, 0.34, 0.035), black, bevel=0.01),
     ]
     for k in (-1, 1):
-        parts.append(C.cylinder(f"Pod{k}", (k * 0.22, hi.y - 0.35, (lo.z + hi.z) * 0.62), 0.09, 0.08, black, axis="Y", segs=16))
-        parts.append(C.cylinder(f"PodLamp{k}", (k * 0.22, hi.y - 0.305, (lo.z + hi.z) * 0.62), 0.075, 0.01, lamp, axis="Y", segs=16))
+        parts.append(C.box(f"SpoilerFin{k}", (k * width * 0.35, rear - 0.12, roof - 0.05), (0.03, 0.34, 0.1), black))
+        # Twin stripes over the bonnet and the roof.
+        x0, x1 = k * 0.09, k * 0.24
+        lo, hi = min(x0, x1), max(x0, x1)
+        parts.append(surf.patch(f"StripeB{k}", "z", 1, (lo, hi), (st["ws"] * length + 0.05, length / 2 - 0.12), white, out=0.006, nu=2, nv=10, depth=0.6))
+        parts.append(surf.patch(f"StripeR{k}", "z", 1, (lo, hi), (rear + 0.05, st["roof_f"] * length - 0.05), white, out=0.006, nu=2, nv=6, depth=0.2))
+        # A band along each side.
+        parts.append(surf.patch(f"Band{k}", "x", k, (-length * 0.3, length * 0.26), (0.5, 0.58), white, out=0.006, nu=10, nv=1))
+        # Spot lamps on the bumper.
+        h = surf.hit((k * 0.3, 20, st["head_z"] - 0.16), (0, -1, 0))
+        if h:
+            y = h[0].y
+            parts.append(C.cylinder(f"Pod{k}", (k * 0.3, y + 0.04, st["head_z"] - 0.16), 0.085, 0.08, black, axis="Y", segs=16))
+            parts.append(C.cylinder(f"PodLamp{k}", (k * 0.3, y + 0.085, st["head_z"] - 0.16), 0.07, 0.01, lamp, axis="Y", segs=16))
     return C.join("RallyKit", parts)
 
 
-def build(name, src, length, width, paint_name, paint):
-    objs = T.convert(src, name, length, width, paint_name)
+def build(name, style, paint):
+    objs, screen = MO.car(style)
     car = objs[0]
+    length, width = MO.STYLES[style]["L"], MO.STYLES[style]["W"]
     bpy.data.materials["Paint"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*paint, 1)
     one_sided_glass(car)
     extra = [rally_kit(car, length, width)] if name == "rally" else []
-    return objs + extra + cockpit(car, length, width)
+    return objs + extra + cockpit(car, length, width, screen)
 
 
 def city_cockpit():
@@ -221,10 +230,10 @@ def main():
         print("wrote", out, os.path.getsize(out) // 1024, "KiB")
         return
     only = sys.argv[1:] if len(sys.argv) > 1 else None
-    for name, src, length, width, paint_name, paint in PLAYERS:
+    for name, style, paint in PLAYERS:
         if only and name not in only:
             continue
-        objs = build(name, src, length, width, paint_name, paint)
+        objs = build(name, style, paint)
         out = os.path.join(C.ASSETS, f"player_{name}.glb")
         C.export_glb(out, objs)
         print("wrote", out, os.path.getsize(out) // 1024, "KiB")

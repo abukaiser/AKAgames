@@ -9,9 +9,9 @@ The Blender scripts that build the 3D models Moto Rush and Highway Dash's Highwa
 |---|---|---|
 | The eight bike bodies (`bike_*.glb`), wheels, engines, lamps | Modelled here in `bikes.py` and `parts.py` | Ours |
 | The rider (`RiderBody`, `RiderArms` in each bike) | Quaternius, *Animated Men* pack (`Smooth_Male_LongSleeve`), posed, dressed and given a helmet in `rider.py` | CC0 |
-| Cars, taxi, SUV, van (`car_*.glb`) | Quaternius, *Cars* and *Public Transport* packs, resized and given our materials in `traffic.py` | CC0 |
-| Lorry and bus | Modelled here in `traffic.py` | Ours |
-| Highway Dash's player cars (`player_*.glb`) | Bodies from Quaternius' *Cars* pack (as for the traffic); cockpit, steering wheel, dials, mirror and rally kit modelled here in `player.py` | CC0 / ours |
+| Traffic: hatch, saloon, taxi, two coupés, SUV, van, lorry and bus (`car_*.glb`) | Modelled here in `modern.py` | Ours |
+| Highway Dash's player cars (`player_*.glb`) | Bodies from `modern.py`; cockpit, steering wheel, dials, mirror and rally kit modelled here in `player.py` | Ours |
+| Highway Run's roadside: wind turbines, billboards, fences, hay, barn, signs, street lights | Modelled here in `roadside.py` (the billboards' and signs' pictures are drawn there too, with DejaVu Sans Bold) | Ours |
 | City Missions' dashboard (`cockpit_city.glb`) | Modelled here in `player.py` | Ours |
 | Trees, bushes, rocks, palms | Quaternius, *Ultimate Stylized Nature* pack (meshes and smaller copies of its textures), in `scenery.py` | CC0 |
 | Houses, cabin, towers, lamp, pole, cacti, tunnel mouth, bridge, gantry, far hills | Modelled here in `scenery.py` | Ours |
@@ -36,8 +36,9 @@ Then, from this folder:
 
 ```
 python bikes.py              # all bikes with the rider
-python traffic.py            # traffic
+python modern.py             # traffic (or name some: hatch saloon taxi coupe coupe2 suv van lorry bus)
 python player.py             # Highway Dash's coupe, muscle and rally cars (or name some)
+python roadside.py           # Highway Run's roadside (or one group: turbine billboards fence hay barn signs lamps)
 python scenery.py            # textures, plants, buildings, props, hills, materials.glb
 python scenery.py plants     # or just one group: tex plants buildings props hills donor
 python preview.py ../../app/src/main/assets/moto3d/bike_sport.glb /tmp/sport.png front34
@@ -53,7 +54,12 @@ rider's own view, from the `Eye` node).
   `RiderHead`, `RiderArms` and an empty `Eye`. Its paint is the material `Paint`, its second colour
   `Trim`, so the game can recolour every bike.
 - Cars have `Paint` (recoloured per car), `CarHead`, `CarTail` (brightened when braking) and the
-  objects `BlinkL` and `BlinkR` (shown while indicating).
+  objects `BlinkL` and `BlinkR` (shown while indicating). The taxi's yellow is its own material
+  (`TaxiYellow`), so it keeps it.
+- `modern.py` builds each car from a side profile, a plan and a glasshouse (see `STYLES`): the body
+  is lofted through rounded cross-sections and smoothed, the wheel arches are cut out of it, and
+  the lamps, grille, glass bands, trim and plates are laid on its surface by casting rays at it.
+- The wind turbine's rotor is the node `Rotor`, turned by the game about its own Z in glTF.
 - The player cars also have `Dash`, `Wheel` and the needles `NeedleSpeed` and `NeedleRev`, which
   the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. Their glass
   (`PlayerGlass`) is one-sided, so from inside you see out through it.
