@@ -78,17 +78,16 @@ class AppFlowTest {
     }
 
     @Test fun everyGameLaunchesFromGridAndListAndReturns() {
-        compose.onNodeWithText("Games").assertIsDisplayed()
+        compose.onNodeWithText("All games").assertIsDisplayed()
         for (grid in listOf(true, false)) {
             if (!grid) {
                 // The toggle is in the list's header, so go back to the top first.
                 compose.onNodeWithTag("game_library").performScrollToIndex(0)
-                compose.onNodeWithTag("layout_toggle").performClick()
+                compose.onNodeWithTag("layout_List").performClick()
                 compose.waitForTag("game_row_${GameRegistry.all.first().id}")
             }
             for (game in GameRegistry.all) {
                 compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag(if (grid) "game_card_${game.id}" else "game_row_${game.id}"))
-                compose.onNodeWithText(game.description).assertExists()
                 compose.openGameFromLibrary(game.id, grid)
                 // Spades opens on its player selection, Highway Dash, Moto Rush and Hazari on their menus: nothing to restart yet.
                 if (game.id !in setOf("spades", "racer", "moto", "hazari")) compose.onNodeWithContentDescription("Restart").assertIsDisplayed()
@@ -107,12 +106,12 @@ class AppFlowTest {
     }
 
     @Test fun layoutPreferenceSurvivesRecreation() {
-        compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_racer")
+        compose.onNodeWithTag("layout_List").performClick()
+        compose.waitForTag("game_row_tictactoe")
         compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().libraryLayout == LibraryLayout.List } }
         scenario.recreate()
-        compose.waitForTag("game_row_racer")
-        assertTrue(compose.onAllNodesWithTag("game_card_racer").fetchSemanticsNodes().isEmpty())
+        compose.waitForTag("game_row_tictactoe")
+        assertTrue(compose.onAllNodesWithTag("game_card_tictactoe").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun ticTacToeTwoPlayerWinPlayAgainAndRestartConfirm() {
@@ -442,6 +441,7 @@ class AppFlowTest {
         assertTrue(compose.onAllNodesWithTag("game_card_racer").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithTag("game_card_spades").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("category_All").performClick()
+        compose.onNodeWithTag("search_toggle").performClick()
         compose.onNodeWithTag("game_search").performTextInput("chess")
         compose.waitForTag("no_games")
         compose.onNodeWithText("Show all games").performClick()
@@ -449,6 +449,27 @@ class AppFlowTest {
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithTag("game_card_blocks").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithTag("game_card_memory").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun favoritesAreMarkedSavedAndListedInTheirTab() {
+        compose.onNodeWithTag("nav_favorites").performClick()
+        compose.waitForTag("no_favorites")
+        compose.onNodeWithTag("nav_home").performClick()
+        // Spades is the second card game, so its tile is near the top once that category is picked.
+        compose.onNodeWithTag("category_CardsAndBoard").performClick()
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("favorite_spades"))
+        compose.onNodeWithTag("favorite_spades").performClick()
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().favorites } == setOf("spades") }
+        compose.onNodeWithTag("game_library").performScrollToIndex(0)
+        compose.onNodeWithTag("nav_favorites").performClick()
+        compose.waitForTag("game_card_spades")
+        assertTrue(compose.onAllNodesWithTag("game_card_racer").fetchSemanticsNodes().isEmpty())
+        // Banners are the third layout; the heart there takes the game off the list again.
+        compose.onNodeWithTag("layout_Banner").performClick()
+        compose.waitForTag("game_banner_spades")
+        compose.onNodeWithTag("favorite_spades").performClick()
+        compose.waitForTag("no_favorites")
     }
 
     @Test fun skyPatrolFliesPausesAndResumes() {
@@ -670,9 +691,11 @@ class AppFlowTest {
 
     @Test fun settingsThemeAndResetRecordsKeepsPreferences() {
         runBlocking { container.records.submitResult("racer", 7, ScoreDirection.HigherIsBetter) }
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("game_card_racer"))
         compose.waitForText("Best score: 7")
-        compose.onNodeWithTag("layout_toggle").performClick()
-        compose.waitForTag("game_row_racer")
+        compose.onNodeWithTag("game_library").performScrollToIndex(0)
+        compose.onNodeWithTag("layout_List").performClick()
+        compose.waitForTag("game_row_tictactoe")
 
         compose.openFromMenu("Settings")
         compose.waitForText("Light or dark")
@@ -694,7 +717,7 @@ class AppFlowTest {
         assertEquals(LibraryLayout.List, settings.libraryLayout)
 
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForTag("game_row_racer")
+        compose.waitForTag("game_row_tictactoe")
         compose.waitUntil(5_000) { !compose.hasText("Best score", substring = true) }
         assertFalse(compose.hasText("Best score", substring = true))
         compose.onNodeWithTag("game_library").performScrollToNode(hasContentDescription("More options"))

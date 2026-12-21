@@ -1,7 +1,16 @@
 package com.akagames.app.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,78 +19,110 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.input.ImeAction
-import com.akagames.app.GameCategory
-import com.akagames.app.filterGames
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import com.akagames.app.AkaGamesApplication
+import com.akagames.app.GameCategory
 import com.akagames.app.GameDefinition
 import com.akagames.app.GameRegistry
 import com.akagames.app.bestText
 import com.akagames.app.data.LibraryLayout
+import com.akagames.app.filterGames
 import com.akagames.app.theme.LocalDarkTheme
+import com.akagames.app.theme.LocalReducedMotion
 import com.akagames.app.theme.currentLook
 import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.AppLogo
 import com.akagames.app.ui.AppMenu
+import com.akagames.app.ui.SettingsSection
+import kotlinx.coroutines.delay
+
+/** The two home tabs that stay on this screen; Stats and Themes open Settings. */
+private enum class HomeTab { Home, Favorites }
+
+/** Games shown in the carousel after the one played last, in this order. */
+private val FEATURED = listOf("racer", "moto", "hazari", "skypatrol", "spades")
+private const val CAROUSEL_SIZE = 3
+
+/** Text and scrims drawn over the painted artwork, which is colourful in light and dark themes alike. */
+private val OnArt = Color.White
+private val ArtScrim = Color(0xFF0B1026)
 
 @Composable
 fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
@@ -90,123 +131,208 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
         HomeViewModel(c.settings, c.records)
     }
     val ui by vm.state.collectAsStateWithLifecycle()
-    val recent = GameRegistry.find(ui.recentGameId)
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var tabName by rememberSaveable { mutableStateOf(HomeTab.Home.name) }
+    val tab = HomeTab.valueOf(tabName)
     val category = GameCategory.entries.firstOrNull { it.name == categoryName }
-    val games = filterGames(GameRegistry.all, category, query)
+    val pool = if (tab == HomeTab.Favorites) GameRegistry.all.filter { it.id in ui.favorites } else GameRegistry.all
+    val games = filterGames(pool, category, query)
+    val featured = remember(ui.recentGameId) { featuredGames(ui.recentGameId) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Two columns when each card gets at least ~170dp at the current font scale, otherwise one.
-        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val twoColumns = maxWidth >= (170.dp * fontScale) * 2 + 48.dp
-        val columns = if (ui.layout == LibraryLayout.Grid && twoColumns) 2 else 1
-        val insets = WindowInsets.safeDrawing
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            modifier = Modifier.fillMaxSize().testTag("game_library"),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 24.dp + insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    TopBar(onNavigate)
-                    if (recent != null) {
-                        PlayAgainEntry(recent) { onOpenGame(recent.id) }
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    SearchField(query, onQuery = { query = it })
-                    Spacer(Modifier.size(8.dp))
-                    CategoryChips(category, onSelect = { categoryName = it?.name })
-                    SectionHeader(category?.label ?: "Games", games.size, ui.layout, onToggle = vm::setLayout)
-                }
+    Column(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // Two columns when each tile gets at least ~170dp at the current font scale, otherwise one.
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val twoColumns = maxWidth >= (170.dp * fontScale) * 2 + 48.dp
+            val wide = maxWidth >= 600.dp
+            val columns = when (ui.layout) {
+                LibraryLayout.Grid -> if (twoColumns) (if (maxWidth >= 840.dp) 3 else 2) else 1
+                LibraryLayout.List, LibraryLayout.Banner -> if (wide) 2 else 1
             }
-            if (games.isEmpty()) {
+            val insets = WindowInsets.safeDrawing
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.fillMaxSize().testTag("game_library"),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    NoGames(query, category, onClear = { query = ""; categoryName = null })
+                    Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                        TopBar(
+                            searchOpen = searchOpen || query.isNotEmpty(),
+                            onSearch = {
+                                if (searchOpen || query.isNotEmpty()) { query = ""; searchOpen = false } else searchOpen = true
+                            },
+                            onNavigate = onNavigate,
+                        )
+                        AnimatedVisibility(visible = searchOpen || query.isNotEmpty()) {
+                            SearchField(query, onQuery = { query = it }, Modifier.padding(bottom = 12.dp))
+                        }
+                        if (tab == HomeTab.Home && query.isEmpty()) {
+                            HeroCarousel(featured, ui.recentGameId, onPlay = onOpenGame)
+                            Spacer(Modifier.size(16.dp))
+                        }
+                        CategoryChips(category, onSelect = { categoryName = it?.name })
+                        Spacer(Modifier.size(8.dp))
+                        SectionHeader(
+                            title = when {
+                                tab == HomeTab.Favorites -> "Favorites"
+                                category != null -> category.label
+                                else -> "All games"
+                            },
+                            count = games.size,
+                            layout = ui.layout,
+                            onLayout = vm::setLayout,
+                        )
+                    }
+                }
+                if (games.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (tab == HomeTab.Favorites && ui.favorites.isEmpty()) {
+                            NoFavorites(onBrowse = { tabName = HomeTab.Home.name })
+                        } else {
+                            NoGames(query, category, onClear = { query = ""; categoryName = null })
+                        }
+                    }
+                }
+                items(games, key = { it.id }) { game ->
+                    val best = game.bestText(ui.bests)
+                    val favorite = game.id in ui.favorites
+                    val onFavorite = { vm.toggleFavorite(game.id) }
+                    when (ui.layout) {
+                        LibraryLayout.Grid -> GameTile(game, best, favorite, columns == 1, onFavorite) { onOpenGame(game.id) }
+                        LibraryLayout.List -> GameRow(game, best, favorite, onFavorite) { onOpenGame(game.id) }
+                        LibraryLayout.Banner -> GameBanner(game, best, favorite, onFavorite) { onOpenGame(game.id) }
+                    }
                 }
             }
-            items(games, key = { it.id }) { game ->
-                val best = game.bestText(ui.bests)
-                if (ui.layout == LibraryLayout.Grid) {
-                    GameCard(game, best) { onOpenGame(game.id) }
-                } else {
-                    GameRow(game, best) { onOpenGame(game.id) }
-                }
+        }
+        BottomNav(
+            tab = tab,
+            onTab = { tabName = it.name },
+            onNavigate = onNavigate,
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 4.dp),
+        )
+    }
+}
+
+/** The game played last first (if any), then the featured games, [CAROUSEL_SIZE] in all. */
+private fun featuredGames(recentId: String?): List<GameDefinition> {
+    val ids = (listOfNotNull(recentId) + FEATURED).distinct()
+    return ids.mapNotNull { GameRegistry.find(it) }.take(CAROUSEL_SIZE)
+}
+
+@Composable
+private fun TopBar(searchOpen: Boolean, onSearch: () -> Unit, onNavigate: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppLogo(40.dp, Modifier.padding(end = 10.dp))
+        Text(
+            text = buildTitle(),
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+            modifier = Modifier.weight(1f).semantics { heading() },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(onClick = onSearch, modifier = Modifier.testTag("search_toggle")) {
+            Icon(
+                if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                contentDescription = if (searchOpen) "Close search" else "Search games",
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Avatar { onNavigate(SettingsSection.route()) }
+        AppMenu(onNavigate)
+    }
+}
+
+/** The round robot avatar; it opens Settings. */
+@Composable
+private fun Avatar(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Profile and settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(colors.secondary, colors.primary)))
+                .border(BorderStroke(2.dp, colors.onBackground.copy(alpha = 0.15f)), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFF4F6FF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.SmartToy, contentDescription = null, tint = Color(0xFF3B2A8F), modifier = Modifier.size(22.dp))
             }
         }
     }
 }
 
 @Composable
-private fun TopBar(onNavigate: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppLogo(40.dp, Modifier.padding(end = 12.dp))
-        Text(
-            text = buildTitle(),
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        AppMenu(onNavigate)
-    }
-}
-
-@Composable
-private fun buildTitle() = androidx.compose.ui.text.buildAnnotatedString {
+private fun buildTitle() = buildAnnotatedString {
     val colors = MaterialTheme.colorScheme
-    pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.primary))
+    pushStyle(SpanStyle(color = colors.primary))
     append("AKA")
     pop()
-    pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.onBackground))
+    pushStyle(SpanStyle(color = colors.onBackground))
     append("games")
     pop()
 }
 
+/** Big swipeable banners: the game played last ("Play again") and a few featured games. */
 @Composable
-private fun PlayAgainEntry(game: GameDefinition, onClick: () -> Unit) {
-    val accent = game.accent.resolve(LocalDarkTheme.current)
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .stylePanel(currentLook(), MaterialTheme.shapes.large)
-            .testTag("play_again_entry"),
-    ) {
+private fun HeroCarousel(games: List<GameDefinition>, recentId: String?, onPlay: (String) -> Unit) {
+    if (games.isEmpty()) return
+    val pager = rememberPagerState { games.size }
+    val reducedMotion = LocalReducedMotion.current
+    // Moves on by itself every few seconds, unless the reader is swiping or prefers less motion.
+    LaunchedEffect(pager, reducedMotion, pager.isScrollInProgress) {
+        if (reducedMotion || games.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(6_000)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % games.size)
+        }
+    }
+    Column(Modifier.fillMaxWidth().testTag("hero_carousel")) {
+        HorizontalPager(
+            state = pager,
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
+            val game = games[page]
+            HeroSlide(game, playAgain = game.id == recentId) { onPlay(game.id) }
+        }
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Image(
-                painterResource(game.artwork),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Play again", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(game.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Surface(shape = CircleShape, color = accent, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = com.akagames.app.ui.onAccentColor(),
-                    modifier = Modifier.padding(8.dp),
+            games.indices.forEach { i ->
+                val active = i == pager.currentPage
+                val width by animateDpAsState(if (active) 18.dp else 7.dp, tween(if (reducedMotion) 0 else 250), label = "dot")
+                Box(
+                    Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(width = width, height = 7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        ),
                 )
             }
         }
@@ -214,72 +340,171 @@ private fun PlayAgainEntry(game: GameDefinition, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SectionHeader(title: String, count: Int, layout: LibraryLayout, onToggle: (LibraryLayout) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
+private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val accent = game.accent.onDark
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape)
+            .clickable(role = Role.Button, onClickLabel = "Play ${game.title}", onClick = onClick)
+            .testTag(if (playAgain) "play_again_entry" else "hero_${game.id}"),
+    ) {
+        Image(
+            painterResource(game.banner),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
         )
-        Text(
-            "  $count",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).semantics { contentDescription = if (count == 1) "1 game" else "$count games" },
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.horizontalGradient(0f to ArtScrim.copy(alpha = 0.82f), 0.5f to ArtScrim.copy(alpha = 0.35f), 0.8f to Color.Transparent),
+            ),
         )
-        val next = if (layout == LibraryLayout.Grid) LibraryLayout.List else LibraryLayout.Grid
-        IconButton(
-            onClick = { onToggle(next) },
-            modifier = Modifier.testTag("layout_toggle").semantics {
-                stateDescription = if (layout == LibraryLayout.Grid) "Grid view" else "List view"
-            },
+        // About 2:1 like the artwork, but taller when large text needs the room.
+        Column(
+            Modifier.heightIn(min = maxWidth / 2.1f).fillMaxWidth(0.62f).padding(start = 18.dp, top = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                if (layout == LibraryLayout.Grid) AkaIcons.ViewList else AkaIcons.GridView,
-                contentDescription = if (layout == LibraryLayout.Grid) "Show as list" else "Show as grid",
+            if (playAgain) {
+                Text(
+                    "PLAY AGAIN",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = MaterialTheme.typography.labelMedium.letterSpacing * 2),
+                    color = OnArt.copy(alpha = 0.9f),
+                )
+            }
+            Text(
+                game.title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = OnArt,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.size(10.dp))
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(accent)
+                    .padding(start = 12.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0A0F1F), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "Play now",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Color(0xFF0A0F1F),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit) {
+private fun SectionHeader(title: String, count: Int, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+            )
+            Text(
+                "  $count",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.semantics { contentDescription = if (count == 1) "1 game" else "$count games" },
+            )
+        }
+        LayoutButton(LibraryLayout.Grid, AkaIcons.GridView, "Show as grid", layout, onLayout)
+        LayoutButton(LibraryLayout.List, AkaIcons.ViewList, "Show as list", layout, onLayout)
+        LayoutButton(LibraryLayout.Banner, AkaIcons.ViewBanners, "Show as banners", layout, onLayout)
+    }
+}
+
+@Composable
+private fun LayoutButton(
+    option: LibraryLayout,
+    icon: ImageVector,
+    label: String,
+    current: LibraryLayout,
+    onLayout: (LibraryLayout) -> Unit,
+) {
+    val selected = option == current
+    IconButton(
+        onClick = { onLayout(option) },
+        modifier = Modifier.testTag("layout_${option.name}").semantics {
+            this.selected = selected
+            stateDescription = if (selected) "Selected" else "Not selected"
+        },
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
     OutlinedTextField(
         value = query,
         onValueChange = onQuery,
-        modifier = Modifier.fillMaxWidth().testTag("game_search"),
+        modifier = modifier.fillMaxWidth().focusRequester(requester).testTag("game_search"),
         placeholder = { Text("Search games") },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
         } else null,
         singleLine = true,
-        shape = MaterialTheme.shapes.large,
+        shape = CircleShape,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
     )
 }
 
-/** "All" and one chip per category; picking one shows only its games. */
+/** "All" and one pill per category; picking one shows only its games. */
 @Composable
 private fun CategoryChips(selected: GameCategory?, onSelect: (GameCategory?) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("category_chips"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val colors = MaterialTheme.colorScheme
         val options = listOf<GameCategory?>(null) + GameCategory.entries
         options.forEach { c ->
+            val isSelected = selected == c
             val count = GameRegistry.all.count { c == null || it.category == c }
-            FilterChip(
-                selected = selected == c,
+            Surface(
                 onClick = { onSelect(c) },
-                label = { Text("${c?.label ?: "All"} ($count)") },
-                leadingIcon = if (selected == c) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                } else null,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("category_${c?.name ?: "All"}"),
-            )
+                selected = isSelected,
+                shape = CircleShape,
+                color = if (isSelected) colors.primary else Color.Transparent,
+                contentColor = if (isSelected) colors.onPrimary else colors.onSurface,
+                border = if (isSelected) null else BorderStroke(1.5.dp, colors.outline.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 4.dp)
+                    .testTag("category_${c?.name ?: "All"}")
+                    .semantics { contentDescription = "${c?.label ?: "All games"}, $count" },
+            ) {
+                Box(Modifier.widthIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        c?.shortLabel ?: "All",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
         }
     }
 }
@@ -302,75 +527,230 @@ private fun NoGames(query: String, category: GameCategory?, onClear: () -> Unit)
 }
 
 @Composable
-private fun GameCard(game: GameDefinition, best: String?, onClick: () -> Unit) {
-    val accent = game.accent.resolve(LocalDarkTheme.current)
-    Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.fillMaxWidth().stylePanel(currentLook(), MaterialTheme.shapes.large).testTag("game_card_${game.id}").semantics { role = Role.Button },
+private fun NoFavorites(onBrowse: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 32.dp).testTag("no_favorites"),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.padding(12.dp)) {
-            Image(
-                painterResource(game.artwork),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.5f)
-                    .clip(MaterialTheme.shapes.medium),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            )
-            Spacer(Modifier.size(10.dp))
-            Text(game.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Icon(Icons.Filled.FavoriteBorder, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(8.dp))
+        Text("No favorites yet", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Tap the heart on a game to keep it here.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(8.dp))
+        TextButton(onClick = onBrowse) { Text("Browse games") }
+    }
+}
+
+@Composable
+private fun FavoriteButton(game: GameDefinition, favorite: Boolean, tint: Color, onToggle: () -> Unit) {
+    IconButton(
+        onClick = onToggle,
+        modifier = Modifier.testTag("favorite_${game.id}").semantics {
+            stateDescription = if (favorite) "Favorite" else "Not a favorite"
+        },
+    ) {
+        Icon(
+            if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            contentDescription = if (favorite) "Remove ${game.title} from favorites" else "Add ${game.title} to favorites",
+            tint = if (favorite) Color(0xFFFF4D7E) else tint,
+        )
+    }
+}
+
+/** A dark pill over the artwork with the personal best. */
+@Composable
+private fun BestBadge(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = OnArt,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(ArtScrim.copy(alpha = 0.7f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+/** Common frame for the artwork-led layouts: the picture fills [shape] and is the button. */
+@Composable
+private fun ArtFrame(
+    game: GameDefinition,
+    tag: String,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)), shape)
+            .clickable(role = Role.Button, onClickLabel = "Play ${game.title}", onClick = onClick)
+            .testTag(tag)
+            .semantics { role = Role.Button },
+    ) {
+        Image(
+            painterResource(game.banner),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        content()
+    }
+}
+
+/** Grid tile: the artwork with the title and a heart on a dark strip along its bottom. */
+@Composable
+private fun GameTile(game: GameDefinition, best: String?, favorite: Boolean, single: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
+    // Near-square side by side; a single column on a narrow screen keeps the artwork's own shape.
+    ArtFrame(game, "game_card_${game.id}", RoundedCornerShape(20.dp), onClick, Modifier.aspectRatio(if (single) 1.9f else 1.08f)) {
+        if (best != null) BestBadge(best, Modifier.align(Alignment.TopStart).padding(8.dp))
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(ArtScrim.copy(alpha = 0.78f))
+                .padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                game.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                game.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = OnArt,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            FavoriteButton(game, favorite, OnArt, onFavorite)
+        }
+    }
+}
+
+/** List row: a thumbnail, the title and category, and a heart. */
+@Composable
+private fun GameRow(game: GameDefinition, best: String?, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val accent = game.accent.resolve(LocalDarkTheme.current)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .stylePanel(currentLook(), shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClickLabel = "Play ${game.title}", onClick = onClick)
+            .testTag("game_row_${game.id}")
+            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painterResource(game.banner),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width = 78.dp, height = 58.dp).clip(RoundedCornerShape(12.dp)),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(game.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(game.category.shortLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (best != null) {
+                Text(best, style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        FavoriteButton(game, favorite, MaterialTheme.colorScheme.onSurfaceVariant, onFavorite)
+    }
+}
+
+/** Banner: the artwork across the full width, the title in large type over its left side. */
+@Composable
+private fun GameBanner(game: GameDefinition, best: String?, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
+    ArtFrame(game, "game_banner_${game.id}", RoundedCornerShape(20.dp), onClick, Modifier.heightIn(min = 120.dp).aspectRatio(2.9f)) {
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.horizontalGradient(0f to ArtScrim.copy(alpha = 0.7f), 0.45f to ArtScrim.copy(alpha = 0.2f), 0.7f to Color.Transparent),
+            ),
+        )
+        Column(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(0.6f).padding(start = 18.dp, top = 10.dp, bottom = 10.dp),
+        ) {
+            Text(
+                game.title,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                color = OnArt,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (best != null) {
                 Spacer(Modifier.size(6.dp))
-                BestBadge(best, accent)
+                BestBadge(best)
             }
         }
+        Box(Modifier.align(Alignment.TopEnd)) { FavoriteButton(game, favorite, OnArt, onFavorite) }
     }
 }
 
+/** Home, Favorites, Stats (game records) and Themes (appearance). */
 @Composable
-private fun GameRow(game: GameDefinition, best: String?, onClick: () -> Unit) {
-    val accent = game.accent.resolve(LocalDarkTheme.current)
-    Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.fillMaxWidth().stylePanel(currentLook(), MaterialTheme.shapes.large).testTag("game_row_${game.id}").semantics { role = Role.Button },
+private fun BottomNav(tab: HomeTab, onTab: (HomeTab) -> Unit, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    // With very large text the labels would not fit four across, so the bar shows icons only.
+    val labels = LocalDensity.current.fontScale <= 1.35f
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .heightIn(min = 64.dp)
+            .stylePanel(currentLook(), shape)
+            .padding(6.dp)
+            .testTag("bottom_nav"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painterResource(game.artwork),
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.medium),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(game.title, style = MaterialTheme.typography.titleMedium)
-                Text(game.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (best != null) {
-                    Spacer(Modifier.size(4.dp))
-                    BestBadge(best, accent)
-                }
-            }
-        }
+        NavItem("Home", labels, Icons.Filled.Home, tab == HomeTab.Home, "nav_home") { onTab(HomeTab.Home) }
+        NavItem("Favorites", labels, Icons.Filled.FavoriteBorder, tab == HomeTab.Favorites, "nav_favorites") { onTab(HomeTab.Favorites) }
+        NavItem("Stats", labels, Icons.Filled.BarChart, false, "nav_stats") { onNavigate(SettingsSection.route(SettingsSection.RECORDS)) }
+        NavItem("Themes", labels, Icons.Filled.Brush, false, "nav_themes") { onNavigate(SettingsSection.route(SettingsSection.APPEARANCE)) }
     }
 }
 
 @Composable
-private fun BestBadge(text: String, accent: Color) {
-    Surface(shape = CircleShape, color = accent.copy(alpha = 0.16f)) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = accent,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+private fun androidx.compose.foundation.layout.RowScope.NavItem(
+    label: String,
+    showLabel: Boolean,
+    icon: ImageVector,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (selected) colors.primary else colors.onSurface
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(vertical = 6.dp)
+            .semantics {
+                this.selected = selected
+                if (!showLabel) contentDescription = label
+            }
+            .testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        if (showLabel) Text(
+            label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

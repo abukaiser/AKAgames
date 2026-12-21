@@ -28,6 +28,14 @@ object AkaIcons {
         }
     }
 
+    /** Wide stacked banners: the home screen's banner layout. */
+    val ViewBanners: ImageVector by lazy {
+        icon("ViewBanners") {
+            moveTo(3f, 4f); horizontalLineToRelative(18f); verticalLineToRelative(7f); horizontalLineToRelative(-18f); close()
+            moveTo(3f, 13f); horizontalLineToRelative(18f); verticalLineToRelative(7f); horizontalLineToRelative(-18f); close()
+        }
+    }
+
     val Pause: ImageVector by lazy {
         icon("Pause") {
             moveTo(6f, 5f); horizontalLineToRelative(4f); verticalLineToRelative(14f); horizontalLineToRelative(-4f); close()

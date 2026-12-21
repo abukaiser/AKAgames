@@ -74,6 +74,9 @@ class RepositoriesTest {
             repo.setColorTheme(ColorTheme.Emerald)
             repo.setFont(AppFont.Serif)
             repo.setFontSize(130)
+            repo.toggleFavorite("spades")
+            repo.toggleFavorite("moto")
+            repo.toggleFavorite("moto")
         }
         // "Relaunch": brand-new DataStore instances over the same files.
         withStore(records) { ds ->
@@ -86,7 +89,7 @@ class RepositoriesTest {
                 AppSettings(
                     ThemeMode.Dark, LibraryLayout.List, haptics = false, confirmLeave = false, reduceMotion = true,
                     interfaceStyle = InterfaceStyle.Aurora, colorTheme = ColorTheme.Emerald,
-                    font = AppFont.Serif, fontSize = 130,
+                    font = AppFont.Serif, fontSize = 130, favorites = setOf("spades"),
                 ),
                 SettingsRepository(ds).settings.first(),
             )

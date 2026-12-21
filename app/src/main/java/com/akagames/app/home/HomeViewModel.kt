@@ -15,6 +15,7 @@ data class HomeUiState(
     val layout: LibraryLayout = LibraryLayout.Grid,
     val bests: Map<String, Int> = emptyMap(),
     val recentGameId: String? = null,
+    val favorites: Set<String> = emptySet(),
 )
 
 class HomeViewModel(
@@ -25,10 +26,14 @@ class HomeViewModel(
         settings.settings,
         records.bests,
         records.recentGameId,
-    ) { s, bests, recent -> HomeUiState(s.libraryLayout, bests, recent) }
+    ) { s, bests, recent -> HomeUiState(s.libraryLayout, bests, recent, s.favorites) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun setLayout(layout: LibraryLayout) {
         viewModelScope.launch { settings.setLibraryLayout(layout) }
+    }
+
+    fun toggleFavorite(gameId: String) {
+        viewModelScope.launch { settings.toggleFavorite(gameId) }
     }
 }
