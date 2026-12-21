@@ -40,7 +40,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -93,6 +95,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -122,6 +125,9 @@ private const val CAROUSEL_SIZE = 3
 
 /** Text and scrims drawn over the painted artwork, which is colourful in light and dark themes alike. */
 internal val OnArt = Color.White
+
+/** Every box on the home screen (cards, banners, buttons, the bottom bar) has 8dp corners. */
+internal val BoxShape = RoundedCornerShape(8.dp)
 internal val ArtScrim = Color(0xFF0B1026)
 
 @Composable
@@ -265,13 +271,15 @@ private fun TopBar(onSearch: () -> Unit, onAvatar: () -> Unit, onNavigate: (Stri
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppLogo(40.dp, Modifier.padding(end = 10.dp))
-        Text(
+        AppLogo(40.dp, Modifier.padding(end = 8.dp))
+        // The whole name always shows: on a narrow screen or with large text it gets smaller instead of cut off.
+        val titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+        BasicText(
             text = buildTitle(),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+            style = titleStyle,
             modifier = Modifier.weight(1f).semantics { heading() },
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = titleStyle.fontSize, stepSize = 0.5.sp),
         )
         IconButton(onClick = onSearch, modifier = Modifier.testTag("search_toggle")) {
             Icon(Icons.Filled.Search, contentDescription = "Search games", modifier = Modifier.size(28.dp))
@@ -382,7 +390,7 @@ private fun HeroCarousel(games: List<GameDefinition>, recentId: String?, onPlay:
 
 @Composable
 private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = BoxShape
     val accent = game.accent.onDark
     BoxWithConstraints(
         Modifier
@@ -425,7 +433,7 @@ private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> U
             Spacer(Modifier.size(10.dp))
             Row(
                 Modifier
-                    .clip(CircleShape)
+                    .clip(BoxShape)
                     .background(accent)
                     .padding(start = 12.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -447,11 +455,12 @@ private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> U
 private fun SectionHeader(title: String, count: Int, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+            BasicText(
                 title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                style = style,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
                 modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
             Text(
@@ -508,7 +517,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
             { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
         } else null,
         singleLine = true,
-        shape = CircleShape,
+        shape = BoxShape,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
     )
@@ -529,7 +538,7 @@ private fun CategoryChips(selected: GameCategory?, onSelect: (GameCategory?) -> 
             Surface(
                 onClick = { onSelect(c) },
                 selected = isSelected,
-                shape = CircleShape,
+                shape = BoxShape,
                 color = if (isSelected) colors.primary else Color.Transparent,
                 contentColor = if (isSelected) colors.onPrimary else colors.onSurface,
                 border = if (isSelected) null else BorderStroke(1.5.dp, colors.outline.copy(alpha = 0.7f)),
@@ -612,7 +621,7 @@ private fun BestBadge(text: String, modifier: Modifier = Modifier) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .clip(CircleShape)
+            .clip(BoxShape)
             .background(ArtScrim.copy(alpha = 0.7f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
@@ -651,7 +660,7 @@ private fun ArtFrame(
 @Composable
 private fun GameTile(game: GameDefinition, best: String?, favorite: Boolean, single: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
     // Near-square side by side; a single column on a narrow screen keeps the artwork's own shape.
-    ArtFrame(game, "game_card_${game.id}", RoundedCornerShape(20.dp), onClick, Modifier.aspectRatio(if (single) 1.9f else 1.08f)) {
+    ArtFrame(game, "game_card_${game.id}", BoxShape, onClick, Modifier.aspectRatio(if (single) 1.9f else 1.08f)) {
         if (best != null) BestBadge(best, Modifier.align(Alignment.TopStart).padding(8.dp))
         Row(
             Modifier
@@ -677,7 +686,7 @@ private fun GameTile(game: GameDefinition, best: String?, favorite: Boolean, sin
 /** List row: a thumbnail, the title and category, and a heart. */
 @Composable
 private fun GameRow(game: GameDefinition, best: String?, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = BoxShape
     val accent = game.accent.resolve(LocalDarkTheme.current)
     Row(
         Modifier
@@ -693,7 +702,7 @@ private fun GameRow(game: GameDefinition, best: String?, favorite: Boolean, onFa
             painterResource(game.banner),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width = 78.dp, height = 58.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.size(width = 78.dp, height = 58.dp).clip(BoxShape),
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -710,7 +719,7 @@ private fun GameRow(game: GameDefinition, best: String?, favorite: Boolean, onFa
 /** Banner: the artwork across the full width, the title in large type over its left side. */
 @Composable
 private fun GameBanner(game: GameDefinition, best: String?, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
-    ArtFrame(game, "game_banner_${game.id}", RoundedCornerShape(20.dp), onClick, Modifier.heightIn(min = 120.dp).aspectRatio(2.9f)) {
+    ArtFrame(game, "game_banner_${game.id}", BoxShape, onClick, Modifier.heightIn(min = 120.dp).aspectRatio(2.9f)) {
         Box(
             Modifier.matchParentSize().background(
                 Brush.horizontalGradient(0f to ArtScrim.copy(alpha = 0.7f), 0.45f to ArtScrim.copy(alpha = 0.2f), 0.7f to Color.Transparent),
@@ -738,7 +747,7 @@ private fun GameBanner(game: GameDefinition, best: String?, favorite: Boolean, o
 /** Home, Favorites, Stats and Themes (Settings › Appearance). */
 @Composable
 private fun BottomNav(tab: HomeTab, onTab: (HomeTab) -> Unit, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = BoxShape
     // With very large text the labels would not fit four across, so the bar shows icons only.
     val labels = LocalDensity.current.fontScale <= 1.35f
     Row(
@@ -773,7 +782,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(BoxShape)
             .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(vertical = 6.dp)
