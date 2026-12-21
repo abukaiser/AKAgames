@@ -1,3 +1,10 @@
+## 1.1.55
+- A new home screen, with new painted artwork for every game.
+- A big banner at the top: swipe through it to see the game you played last (Play again) and some featured games, then tap Play now.
+- Browse the games as a grid, a list or large banners, using the buttons next to "All games". Pick All, Arcade, Puzzle or Cards to filter them.
+- Favorites: tap the heart on any game to save it, then open Favorites in the bottom bar to see just those.
+- A bottom bar with Home, Favorites, Stats (your game records) and Themes (appearance settings). Search is the magnifier at the top, and the ⋮ menu is still in the top-right corner.
+
 ## 1.1.54
 - Hazari: your own picture. On the Play with Computer and Play with Friends pages, tap the picture beside your name to choose a photo from your phone, one of the drawn faces, or none. Friends at your table see it too.
 - Hazari: when a friend leaves during a match, a computer player takes their seat and plays on.
