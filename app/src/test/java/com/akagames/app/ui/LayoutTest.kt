@@ -445,6 +445,7 @@ class LayoutTest {
         compose.waitForTag("game_banner_tictactoe")
         shot("dark_home_banners")
         compose.onNodeWithTag("layout_List").performClick()
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("game_row_tictactoe"))
         compose.onNodeWithTag("game_row_tictactoe").performClick()
         compose.waitForTag("game_details")
         shotWithDialogs("dark_home_details")

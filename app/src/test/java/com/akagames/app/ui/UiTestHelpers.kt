@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import org.robolectric.Shadows.shadowOf
@@ -48,7 +49,9 @@ fun ComposeTestRule.openGameFromLibrary(gameId: String, grid: Boolean) {
     onNodeWithTag("game_library").performScrollToNode(hasTestTag(tag))
     onNodeWithTag(tag).performClick()
     waitForTag("detail_play")
-    onNodeWithTag("detail_play").performClick()
+    // On a short landscape screen the button can be below the fold of the sheet. The sheet is its own
+    // window, where injected touches can be lost while it slides in, so the click is sent directly.
+    onNodeWithTag("detail_play").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     waitForIdle()
 }
 

@@ -5,11 +5,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.Lifecycle
@@ -45,7 +49,6 @@ import org.junit.Rule
 import org.junit.Test
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
 import androidx.compose.ui.geometry.Offset
@@ -459,8 +462,9 @@ class AppFlowTest {
         compose.onNodeWithTag("category_CardsAndBoard").performClick()
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("favorite_spades"))
         compose.onNodeWithTag("favorite_spades").performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().favorites } == setOf("spades") }
+        // The heart fills in only once the favorite has been saved.
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove Spades from favorites").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(setOf("spades"), runBlocking { container.settings.settings.first().favorites })
         compose.onNodeWithTag("game_library").performScrollToIndex(0)
         compose.onNodeWithTag("nav_favorites").performClick()
         compose.waitForTag("game_card_spades")
@@ -477,18 +481,20 @@ class AppFlowTest {
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("game_card_memory"))
         compose.onNodeWithTag("game_card_memory").performClick()
         compose.waitForTag("game_details")
+        compose.advance(1_000)
         compose.onNodeWithText(GameRegistry.find("memory")!!.description).assertIsDisplayed()
-        compose.onNodeWithText("Best: 12 moves").assertExists()
+        compose.onNode(hasText("Best: 12 moves") and hasAnyAncestor(hasTestTag("game_details"))).assertExists()
         // Favorite from the sheet; it is saved and the sheet says so.
-        compose.onNodeWithTag("detail_favorite").performClick()
-        compose.waitForIdle()
-        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().favorites } == setOf("memory") }
+        compose.onNodeWithTag("detail_favorite").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        // The button changes only once the favorite has been saved.
         compose.waitForText("Saved")
+        assertEquals(setOf("memory"), runBlocking { container.settings.settings.first().favorites })
         // Close leaves the library as it was; Play opens the game.
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("game_details").fetchSemanticsNodes().isEmpty() }
         compose.openGameFromLibrary("memory", grid = true)
         compose.waitForTag("memory_board")
+        backToLibraryViaHeader()
     }
 
     @Test fun statsTabListsRecordsAndAvatarOpensIt() {
