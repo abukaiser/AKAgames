@@ -29,10 +29,10 @@ data class RecordSpec(
 )
 
 /** The home screen's categories. */
-enum class GameCategory(val label: String) {
+enum class GameCategory(val label: String, val shortLabel: String = label) {
     Arcade("Arcade"),
     Puzzle("Puzzle"),
-    CardsAndBoard("Cards & Board"),
+    CardsAndBoard("Cards & Board", "Cards"),
 }
 
 /**
@@ -46,6 +46,8 @@ data class GameDefinition(
     val title: String,
     val description: String,
     @DrawableRes val artwork: Int,
+    /** Wide (about 2:1) painted artwork for the home screen's carousel, tiles and banners. */
+    @DrawableRes val banner: Int,
     val accent: GameAccent,
     val category: GameCategory,
     val record: RecordSpec? = null,
@@ -69,6 +71,7 @@ object GameRegistry {
             title = "Tic-Tac-Toe",
             description = "Get three in a row.",
             artwork = R.drawable.art_tictactoe,
+            banner = R.drawable.banner_tictactoe,
             accent = Accents.Cyan,
             category = GameCategory.CardsAndBoard,
             content = { onExit -> TicTacToeGame.Screen(onExit) },
@@ -78,6 +81,7 @@ object GameRegistry {
             title = "Memory Match",
             description = "Flip cards and find the pairs.",
             artwork = R.drawable.art_memory,
+            banner = R.drawable.banner_memory,
             accent = Accents.Violet,
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
@@ -88,6 +92,7 @@ object GameRegistry {
             title = "Number Slide",
             description = "Slide the tiles into order.",
             artwork = R.drawable.art_numberslide,
+            banner = R.drawable.banner_numberslide,
             accent = Accents.Amber,
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.LowerIsBetter) { "Best: ${pluralMoves(it)}" },
@@ -98,6 +103,7 @@ object GameRegistry {
             title = "Block Escape",
             description = "Slide the wooden blocks to free the red block.",
             artwork = R.drawable.art_blocks,
+            banner = R.drawable.banner_blocks,
             accent = Accents.Lime,
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level solved" else "$it levels solved" },
@@ -108,6 +114,7 @@ object GameRegistry {
             title = "Arrow Out",
             description = "Tap the arrows off the board, each in turn, without a bump.",
             artwork = R.drawable.art_arrows,
+            banner = R.drawable.banner_arrows,
             accent = Accents.Pink,
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level cleared" else "$it levels cleared" },
@@ -118,6 +125,7 @@ object GameRegistry {
             title = "Sky Patrol",
             description = "Fly, dodge and shoot down waves of enemy planes.",
             artwork = R.drawable.art_skypatrol,
+            banner = R.drawable.banner_skypatrol,
             accent = Accents.Sky,
             category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = SkyPatrolGame::bestSummary) { "Best score: $it" },
@@ -128,6 +136,7 @@ object GameRegistry {
             title = "Highway Dash",
             description = "City missions in 3D traffic: drive, park and beat the clock, or race the endless highway.",
             artwork = R.drawable.art_racer,
+            banner = R.drawable.banner_racer,
             accent = Accents.Pink,
             category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = HighwayDashGame::bestSummary) { "Best score: $it" },
@@ -138,6 +147,7 @@ object GameRegistry {
             title = "Moto Rush",
             description = "Ride a motorbike through highway traffic: near misses, oncoming lanes and the clock.",
             artwork = R.drawable.art_moto,
+            banner = R.drawable.banner_moto,
             accent = Accents.Amber,
             category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = MotoRushGame::bestSummary) { "Best score: $it" },
@@ -148,6 +158,7 @@ object GameRegistry {
             title = "Spades",
             description = "Pick your partner and rivals, then bid and take tricks. Spades are trump.",
             artwork = R.drawable.art_spades,
+            banner = R.drawable.banner_spades,
             accent = Accents.Emerald,
             category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
@@ -158,6 +169,7 @@ object GameRegistry {
             title = "Hazari",
             description = "হাজারী: arrange 13 cards into 3-3-3-4 groups and race to 1000 points against the computer or friends on Wi-Fi.",
             artwork = R.drawable.art_hazari,
+            banner = R.drawable.banner_hazari,
             accent = Accents.Amber,
             category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 match won" else "$it matches won" },

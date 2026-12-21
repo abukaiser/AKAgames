@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import com.akagames.app.theme.AppFont
 import com.akagames.app.theme.ColorTheme
@@ -15,7 +16,8 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
 
-enum class LibraryLayout { Grid, List }
+/** How the home screen lists games: two-column tiles, compact rows, or wide banners. */
+enum class LibraryLayout { Grid, List, Banner }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -34,6 +36,8 @@ data class AppSettings(
     val fontSize: Int = FontSizes.DEFAULT,
     /** When the app opens, ask GitHub once whether there is a newer version. */
     val autoUpdateCheck: Boolean = true,
+    /** IDs of the games marked with a heart on the home screen. */
+    val favorites: Set<String> = emptySet(),
 )
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -50,6 +54,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             font = prefs[FONT]?.let { enumValueOrNull<AppFont>(it) } ?: AppFont.Inter,
             fontSize = FontSizes.valid(prefs[FONT_SIZE]),
             autoUpdateCheck = prefs[AUTO_UPDATE_CHECK] ?: true,
+            favorites = prefs[FAVORITES] ?: emptySet(),
         )
     }
 
@@ -59,6 +64,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLibraryLayout(layout: LibraryLayout) {
         dataStore.edit { it[LAYOUT] = layout.name }
+    }
+
+    /** Adds [gameId] to the favorites, or removes it if it is already one. */
+    suspend fun toggleFavorite(gameId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[FAVORITES] ?: emptySet()
+            prefs[FAVORITES] = if (gameId in current) current - gameId else current + gameId
+        }
     }
 
     suspend fun setAutoUpdateCheck(enabled: Boolean) {
@@ -104,6 +117,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val COLORS = stringPreferencesKey("color_theme")
         val FONT = stringPreferencesKey("font")
         val FONT_SIZE = intPreferencesKey("font_size")
+        val FAVORITES = stringSetPreferencesKey("favorite_games")
     }
 }
 

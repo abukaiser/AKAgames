@@ -63,14 +63,20 @@ private val MENU_ENTRIES = listOf(
     MenuEntry("About", Icons.Filled.Info, MenuRoutes.ABOUT),
 )
 
-/** The ⋮ menu at the top right of the home screen. [onNavigate] opens a route. */
+/**
+ * The app menu at the top right of the home screen. [onNavigate] opens a route. [trigger] draws the
+ * button that opens it (a ⋮ by default) and is given the click handler.
+ */
 @Composable
-fun AppMenu(onNavigate: (String) -> Unit) {
+fun AppMenu(
+    onNavigate: (String) -> Unit,
+    trigger: @Composable (open: () -> Unit) -> Unit = { open ->
+        IconButton(onClick = open) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+    },
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "More options")
-        }
+        trigger { open = true }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
