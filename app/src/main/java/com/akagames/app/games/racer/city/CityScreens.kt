@@ -31,15 +31,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -586,35 +589,38 @@ internal fun CityDrive(
                     with(renderer) { render(sim, settings.view, sim.mission.time, System.nanoTime()) }
                 }
             }
-            DriveHud(vm, sim, hud, settings, accent, speedShown, onBack, onAskRestart, onHelp, onSettings, onCamera)
+            // The picture fills the screen to its edges; the buttons keep clear of the bars and the cutout.
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                DriveHud(vm, sim, hud, settings, accent, speedShown, onBack, onAskRestart, onHelp, onSettings, onCamera)
 
-            val driving = hud.status == CityStatus.Running
-            if (hud.status == CityStatus.Running || hud.status == CityStatus.Ready || hud.status == CityStatus.Paused) {
-                Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp)) {
-                    when {
-                        settings.steering == CitySteering.Buttons -> SteerButtons(vm)
-                        tilt -> TiltBadge()
-                        else -> SteeringWheel(vm, sim, enabled = driving)
+                val driving = hud.status == CityStatus.Running
+                if (hud.status == CityStatus.Running || hud.status == CityStatus.Ready || hud.status == CityStatus.Paused) {
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp)) {
+                        when {
+                            settings.steering == CitySteering.Buttons -> SteerButtons(vm)
+                            tilt -> TiltBadge()
+                            else -> SteeringWheel(vm, sim, enabled = driving)
+                        }
+                    }
+                    Row(
+                        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        GearLever(hud.gear, accent, vm::toggleGear)
+                        var braking by remember { mutableStateOf(false) }
+                        var gassing by remember { mutableStateOf(false) }
+                        Pedal("BRAKE", "city_brake", "Brake, hold to slow down", 92, 78, braking, Color(0xFFE5484D)) { braking = it; vm.brake(it) }
+                        Pedal("GAS", "city_gas", "Gas, hold to drive", 76, 116, gassing, Color(0xFF34D399)) { gassing = it; vm.gas(it) }
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    GearLever(hud.gear, accent, vm::toggleGear)
-                    var braking by remember { mutableStateOf(false) }
-                    var gassing by remember { mutableStateOf(false) }
-                    Pedal("BRAKE", "city_brake", "Brake, hold to slow down", 92, 78, braking, Color(0xFFE5484D)) { braking = it; vm.brake(it) }
-                    Pedal("GAS", "city_gas", "Gas, hold to drive", 76, 116, gassing, Color(0xFF34D399)) { gassing = it; vm.gas(it) }
+                when (hud.status) {
+                    CityStatus.Ready, CityStatus.Paused -> BriefPanel(sim, hud, accent, tilt, vm::start, onMissions, Modifier.align(Alignment.Center))
+                    CityStatus.Won, CityStatus.Failed -> hud.result?.let { r ->
+                        ResultPanel(sim, r, hud, accent, onRetry = vm::restart, onMissions = onMissions, onNext = onNext, Modifier.align(Alignment.Center))
+                    }
+                    else -> Unit
                 }
-            }
-            when (hud.status) {
-                CityStatus.Ready, CityStatus.Paused -> BriefPanel(sim, hud, accent, tilt, vm::start, onMissions, Modifier.align(Alignment.Center))
-                CityStatus.Won, CityStatus.Failed -> hud.result?.let { r ->
-                    ResultPanel(sim, r, hud, accent, onRetry = vm::restart, onMissions = onMissions, onNext = onNext, Modifier.align(Alignment.Center))
-                }
-                else -> Unit
             }
         }
     }

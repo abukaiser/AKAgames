@@ -17,15 +17,18 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -224,6 +227,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
         onExit = { if (riding) leaveRide() else onExit() },
         onInterrupt = vm::pause,
         fullBleed = true,
+        edgeToEdge = riding,
         topBar = { controls -> SideEffect { controlsRef = controls } },
     ) { _ ->
         val controls = controlsRef
@@ -534,20 +538,23 @@ private fun MotoRide(
                     with(renderer) { render(s, settings.view, System.nanoTime()) }
                 }
             }
-            RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
-            if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
-                if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-                Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                    var brake by remember { mutableStateOf(false) }
-                    var gas by remember { mutableStateOf(false) }
-                    Pedal("BRAKE", "moto_brake", "Brake, hold to slow down", 92, 78, brake, Color(0xFFE5484D)) { brake = it; vm.brake(it) }
-                    Pedal("GAS", "moto_gas", "Throttle, hold to speed up", 84, 116, gas, Color(0xFF34D399)) { gas = it; vm.gas(it) }
+            // The picture fills the screen to its edges; the buttons keep clear of the bars and the cutout.
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
+                if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
+                    if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+                    Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                        var brake by remember { mutableStateOf(false) }
+                        var gas by remember { mutableStateOf(false) }
+                        Pedal("BRAKE", "moto_brake", "Brake, hold to slow down", 92, 78, brake, Color(0xFFE5484D)) { brake = it; vm.brake(it) }
+                        Pedal("GAS", "moto_gas", "Throttle, hold to speed up", 84, 116, gas, Color(0xFF34D399)) { gas = it; vm.gas(it) }
+                    }
                 }
-            }
-            when (hud.status) {
-                MotoStatus.Ready, MotoStatus.Paused -> StartPanel(hud, vm.sim, tilt, accent, onStart = vm::start, Modifier.align(Alignment.Center))
-                MotoStatus.Crashed, MotoStatus.TimeUp -> if (hud.overFor >= 1f) OverPanel(hud, vm.sim, accent, onAgain = vm::restart, onMenu = onMenu, Modifier.align(Alignment.Center))
-                else -> Unit
+                when (hud.status) {
+                    MotoStatus.Ready, MotoStatus.Paused -> StartPanel(hud, vm.sim, tilt, accent, onStart = vm::start, Modifier.align(Alignment.Center))
+                    MotoStatus.Crashed, MotoStatus.TimeUp -> if (hud.overFor >= 1f) OverPanel(hud, vm.sim, accent, onAgain = vm::restart, onMenu = onMenu, Modifier.align(Alignment.Center))
+                    else -> Unit
+                }
             }
         }
     }
