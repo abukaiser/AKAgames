@@ -19,7 +19,8 @@ import kotlin.random.Random
  *
  * Phones are known by the [send] key the connection layer gives them. A phone that drops out keeps
  * its seat while the computer plays for it, and gets it back when it joins again with the same
- * client id. Nothing here touches the network, so it can be tested.
+ * client id. A friend who leaves during a match is replaced by a computer player for the rest of
+ * it. Nothing here touches the network, so it can be tested.
  */
 class HazariHost(
     hostName: String,
@@ -43,6 +44,7 @@ class HazariHost(
     var target = HazariRules.DEFAULT_TARGET
     var level = HazariLevel.Medium
     var arrangeSeconds = 0
+    var rules = HazariRuleSet.STANDARD
 
     private val table = HazariTable(
         scope = scope,
@@ -93,7 +95,7 @@ class HazariHost(
             if (g != null && seat != null) {
                 send(key, HazariMsg.Table(HazariView.forSeat(g, seat), HazariView.seats(seats, seat), hostName))
             } else {
-                send(key, HazariMsg.Lobby(seats, seat, target, hostName))
+                send(key, HazariMsg.Lobby(seats, seat, target, hostName, rules))
             }
         }
     }
@@ -150,8 +152,13 @@ class HazariHost(
     private fun left(key: Int, forGood: Boolean) {
         val g = guests.firstOrNull { it.key == key } ?: return
         guests.remove(g)
-        if (forGood && !started) {
-            seatIds.indices.filter { it > 0 && seatIds[it] == g.clientId }.forEach { seatIds[it] = null }
+        if (forGood) {
+            for (seat in 1..3) {
+                if (seatIds[seat] != g.clientId) continue
+                seatIds[seat] = null
+                // During a match a computer player sits down in their place and plays on.
+                if (started) cpus[seat] = SpadesPlayers.next(SpadesPlayers.cast[seat * 4].id, cpus.filterNotNull()).id
+            }
         } else {
             // Keep the seat; the computer plays it until they return.
             guests += g.copy(key = null)
@@ -181,7 +188,7 @@ class HazariHost(
     fun start() {
         if (started) return
         fillEmptySeats()
-        table.start(HazariRules.newMatch(random, target, arrangeSeconds))
+        table.start(HazariRules.newMatch(random, target, arrangeSeconds, rules = rules))
     }
 
     private fun fillEmptySeats() {
@@ -199,7 +206,7 @@ class HazariHost(
         for (seat in 1..3) if (guest(seatIds[seat])?.key == null && seatIds[seat] != null) seatIds[seat] = null
         guests.removeAll { it.key == null }
         fillEmptySeats()
-        table.start(HazariRules.newMatch(random, target, arrangeSeconds))
+        table.start(HazariRules.newMatch(random, target, arrangeSeconds, rules = rules))
     }
 
     /** The host's own moves (seat 0). */

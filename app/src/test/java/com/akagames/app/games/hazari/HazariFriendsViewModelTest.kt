@@ -86,10 +86,10 @@ class HazariFriendsViewModelTest {
             }
             assertEquals(1, host.ui.value.game!!.history.size)
 
-            // The friend leaves: their seat stays, played by the computer.
+            // The friend leaves: a computer player takes their seat and plays on.
             friend.close()
             assertEquals(FriendsStep.Off, friend.friends.value.step)
-            until { (host.friends.value.seats[1] as? Seat.Friend)?.connected == false }
+            until { host.friends.value.seats[1] is Seat.Cpu }
             host.close()
             assertEquals(FriendsStep.Off, host.friends.value.step)
         } finally {

@@ -18,6 +18,8 @@ data class HazariDraft(
     /** Cards the hint suggests for [hintGroup]. */
     val hint: List<Card> = emptyList(),
     val hintGroup: Int = -1,
+    /** The match's house rules, which decide how groups rank and whether their order matters. */
+    val rules: HazariRuleSet = HazariRuleSet.STANDARD,
 ) {
     /** Where [card] is: 0–3 for a group, [TRAY] for the tray, -1 if it isn't yours. */
     fun zoneOf(card: Card): Int {
@@ -33,7 +35,7 @@ data class HazariDraft(
 
     /** Problems with the groups as they stand (order problems only between full groups). */
     val problems: List<ArrangementProblem> get() =
-        if (complete) HazariArrangements.problems(hand, groups) else HazariArrangements.orderProblems(groups)
+        if (complete) HazariArrangements.problems(hand, groups, rules) else HazariArrangements.orderProblems(groups, rules)
 
     val valid: Boolean get() = complete && problems.isEmpty()
 
@@ -41,7 +43,7 @@ data class HazariDraft(
 
     /** The strength of each full group, or null while it is still being filled. */
     val strengths: List<HazariStrength?> get() =
-        groups.mapIndexed { i, g -> if (g.size == HazariArrangements.SIZES[i]) HazariEvaluator.strength(g) else null }
+        groups.mapIndexed { i, g -> if (g.size == HazariArrangements.SIZES[i]) HazariEvaluator.strength(g, rules) else null }
 
     companion object {
         const val TRAY = 4
@@ -58,8 +60,8 @@ object HazariDrafts {
     }
 
     /** A new hand: all cards in the tray, or already placed in [suggested] groups. */
-    fun start(hand: List<Card>, sort: HazariSort, suggested: HazariArrangement? = null): HazariDraft {
-        val base = HazariDraft(hand = hand, sort = sort)
+    fun start(hand: List<Card>, sort: HazariSort, suggested: HazariArrangement? = null, rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariDraft {
+        val base = HazariDraft(hand = hand, sort = sort, rules = rules)
         return sorted(if (suggested != null) base.copy(groups = suggested.groups, tray = emptyList()) else base.copy(tray = hand))
     }
 

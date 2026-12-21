@@ -109,7 +109,7 @@ internal fun HazariFriendsScreen(
                     text = text,
                     onSave = onSave,
                     onBack = vm::close,
-                    onHost = { vm.host(you.name, you.avatar, settings.target, settings.level, settings.arrangeSeconds) },
+                    onHost = { vm.host(you.name, you.avatar, settings.target, settings.level, settings.arrangeSeconds, settings.rules) },
                     onJoin = vm::browse,
                 )
             }
@@ -325,23 +325,11 @@ private fun FriendsMenu(
     onHost: () -> Unit,
     onJoin: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(settings.name) }
     Page("hazari_friends_menu") {
         Header(text.playFriends, text.back, onBack)
         Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Note(text.friendsIntro, color = Color.White)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { v ->
-                    name = v.take(HazariSettings.MAX_NAME)
-                    onSave(HazariSettings.NAME, name.trim())
-                },
-                label = { Text(text.yourName) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                colors = fieldColors(),
-                modifier = Modifier.fillMaxWidth().testTag("hazari_friends_name"),
-            )
+            YourProfile(settings, text, onSave, nameTag = "hazari_friends_name")
             BigButton(text.hostRoom, true, onHost, Modifier.fillMaxWidth().testTag("hazari_host"), gold = true)
             MenuButton(text.joinRoom, Icons.AutoMirrored.Filled.Login, onJoin, Modifier.fillMaxWidth().testTag("hazari_join"))
             Note(text.internetNote, color = Color.White.copy(alpha = 0.6f))
@@ -390,6 +378,7 @@ private fun HostLobby(friends: FriendsUi, text: HazariText, onBack: () -> Unit, 
             }
             Note(text.waitingPlayers, color = Color.White.copy(alpha = 0.6f))
             Note(text.target(friends.target), color = Color.White.copy(alpha = 0.6f))
+            Note(text.houseRules(friends.rules), color = Color.White.copy(alpha = 0.6f))
             BigButton(text.startGame, true, onStart, Modifier.fillMaxWidth().testTag("hazari_friends_start"), gold = true)
         }
         Spacer(Modifier.height(20.dp))
@@ -462,6 +451,7 @@ private fun GuestLobby(friends: FriendsUi, text: HazariText, onLeave: () -> Unit
             Text(text.players, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
             friends.seats.forEachIndexed { i, seat -> SeatRow(i, seat, mine = i == friends.mySeat, text = text, onCpu = null) }
             Note(text.target(friends.target), color = Color.White.copy(alpha = 0.6f))
+            Note(text.houseRules(friends.rules), color = Color.White.copy(alpha = 0.6f))
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator(color = Gold, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))

@@ -144,6 +144,30 @@ class HazariHostTest {
         h.host.close()
     }
 
+    @Test fun aFriendWhoLeavesDuringAMatchIsReplacedByAComputerPlayer() = runTest {
+        val h = Harness(this)
+        h.hello(1, "Sam")
+        h.hello(2, "Kim", id = "kim")
+        h.host.start()
+        runCurrent()
+        val others = h.host.seats().filterIsInstance<Seat.Cpu>().map { it.id }
+        h.host.onMessage(2, HazariMsg.Leave)
+
+        // Kim's seat now belongs to a computer player who isn't already at the table.
+        val seat = h.host.seats()[2]
+        assertTrue("a computer took Kim's seat: $seat", seat is Seat.Cpu)
+        assertFalse((seat as Seat.Cpu).id in others)
+        assertEquals(seat, h.table(1)!!.seats[1]) // Sam sees it too (turned to Sam's seat)
+
+        // It arranges and plays on, and Kim can't take the seat back.
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(h.host.game!!.locked[2])
+        h.hello(7, "Kim", id = "kim")
+        assertEquals(HazariMsg.Rejected(HazariMsg.Reason.Started), h.last(7))
+        h.host.close()
+    }
+
     @Test fun theHostCanGiveASeatToTheComputer() = runTest {
         val h = Harness(this)
         h.hello(1, "Sam")

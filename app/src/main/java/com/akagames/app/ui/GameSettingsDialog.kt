@@ -143,9 +143,13 @@ private fun RowLabel(label: String, note: String?, modifier: Modifier = Modifier
     }
 }
 
-/** A setting with two or three choices shown as a gold pill switch, e.g. On / Off or Easy / Normal / Hard. */
+/**
+ * A setting with two or three choices shown as a gold pill switch, e.g. On / Off or Easy / Normal / Hard.
+ * Two choices sit beside the label unless [stacked], which puts them full width below it (for long choice names).
+ */
 @Composable
-fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null) {
+fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, stacked: Boolean = false) {
+    val wide = options.size > 2 || stacked
     val pill = @Composable { modifier: Modifier ->
         Row(
             modifier
@@ -161,7 +165,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                 Box(
                     Modifier
                         // Three or more choices share the full width equally.
-                        .weight(1f, fill = options.size > 2)
+                        .weight(1f, fill = wide)
                         .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(
@@ -170,7 +174,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                         )
                         .selectable(selected = on, role = Role.RadioButton) { onSelect(i) }
                         .semantics { contentDescription = "$label: $option" }
-                        .padding(horizontal = if (options.size > 2) 6.dp else 14.dp, vertical = 8.dp),
+                        .padding(horizontal = if (wide) 6.dp else 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -185,7 +189,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
         }
     }
     SettingRowFrame {
-        if (options.size <= 2) {
+        if (!wide) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RowLabel(label, note, Modifier.weight(1f).padding(end = 8.dp))
                 pill(Modifier)

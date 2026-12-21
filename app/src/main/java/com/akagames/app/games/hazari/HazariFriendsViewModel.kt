@@ -48,6 +48,8 @@ data class FriendsUi(
     val seats: List<Seat> = List(4) { Seat.Empty },
     val mySeat: Int? = null,
     val target: Int = HazariRules.DEFAULT_TARGET,
+    /** The room's house rules, from the host. */
+    val rules: HazariRuleSet = HazariRuleSet.STANDARD,
     val found: List<FoundTable> = emptyList(),
     val problem: FriendsProblem? = null,
     /** The connection to the host dropped and this phone is trying again. */
@@ -140,7 +142,7 @@ class HazariFriendsViewModel(
     // ---------------------------------------------------------------------------------------------
 
     /** Opens a room on this phone. */
-    fun host(name: String, avatar: String, target: Int, level: HazariLevel, arrangeSeconds: Int) {
+    fun host(name: String, avatar: String, target: Int, level: HazariLevel, arrangeSeconds: Int, rules: HazariRuleSet = HazariRuleSet.STANDARD) {
         stopAll()
         this.avatar = avatar
         val srv = HazariServer(viewModelScope, onMessage = { key, msg -> host?.onMessage(key, msg) }, onGone = { host?.onGone(it) })
@@ -154,11 +156,12 @@ class HazariFriendsViewModel(
             it.target = target
             it.level = level
             it.arrangeSeconds = arrangeSeconds
+            it.rules = rules
             it.hostAvatar = avatar
         }
         host = room
         server = srv
-        _friends.value = FriendsUi(step = FriendsStep.Hosting, isHost = true, hostName = room.hostName, mySeat = 0, target = target, seats = room.seats())
+        _friends.value = FriendsUi(step = FriendsStep.Hosting, isHost = true, hostName = room.hostName, mySeat = 0, target = target, rules = rules, seats = room.seats())
         hostWatch = viewModelScope.launch {
             launch {
                 val port = runCatching { srv.start() }.getOrElse {
@@ -292,6 +295,7 @@ class HazariFriendsViewModel(
                         seats = msg.seats,
                         mySeat = msg.yourSeat,
                         target = msg.target,
+                        rules = msg.rules,
                         hostName = msg.hostName,
                         reconnecting = false,
                     )
@@ -330,7 +334,7 @@ class HazariFriendsViewModel(
     override fun submitLock(arrangement: HazariArrangement) {
         host?.let { it.lock(arrangement); return }
         val g = _ui.value.game ?: return
-        if (g.phase == HazariPhase.Arranging && !g.locked[0] && HazariArrangements.isValid(g.hands[0], arrangement)) {
+        if (g.phase == HazariPhase.Arranging && !g.locked[0] && HazariArrangements.isValid(g.hands[0], arrangement, g.rules)) {
             link?.send(HazariMsg.Lock(arrangement))
         }
     }
