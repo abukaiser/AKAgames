@@ -42,6 +42,11 @@ class HazariText(lang: HazariLanguage) {
 
     // Setup
     val yourName = t("Your name", "আপনার নাম")
+    val yourPicture = t("Your picture", "আপনার ছবি")
+    val changePicture = t("Change your picture", "আপনার ছবি বদলান")
+    val choosePhoto = t("Choose a photo", "একটি ছবি বাছুন")
+    val noPicture = t("No picture", "ছবি নেই")
+    fun faceOf(name: String) = t("Face $name", "$name-এর মুখ")
     val you = t("You", "আপনি")
     val difficulty = t("Computer difficulty", "কম্পিউটারের দক্ষতা")
     fun level(l: HazariLevel) = when (l) {

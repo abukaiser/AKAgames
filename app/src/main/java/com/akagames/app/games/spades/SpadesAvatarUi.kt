@@ -87,23 +87,32 @@ internal fun photoAvatar(context: Context, uri: Uri): String? = runCatching {
 
 private const val PHOTO_PX = 96
 
+/** The words [AvatarDialog] shows, so a game with its own languages can pass its own. */
+internal data class AvatarLabels(
+    val title: String = "Your picture",
+    val photo: String = "Choose a photo",
+    val cancel: String = "Cancel",
+    val none: String = "No picture",
+    val face: (String) -> String = { "Face $it" },
+)
+
 /** Choose your picture: a photo from the phone, one of the drawn faces, or none. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AvatarDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun AvatarDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit, labels: AvatarLabels = AvatarLabels()) {
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) photoAvatar(context, uri)?.let(onPick)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Your picture") },
+        title = { Text(labels.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     modifier = Modifier.fillMaxWidth().testTag("spades_avatar_photo"),
-                ) { Text("Choose a photo") }
+                ) { Text(labels.photo) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (p in SpadesPlayers.cast) {
                         val avatar = SpadesAvatar.face(p.id)
@@ -115,7 +124,7 @@ internal fun AvatarDialog(current: String, onPick: (String) -> Unit, onDismiss: 
                                 .border(if (picked) 3.dp else 1.dp, if (picked) Gold else Color.Gray.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                                 .clickable(role = Role.Button) { onPick(avatar) }
                                 .testTag("spades_avatar_${p.id}")
-                                .semantics { contentDescription = "Face ${p.name}" },
+                                .semantics { contentDescription = labels.face(p.name) },
                         ) {
                             PlayerPortrait(p.face, PortraitBg, Color.White, Modifier.fillMaxSize())
                         }
@@ -123,7 +132,7 @@ internal fun AvatarDialog(current: String, onPick: (String) -> Unit, onDismiss: 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        dismissButton = { TextButton(onClick = { onPick("") }, modifier = Modifier.testTag("spades_avatar_none")) { Text("No picture") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(labels.cancel) } },
+        dismissButton = { TextButton(onClick = { onPick("") }, modifier = Modifier.testTag("spades_avatar_none")) { Text(labels.none) } },
     )
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +76,9 @@ import com.akagames.app.games.spades.CardStyle
 import com.akagames.app.games.spades.Gold
 import com.akagames.app.games.spades.RoundIconButton
 import com.akagames.app.games.spades.SpadesPlayers
+import com.akagames.app.games.spades.AvatarDialog
+import com.akagames.app.games.spades.AvatarLabels
+import com.akagames.app.games.spades.Portrait
 import com.akagames.app.games.spades.TableBackdrop
 import com.akagames.app.games.spades.TableBackground
 import com.akagames.app.games.spades.tablePanel
@@ -447,6 +452,61 @@ internal fun MenuButton(label: String, icon: androidx.compose.ui.graphics.vector
 // Setting up a game against the computer
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Your picture and name, as the other players see them. Tapping the picture picks a photo from
+ * the phone, one of the drawn faces, or none (the same choices as in Spades).
+ */
+@Composable
+internal fun YourProfile(settings: HazariSettings, text: HazariText, onSave: (String, String) -> Unit, nameTag: String, modifier: Modifier = Modifier) {
+    var name by rememberSaveable { mutableStateOf(settings.name) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClickLabel = text.changePicture) { picking = true }
+                .semantics { contentDescription = text.changePicture }
+                .testTag("hazari_picture"),
+        ) {
+            Portrait(SpadesPlayers.you(settings.name.ifBlank { text.you }, settings.avatar), 64.dp, Gold, 2.dp)
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(2.dp).size(22.dp).clip(RoundedCornerShape(50)).background(Gold),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = Color(0xFF1B1B1B), modifier = Modifier.size(14.dp)) }
+        }
+        Spacer(Modifier.width(12.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { v ->
+                name = v.take(HazariSettings.MAX_NAME)
+                onSave(HazariSettings.NAME, name.trim())
+            },
+            label = { Text(text.yourName) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = Gold,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
+                focusedLabelColor = Gold,
+                unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
+                cursorColor = Gold,
+            ),
+            modifier = Modifier.weight(1f).testTag(nameTag),
+        )
+    }
+    if (picking) {
+        AvatarDialog(
+            current = settings.avatar,
+            onPick = { avatar -> onSave(HazariSettings.AVATAR, avatar); picking = false },
+            onDismiss = { picking = false },
+            labels = AvatarLabels(text.yourPicture, text.choosePhoto, text.cancel, text.noPicture, text::faceOf),
+        )
+    }
+}
+
 @Composable
 private fun ComputerSetup(
     settings: HazariSettings,
@@ -457,7 +517,6 @@ private fun ComputerSetup(
     onBack: () -> Unit,
     onStart: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(settings.name) }
     Box(Modifier.fillMaxSize().testTag("hazari_setup")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -471,26 +530,7 @@ private fun ComputerSetup(
             Column(
                 Modifier.widthIn(max = 480.dp).fillMaxWidth().tablePanel(RoundedCornerShape(14.dp), 1.dp, Gold.copy(alpha = 0.4f)).padding(vertical = 8.dp),
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { v ->
-                        name = v.take(HazariSettings.MAX_NAME)
-                        onSave(HazariSettings.NAME, name.trim())
-                    },
-                    label = { Text(text.yourName) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Gold,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
-                        focusedLabelColor = Gold,
-                        unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
-                        cursorColor = Gold,
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("hazari_name"),
-                )
+                YourProfile(settings, text, onSave, nameTag = "hazari_name", Modifier.padding(horizontal = 16.dp))
                 SettingSection(text.difficulty)
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (l in HazariLevel.entries) {

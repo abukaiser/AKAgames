@@ -19,7 +19,8 @@ import kotlin.random.Random
  *
  * Phones are known by the [send] key the connection layer gives them. A phone that drops out keeps
  * its seat while the computer plays for it, and gets it back when it joins again with the same
- * client id. Nothing here touches the network, so it can be tested.
+ * client id. A friend who leaves during a match is replaced by a computer player for the rest of
+ * it. Nothing here touches the network, so it can be tested.
  */
 class HazariHost(
     hostName: String,
@@ -150,8 +151,13 @@ class HazariHost(
     private fun left(key: Int, forGood: Boolean) {
         val g = guests.firstOrNull { it.key == key } ?: return
         guests.remove(g)
-        if (forGood && !started) {
-            seatIds.indices.filter { it > 0 && seatIds[it] == g.clientId }.forEach { seatIds[it] = null }
+        if (forGood) {
+            for (seat in 1..3) {
+                if (seatIds[seat] != g.clientId) continue
+                seatIds[seat] = null
+                // During a match a computer player sits down in their place and plays on.
+                if (started) cpus[seat] = SpadesPlayers.next(SpadesPlayers.cast[seat * 4].id, cpus.filterNotNull()).id
+            }
         } else {
             // Keep the seat; the computer plays it until they return.
             guests += g.copy(key = null)

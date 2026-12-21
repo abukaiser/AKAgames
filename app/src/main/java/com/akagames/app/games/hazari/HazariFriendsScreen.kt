@@ -325,23 +325,11 @@ private fun FriendsMenu(
     onHost: () -> Unit,
     onJoin: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(settings.name) }
     Page("hazari_friends_menu") {
         Header(text.playFriends, text.back, onBack)
         Column(Modifier.roomPanel(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Note(text.friendsIntro, color = Color.White)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { v ->
-                    name = v.take(HazariSettings.MAX_NAME)
-                    onSave(HazariSettings.NAME, name.trim())
-                },
-                label = { Text(text.yourName) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                colors = fieldColors(),
-                modifier = Modifier.fillMaxWidth().testTag("hazari_friends_name"),
-            )
+            YourProfile(settings, text, onSave, nameTag = "hazari_friends_name")
             BigButton(text.hostRoom, true, onHost, Modifier.fillMaxWidth().testTag("hazari_host"), gold = true)
             MenuButton(text.joinRoom, Icons.AutoMirrored.Filled.Login, onJoin, Modifier.fillMaxWidth().testTag("hazari_join"))
             Note(text.internetNote, color = Color.White.copy(alpha = 0.6f))
