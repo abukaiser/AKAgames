@@ -128,7 +128,7 @@ def cockpit(car, length, width, screen=None):
     dash = C.join("Dash", objs)
     eye = bpy.data.objects.new("Eye", None)
     # As in a real car: the wheel half a metre ahead, the dials seen through its top.
-    ez = min(zb + 0.3, hi.z - 0.1) if screen else min(zb + 0.27, hi.z - 0.12)
+    ez = min(zb + 0.33, hi.z - 0.12) if screen else min(zb + 0.27, hi.z - 0.12)
     eye.location = (dx, yb - 1.25, ez)
     bpy.context.scene.collection.objects.link(eye)
     return [dash, wheel, eye] + dials

@@ -271,10 +271,10 @@ STYLES = {
     ),
 }
 STYLES["taxi"] = dict(STYLES["saloon"], taxi=True)
-STYLES["muscle"] = dict(STYLES["coupe2"], L=4.7, W=1.92, roof_mat="gloss", scoop=True, spokes=10, roof=1.34, belt=0.86)
+STYLES["muscle"] = dict(STYLES["coupe2"], L=4.7, W=1.92, roof_mat="gloss", scoop=True, spokes=10, roof=1.37, belt=0.86, player=True)
 # The player's coupe sits a touch higher in the roof, so the driver sees over the bonnet.
-STYLES["sport"] = dict(STYLES["coupe"], roof=1.29, belt=0.82)
-STYLES["rally"] = dict(STYLES["hatch"], L=3.95, W=1.8, sport=True, spokes=10, r=0.32, tw=0.22)
+STYLES["sport"] = dict(STYLES["coupe"], roof=1.34, belt=0.82, player=True)
+STYLES["rally"] = dict(STYLES["hatch"], L=3.95, W=1.8, sport=True, spokes=10, r=0.32, tw=0.22, roof=1.5, player=True)
 
 
 def car(name, s=None):
@@ -351,6 +351,8 @@ def car(name, s=None):
         if p.normal.z > 0.75 and yrr - 0.08 < p.center.y < yrf + 0.08:
             p.material_index = 1
     smooth(cabin, 50)
+    if s.get("player"):
+        headliner(cabin, yrf, yrr)
 
     parts = [body, cabin]
     surf = Surface(body)
@@ -371,7 +373,7 @@ def car(name, s=None):
     for side in (-1, 1):
         if len(line) > 3:
             pts = [Vector((side * abs(p.x), p.y, p.z)) for p in line]
-            rail = C.smooth_tube(f"Rail{side}", pts, 0.028, M["gloss"])
+            rail = C.smooth_tube(f"Rail{side}", pts, 0.018 if s.get("player") else 0.028, M["gloss"])
             rail.data.resolution_u = 2
             rail.data.bevel_resolution = 1
             parts.append(rail)
@@ -419,7 +421,10 @@ def car(name, s=None):
     parts.append(surf.patch("Diffuser", "y", -1, (-hw * 0.7, hw * 0.7), (rz - 0.05, rz + 0.08), M["gloss"], out=0.005, nu=8, nv=1))
     if s.get("sport"):
         for side in (-1, 1):
-            parts.append(C.cylinder(f"Exhaust{side}", (side * hw * 0.42, -L / 2 + 0.02, rz + 0.0), 0.045, 0.14, M["chrome"], axis="Y", segs=14))
+            h = surf.hit((side * hw * 0.42, -20, rz + 0.06), (0, 1, 0))
+            if h:
+                parts.append(C.cylinder(f"Exhaust{side}", (side * hw * 0.42, h[0].y - 0.02, rz + 0.06), 0.045, 0.1, M["chrome"], axis="Y", segs=14))
+                parts.append(C.cylinder(f"ExhaustIn{side}", (side * hw * 0.42, h[0].y - 0.071, rz + 0.06), 0.034, 0.002, M["gloss"], axis="Y", segs=14))
     if s.get("spoiler"):
         parts.append(C.box("Spoiler", (0, -L / 2 + 0.22, curve(s["top"], -0.45) + 0.14), (W * 0.8, 0.26, 0.03), M["gloss"], bevel=0.012))
         for side in (-1, 1):
@@ -451,6 +456,29 @@ def car(name, s=None):
     return [whole] + blink, screen
 
 
+def headliner(cabin, yf, yr):
+    """Inside the player's roof, a light lining (seen only from inside), so the cockpit is not a dark cave."""
+    lining = C.mat("Headliner", (0.13, 0.13, 0.135), rough=0.95)
+    lining.use_backface_culling = True
+    me = cabin.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    roof_i = 1
+    keep = [f for f in bm.faces if f.material_index == roof_i]
+    dup = bmesh.ops.duplicate(bm, geom=keep)
+    faces = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
+    verts = {v for f in faces for v in f.verts}
+    for v in verts:
+        v.co -= v.normal * 0.02
+    bmesh.ops.reverse_faces(bm, faces=faces)
+    me.materials.append(lining)
+    for f in faces:
+        f.material_index = len(me.materials) - 1
+    bm.to_mesh(me)
+    bm.free()
+
+
 def indicators(surf, L, W, hz, tz, M):
     """Amber lamps at the four corners, as two nodes: BlinkL and BlinkR."""
     out = []
@@ -471,12 +499,12 @@ def van():
     L, W = 5.4, 2.0
     hw = W / 2
     paint = M["paint"]
-    top = [(-0.5, 2.05), (-0.49, 2.2), (-0.46, 2.26), (0.14, 2.26), (0.2, 2.18), (0.31, 1.32), (0.4, 1.12), (0.47, 1.02), (0.5, 0.86)]
-    bot = [(-0.5, 0.5), (-0.485, 0.36), (-0.45, 0.28), (0.44, 0.28), (0.485, 0.34), (0.5, 0.45)]
-    plan = [(-0.5, 0.92), (-0.48, 0.99), (-0.4, 1.0), (0.3, 1.0), (0.46, 0.95), (0.5, 0.84)]
+    top = [(-0.5, 2.16), (-0.497, 2.23), (-0.485, 2.26), (0.14, 2.26), (0.2, 2.18), (0.31, 1.32), (0.4, 1.12), (0.47, 1.02), (0.5, 0.86)]
+    bot = [(-0.5, 0.4), (-0.493, 0.32), (-0.48, 0.28), (0.44, 0.28), (0.485, 0.34), (0.5, 0.45)]
+    plan = [(-0.5, 0.97), (-0.493, 0.995), (-0.48, 1.0), (0.3, 1.0), (0.46, 0.95), (0.5, 0.84)]
     fs = sorted(set([-0.5, -0.497, -0.49, -0.48, -0.46, 0.43, 0.46, 0.48, 0.49, 0.497, 0.5] + [round(-0.44 + 0.04 * k, 3) for k in range(22)] + [f for f, _ in top]))
     st = [(f * L, curve(bot, f), curve(top, f), hw * curve(plan, f) * 0.99, hw * curve(plan, f) * 0.93) for f in fs]
-    body = section_loft("Body", st, paint, n=32, power=5.0)
+    body = section_loft("Body", st, paint, n=32, power=7.0)
     fit(body, L, W)
     axles = (0.3 * L, -0.3 * L)
     r, tw = 0.36, 0.23
