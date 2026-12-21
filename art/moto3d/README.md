@@ -10,7 +10,7 @@ The Blender scripts that build the 3D models Moto Rush and Highway Dash's Highwa
 | The eight bike bodies (`bike_*.glb`), wheels, engines, lamps | Modelled here in `bikes.py` and `parts.py` | Ours |
 | The rider (`RiderBody`, `RiderArms` in each bike) | Quaternius, *Animated Men* pack (`Smooth_Male_LongSleeve`), posed, dressed and given a helmet in `rider.py` | CC0 |
 | Traffic: hatch, saloon, taxi, two coupés, SUV, van, lorry and bus (`car_*.glb`) | Modelled here in `modern.py` | Ours |
-| Highway Dash's player cars (`player_*.glb`) | Bodies from `modern.py`; cockpit, steering wheel, dials, mirror and rally kit modelled here in `player.py` | Ours |
+| Highway Dash's player cars (`player_*.glb`) | Bodies from `modern.py`; cockpit (digital cluster and centre screen pictures drawn with PIL), steering wheel, mirrors and rally kit modelled here in `player.py` | Ours |
 | Highway Run's roadside: wind turbines, billboards, fences, hay, barn, signs, street lights | Modelled here in `roadside.py` (the billboards' and signs' pictures are drawn there too, with DejaVu Sans Bold) | Ours |
 | City Missions' dashboard (`cockpit_city.glb`) | Modelled here in `player.py` | Ours |
 | Trees, bushes, rocks, palms | Quaternius, *Ultimate Stylized Nature* pack (meshes and smaller copies of its textures), in `scenery.py` | CC0 |
@@ -62,7 +62,9 @@ rider's own view, from the `Eye` node).
 - The wind turbine's rotor is the node `Rotor`, turned by the game about its own Z in glTF.
 - The player cars also have `Dash`, `Wheel` and the needles `NeedleSpeed` and `NeedleRev`, which
   the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. Their glass
-  (`PlayerGlass`) is one-sided, so from inside you see out through it.
+  (`PlayerGlass`) is one-sided, so from inside you see out through it. The empties `MirrorC` (the
+  rear-view mirror), `MirrorL` and `MirrorR` (the door mirrors' glass) mark where the game draws the
+  view behind: their X and Y axes span half the glass's width and height, and their Z faces the driver.
 - `cockpit_city.glb` (`python player.py cockpit`) is City Missions' dashboard, built round the
   driver's eye at the origin: `Dash`, `Wheel`, `NeedleSpeed` and `NeedleRev`, turned like the player
   cars'. The town itself (streets, buildings, lights and markers) is built by the game.

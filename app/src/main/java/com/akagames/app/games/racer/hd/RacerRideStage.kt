@@ -2,6 +2,7 @@ package com.akagames.app.games.racer.hd
 
 import android.content.Context
 import com.akagames.app.games.hd.Mat4
+import com.akagames.app.games.hd.Mirror
 import com.akagames.app.games.hd.Prop
 import com.akagames.app.games.moto.MotoCourse
 import com.akagames.app.games.moto.MotoScene
@@ -25,6 +26,7 @@ import com.akagames.app.games.racer.ruleKm
 import com.akagames.app.games.racer.worldAtKm
 import com.google.android.filament.Camera
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.View
 import com.google.android.filament.gltfio.FilamentAsset
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -83,6 +85,15 @@ internal class RacerRideStage(
     private var carHidden = false
     private var carBody = IntArray(0)
 
+    /** The rear-view and door mirrors, each with the node on its glass, and those in sight this frame. */
+    private val mirrors = ArrayList<Pair<Mirror, Int>>()
+    private val shown = ArrayList<View>()
+    override val overlays: List<View> get() = shown
+
+    // From the driver's seat the mirrors show the road well behind; from behind the car, no need.
+    override val behind get() = if (viewMode == RacerView.Cockpit) 160f else RoadStage.BEHIND
+    override val propsBehind get() = if (viewMode == RacerView.Cockpit) 70f else RoadStage.BEHIND
+
     override fun readFrame(): Boolean {
         state = stateNow() ?: return false
         viewMode = viewNow()
@@ -114,12 +125,30 @@ internal class RacerRideStage(
         // Your own indicators stay off.
         for (name in listOf("BlinkL", "BlinkR")) parts[name]?.let { scene.remove(it) }
         carBody = carAsset.renderableEntities.filter { carAsset.getName(it) !in setOf("BlinkL", "BlinkR") }.toIntArray()
+        // Your own car is not seen in its mirrors.
+        for (e in carAsset.renderableEntities) rm.setLayerMask(rm.getInstance(e), Mirror.LAYERS, Mirror.LAYER_OWN)
+        view.setVisibleLayers(Mirror.LAYERS, Mirror.LAYERS)
+        for (name in listOf("MirrorC", "MirrorL", "MirrorR")) {
+            val e = carAsset.getFirstEntityByName(name)
+            if (e != 0) mirrors += Mirror(engine, scene, view) to e
+        }
         forEachMaterial(carAsset.renderableEntities) { _, _, mi ->
             when (mi.name) {
                 "CarTail" -> tailLamp = mi
                 "CarHead" -> headLamps += mi
             }
         }
+    }
+
+    override fun skyChanged() {
+        for ((mirror, _) in mirrors) sky.fog(mirror.view)
+    }
+
+    override fun tearDown() {
+        shown.clear()
+        mirrors.forEach { it.first.destroy() }
+        mirrors.clear()
+        super.tearDown()
     }
 
     override fun nightChanged(night: Boolean) {
@@ -145,7 +174,7 @@ internal class RacerRideStage(
      * so they are the same each time you pass.
      */
     override fun extraThings() {
-        val s0 = sp - RoadStage.BEHIND + 4f
+        val s0 = sp - propsBehind + 4f
         val s1 = sp + RoadStage.FAR
         val pi = PI.toFloat()
         var k = floor(s0 / STEP).toInt()
@@ -324,7 +353,14 @@ internal class RacerRideStage(
             Mat4.place(m, m2[12] + jx, -m2[14], m2[13] + jz, h, state.lean * 0.035f, -0.12f)
             camera.setModelMatrix(m)
             camera.setProjection(52.0 + 5.0 * kick, aspect, 0.05, 3000.0, Camera.Fov.VERTICAL)
+            // The mirrors show the road behind, from where they are.
+            shown.clear()
+            for ((mirror, e) in mirrors) {
+                tm.getWorldTransform(tm.getInstance(e), m3)
+                if (mirror.place(m3, camera, width, height)) shown += mirror.view
+            }
         } else {
+            shown.clear()
             // From behind and above, following your lane a little lazily.
             if (followD.isNaN() || state.status == RacerStatus.Ready) followD = playerD
             followD += (playerD * 0.85f - followD) * 0.12f

@@ -171,6 +171,9 @@ object RacerRules {
     /** The chance a row of traffic has two vehicles rather than one, rising slowly with the kilometres. */
     fun pairChance(km: Float): Float = (0.12f + km * 0.03f).coerceAtMost(0.35f)
 
+    /** How far below the bottom of the field traffic you have passed is kept: you see it in the mirrors. */
+    const val BEHIND_KEPT = 110f
+
     /** Where traffic has closed the road, the vehicles either side of the split part to this much difference, km/h ... */
     const val WALL_SPREAD_KMH = 30f
     /** ... none faster than this, none slower than that ... */
@@ -286,6 +289,20 @@ object RacerRules {
             var lane = v.lane
             var targetLane = v.targetLane
             var signal = v.signal
+            // A driver whose new lane fills up drops the move and eases back into their own.
+            if (targetLane >= 0 && s.vehicles.any { o ->
+                    o.id != v.id && o.oncoming == v.oncoming && (o.lane == targetLane || o.targetLane == targetLane) &&
+                        abs(o.y - v.y) < (o.kind.length + v.kind.length) / 2 + 3f
+                }
+            ) {
+                targetLane = -1
+                signal = 0f
+            }
+            if (targetLane < 0 && x != laneCenter(lane)) {
+                val move = 14f * dt
+                val home = laneCenter(lane)
+                x = if (abs(home - x) <= move) home else x + move * if (home > x) 1 else -1
+            }
             if (targetLane >= 0) {
                 if (signal > 0f) signal = (signal - dt).coerceAtLeast(0f)
                 else {
@@ -296,7 +313,7 @@ object RacerRules {
                 }
             }
             v.copy(y = v.y + dy, x = x, lane = lane, targetLane = targetLane, signal = signal)
-        }.filter { it.y < s.height + 40f && it.y > -80f }
+        }.filter { it.y < s.height + BEHIND_KEPT && it.y > -80f }
 
         // Vehicles in the same lane never drive through each other: the one behind slows down.
         // (Ahead means higher up the screen for your direction, lower down for oncoming traffic.)

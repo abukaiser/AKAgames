@@ -194,6 +194,9 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     /** Frees everything [setUp] made. */
     protected abstract fun tearDown()
 
+    /** Views drawn over the main one this frame, each in its own part of the screen (mirrors, say). */
+    protected open val overlays: List<View> get() = emptyList()
+
     /** Called when the drawing area changes size. */
     protected open fun resized(width: Int, height: Int) = Unit
 
@@ -256,6 +259,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
                 skipped++
             } else {
                 renderer.render(view)
+                for (v in overlays) renderer.render(v)
                 frames++
                 waitingSince = 0L
                 if (frames == FIRST_LOOK || frames == SECOND_LOOK) lookForBlack()
@@ -338,6 +342,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
             update(t)
             if (renderer.beginFrame(sc, t)) {
                 renderer.render(view)
+                for (v in overlays) renderer.render(v)
                 if (i == frames - 1) {
                     renderer.readPixels(0, 0, w, h, Texture.PixelBufferDescriptor(out, Texture.Format.RGBA, Texture.Type.UBYTE))
                 }
