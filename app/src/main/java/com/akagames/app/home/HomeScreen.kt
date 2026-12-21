@@ -113,16 +113,16 @@ import com.akagames.app.ui.AppMenu
 import com.akagames.app.ui.SettingsSection
 import kotlinx.coroutines.delay
 
-/** The two home tabs that stay on this screen; Stats and Themes open Settings. */
-private enum class HomeTab { Home, Favorites }
+/** The home tabs shown on this screen; Themes opens Settings › Appearance. */
+private enum class HomeTab { Home, Favorites, Stats }
 
 /** Games shown in the carousel after the one played last, in this order. */
 private val FEATURED = listOf("racer", "moto", "hazari", "skypatrol", "spades")
 private const val CAROUSEL_SIZE = 3
 
 /** Text and scrims drawn over the painted artwork, which is colourful in light and dark themes alike. */
-private val OnArt = Color.White
-private val ArtScrim = Color(0xFF0B1026)
+internal val OnArt = Color.White
+internal val ArtScrim = Color(0xFF0B1026)
 
 @Composable
 fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
@@ -135,10 +135,14 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var tabName by rememberSaveable { mutableStateOf(HomeTab.Home.name) }
+    // The game whose details sheet is open, if any.
+    var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = HomeTab.valueOf(tabName)
     val category = GameCategory.entries.firstOrNull { it.name == categoryName }
     val pool = if (tab == HomeTab.Favorites) GameRegistry.all.filter { it.id in ui.favorites } else GameRegistry.all
     val games = filterGames(pool, category, query)
+    val closeSearch = { query = ""; searchOpen = false }
+    val showTab: (HomeTab) -> Unit = { closeSearch(); categoryName = null; tabName = it.name }
     val featured = remember(ui.recentGameId) { featuredGames(ui.recentGameId) }
 
     Column(Modifier.fillMaxSize()) {
@@ -162,62 +166,89 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                        TopBar(
-                            searchOpen = searchOpen || query.isNotEmpty(),
-                            onSearch = {
-                                if (searchOpen || query.isNotEmpty()) { query = ""; searchOpen = false } else searchOpen = true
-                            },
-                            onNavigate = onNavigate,
-                        )
-                        AnimatedVisibility(visible = searchOpen || query.isNotEmpty()) {
-                            SearchField(query, onQuery = { query = it }, Modifier.padding(bottom = 12.dp))
+                        if (searchOpen) {
+                            SearchBar(query, onQuery = { query = it }, onClose = closeSearch, onNavigate = onNavigate)
+                        } else {
+                            TopBar(
+                                onSearch = {
+                                    // Search covers every game (or every favorite), whatever category was picked.
+                                    if (tab == HomeTab.Stats) tabName = HomeTab.Home.name
+                                    categoryName = null
+                                    searchOpen = true
+                                },
+                                onAvatar = { showTab(HomeTab.Stats) },
+                                onNavigate = onNavigate,
+                            )
                         }
-                        if (tab == HomeTab.Home && query.isEmpty()) {
-                            HeroCarousel(featured, ui.recentGameId, onPlay = onOpenGame)
-                            Spacer(Modifier.size(16.dp))
+                        if (tab == HomeTab.Stats) {
+                            StatsHeader(GameRegistry.all.count { it.bestText(ui.bests) != null })
+                        } else {
+                            if (tab == HomeTab.Home && !searchOpen) {
+                                HeroCarousel(featured, ui.recentGameId, onPlay = onOpenGame)
+                                Spacer(Modifier.size(16.dp))
+                                CategoryChips(category, onSelect = { categoryName = it?.name })
+                                Spacer(Modifier.size(8.dp))
+                            }
+                            SectionHeader(
+                                title = when {
+                                    searchOpen -> "Search results"
+                                    tab == HomeTab.Favorites -> "Favorites"
+                                    category != null -> category.label
+                                    else -> "All games"
+                                },
+                                count = games.size,
+                                layout = ui.layout,
+                                onLayout = vm::setLayout,
+                            )
                         }
-                        CategoryChips(category, onSelect = { categoryName = it?.name })
-                        Spacer(Modifier.size(8.dp))
-                        SectionHeader(
-                            title = when {
-                                tab == HomeTab.Favorites -> "Favorites"
-                                category != null -> category.label
-                                else -> "All games"
-                            },
-                            count = games.size,
-                            layout = ui.layout,
-                            onLayout = vm::setLayout,
-                        )
                     }
                 }
-                if (games.isEmpty()) {
+                if (tab == HomeTab.Stats) {
+                    statsItems(
+                        games = GameRegistry.all.mapNotNull { g -> g.bestText(ui.bests)?.let { g to it } },
+                        onGame = { detailsId = it },
+                        onManage = { onNavigate(SettingsSection.route(SettingsSection.RECORDS)) },
+                    )
+                } else if (games.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (tab == HomeTab.Favorites && ui.favorites.isEmpty()) {
-                            NoFavorites(onBrowse = { tabName = HomeTab.Home.name })
+                            NoFavorites(onBrowse = { showTab(HomeTab.Home) })
                         } else {
                             NoGames(query, category, onClear = { query = ""; categoryName = null })
                         }
                     }
                 }
-                items(games, key = { it.id }) { game ->
+                if (tab != HomeTab.Stats) items(games, key = { it.id }) { game ->
                     val best = game.bestText(ui.bests)
                     val favorite = game.id in ui.favorites
                     val onFavorite = { vm.toggleFavorite(game.id) }
+                    val onDetails = { detailsId = game.id }
                     when (ui.layout) {
-                        LibraryLayout.Grid -> GameTile(game, best, favorite, columns == 1, onFavorite) { onOpenGame(game.id) }
-                        LibraryLayout.List -> GameRow(game, best, favorite, onFavorite) { onOpenGame(game.id) }
-                        LibraryLayout.Banner -> GameBanner(game, best, favorite, onFavorite) { onOpenGame(game.id) }
+                        LibraryLayout.Grid -> GameTile(game, best, favorite, columns == 1, onFavorite, onDetails)
+                        LibraryLayout.List -> GameRow(game, best, favorite, onFavorite, onDetails)
+                        LibraryLayout.Banner -> GameBanner(game, best, favorite, onFavorite, onDetails)
                     }
                 }
             }
         }
         BottomNav(
             tab = tab,
-            onTab = { tabName = it.name },
+            onTab = showTab,
             onNavigate = onNavigate,
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 4.dp),
+        )
+    }
+
+    GameRegistry.find(detailsId)?.let { game ->
+        GameDetailsSheet(
+            game = game,
+            best = game.bestText(ui.bests),
+            favorite = game.id in ui.favorites,
+            onFavorite = { vm.toggleFavorite(game.id) },
+            onPlay = { detailsId = null; onOpenGame(game.id) },
+            onDismiss = { detailsId = null },
         )
     }
 }
@@ -229,7 +260,7 @@ private fun featuredGames(recentId: String?): List<GameDefinition> {
 }
 
 @Composable
-private fun TopBar(searchOpen: Boolean, onSearch: () -> Unit, onNavigate: (String) -> Unit) {
+private fun TopBar(onSearch: () -> Unit, onAvatar: () -> Unit, onNavigate: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -243,43 +274,53 @@ private fun TopBar(searchOpen: Boolean, onSearch: () -> Unit, onNavigate: (Strin
             overflow = TextOverflow.Ellipsis,
         )
         IconButton(onClick = onSearch, modifier = Modifier.testTag("search_toggle")) {
-            Icon(
-                if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                contentDescription = if (searchOpen) "Close search" else "Search games",
-                modifier = Modifier.size(28.dp),
-            )
+            Icon(Icons.Filled.Search, contentDescription = "Search games", modifier = Modifier.size(28.dp))
         }
-        Avatar { onNavigate(SettingsSection.route()) }
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onAvatar)
+                .semantics { contentDescription = "My stats" }
+                .testTag("avatar"),
+            contentAlignment = Alignment.Center,
+        ) { RobotAvatar(42.dp) }
         AppMenu(onNavigate)
     }
 }
 
-/** The round robot avatar; it opens Settings. */
+/** While searching, the search box takes the place of the logo and title; the ⋮ menu stays. */
 @Composable
-private fun Avatar(onClick: () -> Unit) {
+private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit, onNavigate: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SearchField(query, onQuery, Modifier.weight(1f))
+        IconButton(onClick = onClose, modifier = Modifier.testTag("search_close")) {
+            Icon(Icons.Filled.Close, contentDescription = "Close search", modifier = Modifier.size(28.dp))
+        }
+        AppMenu(onNavigate)
+    }
+}
+
+/** The round robot avatar, [size] across. */
+@Composable
+internal fun RobotAvatar(size: androidx.compose.ui.unit.Dp) {
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier
-            .size(48.dp)
+            .size(size)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Profile and settings" },
+            .background(Brush.linearGradient(listOf(colors.secondary, colors.primary)))
+            .border(BorderStroke(2.dp, colors.onBackground.copy(alpha = 0.15f)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(colors.secondary, colors.primary)))
-                .border(BorderStroke(2.dp, colors.onBackground.copy(alpha = 0.15f)), CircleShape),
+            Modifier.size(size * 0.76f).clip(CircleShape).background(Color(0xFFF4F6FF)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFF4F6FF)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.SmartToy, contentDescription = null, tint = Color(0xFF3B2A8F), modifier = Modifier.size(22.dp))
-            }
+            Icon(Icons.Filled.SmartToy, contentDescription = null, tint = Color(0xFF3B2A8F), modifier = Modifier.size(size * 0.52f))
         }
     }
 }
@@ -694,7 +735,7 @@ private fun GameBanner(game: GameDefinition, best: String?, favorite: Boolean, o
     }
 }
 
-/** Home, Favorites, Stats (game records) and Themes (appearance). */
+/** Home, Favorites, Stats and Themes (Settings › Appearance). */
 @Composable
 private fun BottomNav(tab: HomeTab, onTab: (HomeTab) -> Unit, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(24.dp)
@@ -712,7 +753,7 @@ private fun BottomNav(tab: HomeTab, onTab: (HomeTab) -> Unit, onNavigate: (Strin
     ) {
         NavItem("Home", labels, Icons.Filled.Home, tab == HomeTab.Home, "nav_home") { onTab(HomeTab.Home) }
         NavItem("Favorites", labels, Icons.Filled.FavoriteBorder, tab == HomeTab.Favorites, "nav_favorites") { onTab(HomeTab.Favorites) }
-        NavItem("Stats", labels, Icons.Filled.BarChart, false, "nav_stats") { onNavigate(SettingsSection.route(SettingsSection.RECORDS)) }
+        NavItem("Stats", labels, Icons.Filled.BarChart, tab == HomeTab.Stats, "nav_stats") { onTab(HomeTab.Stats) }
         NavItem("Themes", labels, Icons.Filled.Brush, false, "nav_themes") { onNavigate(SettingsSection.route(SettingsSection.APPEARANCE)) }
     }
 }

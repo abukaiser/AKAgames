@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import org.robolectric.Shadows.shadowOf
@@ -42,11 +43,15 @@ fun ComposeTestRule.hasText(text: String, substring: Boolean = false) =
 fun SemanticsNodeInteraction.description(): String =
     fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull().orEmpty()
 
-/** Opens a game from the library, whichever layout is showing. */
+/** Opens a game from the library, whichever layout is showing: its details sheet, then Play. */
 fun ComposeTestRule.openGameFromLibrary(gameId: String, grid: Boolean) {
     val tag = if (grid) "game_card_$gameId" else "game_row_$gameId"
     onNodeWithTag("game_library").performScrollToNode(hasTestTag(tag))
     onNodeWithTag(tag).performClick()
+    waitForTag("detail_play")
+    // On a short landscape screen the button can be below the fold of the sheet. The sheet is its own
+    // window, where injected touches can be lost while it slides in, so the click is sent directly.
+    onNodeWithTag("detail_play").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     waitForIdle()
 }
 
