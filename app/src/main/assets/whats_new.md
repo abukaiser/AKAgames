@@ -1,3 +1,9 @@
+## 1.1.58
+- Highway Dash: five lives. Touching another vehicle no longer ends the run: it costs one of the five hearts under your score and slows you down, then your car flashes for a moment while nothing can hit it. The fifth knock ends the run.
+- Highway Dash: lighter traffic. Vehicles come in rows further apart, and fewer rows have two vehicles side by side, so there is more room to drive. It still gets busier the further you go.
+- Highway Dash: new, modern cars. Every car, van, lorry and bus on the road, and your own three cars, have smooth new bodies with alloy wheels, LED lights, tinted glass, mirrors and number plates. Moto Rush's traffic and City Missions' town cars get them too.
+- Highway Dash: a richer roadside. Fenced fields, hay bales, barns and wind turbines in the countryside, forests in the snow, big red rocks in the desert, and billboards, highway signs and street lights along the way.
+
 ## 1.1.57
 - The AKAgames name at the top of the home screen now always shows in full. On a narrow screen or with large text it gets a little smaller instead of being cut off.
 - Every box on the home screen, the game cards, banners, buttons, search box and bottom bar, now has the same gently rounded corners as the rest of the app.

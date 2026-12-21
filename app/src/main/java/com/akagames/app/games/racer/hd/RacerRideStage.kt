@@ -2,6 +2,9 @@ package com.akagames.app.games.racer.hd
 
 import android.content.Context
 import com.akagames.app.games.hd.Mat4
+import com.akagames.app.games.hd.Prop
+import com.akagames.app.games.moto.MotoCourse
+import com.akagames.app.games.moto.MotoScene
 import com.akagames.app.games.hd.RoadStage
 import com.akagames.app.games.hd.Scenery
 import com.akagames.app.games.hd.emissive
@@ -54,6 +57,15 @@ internal class RacerRideStage(
     override val rail get() = 9.9f
     override val headlampHeight = 0.7f
 
+    /** Highway Run's own roadside, on top of the shared scenery: see [extraThings]. */
+    override val extraProps = listOf(
+        "turbine" to 8, "billboard_0" to 2, "billboard_1" to 2, "billboard_2" to 2, "fence" to 30, "hay" to 8,
+        "barn" to 3, "roadsign" to 2, "limit" to 2, "hlamp" to 18,
+        // More of the shared trees and rocks, for the rows further back.
+        "pine_0" to 18, "pine_1" to 18, "tree_0" to 18, "tree_2" to 16, "bush_0" to 16, "bush_1" to 16,
+        "snowpine_0" to 34, "snowpine_1" to 34, "redrock_0" to 16, "redrock_1" to 16, "palm_0" to 8, "palm_1" to 8,
+    )
+
     private lateinit var state: RacerState
     private var viewMode = RacerView.Cockpit
 
@@ -68,6 +80,8 @@ internal class RacerRideStage(
     private var followD = Float.NaN
     private var shownSpeed = -1f
     private var shownRevs = 0f
+    private var carHidden = false
+    private var carBody = IntArray(0)
 
     override fun readFrame(): Boolean {
         state = stateNow() ?: return false
@@ -99,6 +113,7 @@ internal class RacerRideStage(
         }
         // Your own indicators stay off.
         for (name in listOf("BlinkL", "BlinkR")) parts[name]?.let { scene.remove(it) }
+        carBody = carAsset.renderableEntities.filter { carAsset.getName(it) !in setOf("BlinkL", "BlinkR") }.toIntArray()
         forEachMaterial(carAsset.renderableEntities) { _, _, mi ->
             when (mi.name) {
                 "CarTail" -> tailLamp = mi
@@ -109,6 +124,97 @@ internal class RacerRideStage(
 
     override fun nightChanged(night: Boolean) {
         for (mi in headLamps) if (night) mi.emissive(6f, 5.6f, 4.8f) else mi.emissive(0.4f, 0.4f, 0.36f)
+    }
+
+    // ---------------------------------------------------------------- the roadside
+
+    /** Each wind turbine's rotor and where it rests, found the first time it is placed. */
+    private val rotors = HashMap<Prop, Pair<Int, FloatArray>>()
+
+    /** Takes a copy of [name] and stands it at [s], [d], turned [turn] from the road. */
+    private fun stand(name: String, s: Float, d: Float, turn: Float, scale: Float = 1f): Prop? {
+        val prop = propPools[name]?.take() ?: return null
+        put(prop, s, d, turn, scale)
+        return prop
+    }
+
+    /**
+     * Highway Run's roadside beyond the shared slots: rows of trees further back, fences and hay in
+     * the fields, barns, wind turbines on the skyline, billboards, highway signs and street lights,
+     * and big red rocks out in the desert. All decided by the place and a hash of where they stand,
+     * so they are the same each time you pass.
+     */
+    override fun extraThings() {
+        val s0 = sp - RoadStage.BEHIND + 4f
+        val s1 = sp + RoadStage.FAR
+        val pi = PI.toFloat()
+        var k = floor(s0 / STEP).toInt()
+        while (k * STEP < s1) {
+            val s = k * STEP
+            val near = s < sp + NEAR
+            val scene = sceneryAt(s).slots
+            for (side in intArrayOf(-1, 1)) {
+                val h = MotoCourse.hash(k, 911 + side)
+                val r = h % 100
+                when (scene) {
+                    MotoScene.Countryside -> {
+                        // Fields fenced off in long runs, with hay bales here and there.
+                        if (near && MotoCourse.hash(k / 6, 313 + side) % 3 != 0) stand("fence", s, side * (rail + 2.3f), 0f)
+                        if (r < 7) stand("hay", s + 5f, side * (rail + 9f + (h shr 7) % 14), (h shr 3) % 628 / 100f)
+                        if (r in 7..8 && k % 3 == 0) stand("barn", s, side * (rail + 30f + (h shr 7) % 20), if (side < 0) pi / 2 else -pi / 2)
+                        if (r in 20..69) tree(s + 8f, side * (rail + 22f + (h shr 7) % 26), h, "pine_0", "tree_0", "pine_1", "tree_2", "bush_0", "bush_1")
+                    }
+                    MotoScene.Snow -> {
+                        if (r < 70) tree(s + 6f, side * (rail + 20f + (h shr 7) % 28), h, "snowpine_0", "snowpine_1")
+                    }
+                    MotoScene.Desert -> {
+                        if (r < 22 && k % 2 == 0) stand(if (h % 2 == 0) "redrock_0" else "redrock_1", s, side * (rail + 45f + (h shr 7) % 70), (h shr 3) % 628 / 100f, 3.5f + (h shr 5) % 30 / 10f)
+                        if (r in 40..47) stand(if (h % 2 == 0) "palm_0" else "palm_1", s + 4f, side * (rail + 6f + (h shr 7) % 6), (h shr 3) % 628 / 100f)
+                    }
+                    MotoScene.City -> Unit
+                }
+                // Street lights along the highway out of town, staggered side to side.
+                if (scene != MotoScene.City && near && (k + (if (side > 0) 0 else 2)) % 4 == 0) {
+                    stand("hlamp", s, side * (rail + 1.1f), if (side > 0) 0f else pi)
+                }
+            }
+            // Wind turbines on the skyline, in the country and the snow.
+            if ((scene == MotoScene.Countryside || scene == MotoScene.Snow) && k % 5 == 0) {
+                val h = MotoCourse.hash(k, 977)
+                if (h % 100 < 55) {
+                    val side = if (h % 2 == 0) -1 else 1
+                    stand("turbine", s, side * (90f + (h shr 7) % 120), 0f)?.let { spin(it, k) }
+                }
+            }
+            // A billboard every so often, angled towards you; signs at each kilometre and half.
+            if (k % 30 == 12) {
+                val h = MotoCourse.hash(k, 733)
+                val side = if (h % 2 == 0) -1 else 1
+                stand("billboard_${(k / 30) % 3}", s, side * (rail + 7f), side * 0.35f)
+            }
+            if (k % 50 == 25) stand("roadsign", s, rail + 2.6f, 0f)
+            if (k % 25 == 0) stand("limit", s, rail + 1.3f, 0f)
+            k++
+        }
+    }
+
+    /** One of [names] (chosen by [h]) at [s], [d], turned and sized by the hash. */
+    private fun tree(s: Float, d: Float, h: Int, vararg names: String) {
+        stand(names[(h shr 9) % names.size], s, d, (h shr 3) % 628 / 100f, 0.9f + (h shr 6) % 50 / 100f)
+    }
+
+    /** Turns a wind turbine's rotor, each at its own angle. */
+    private fun spin(prop: Prop, k: Int) {
+        val (rotor, rest) = rotors.getOrPut(prop) {
+            val inst = prop.shown.instance
+            val e = inst.entities.firstOrNull { inst.asset.getName(it) == "Rotor" } ?: return
+            val tm = engine.transformManager
+            e to tm.getTransform(tm.getInstance(e), FloatArray(16))
+        }
+        Mat4.spinZ(m2, clock * 1.3f + k * 0.7f)
+        Mat4.multiply(m3, rest, m2)
+        val tm = engine.transformManager
+        tm.setTransform(tm.getInstance(rotor), m3)
     }
 
     // ---------------------------------------------------------------- traffic
@@ -158,6 +264,13 @@ internal class RacerRideStage(
         Mat4.place(carWorld, px, py, 0f, h, state.lean * 0.035f)
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(carAsset.root), carWorld)
+        // Just after a knock the car flashes (from behind) while nothing can hit it.
+        val flashOff = viewMode != RacerView.Cockpit && state.shielded && state.status == RacerStatus.Running &&
+            ((state.hitAge * 9f).toInt() % 2 == 1)
+        if (flashOff != carHidden) {
+            carHidden = flashOff
+            if (flashOff) scene.removeEntities(carBody) else scene.addEntities(carBody)
+        }
 
         // The steering wheel follows your steering; the needles ease towards the speed and revs.
         val ease = if (shownSpeed < 0f) 1f else min(1f, dt * 10f)
@@ -194,7 +307,8 @@ internal class RacerRideStage(
         val tm = engine.transformManager
         // Wider at speed, which makes it feel faster.
         val kick = ((state.speed - 90f) / 190f).coerceIn(0f, 1f)
-        val shake = if (crashed) max(0f, 1f - state.crashAge / 1.2f) * 0.05f else 0f
+        val shake = if (crashed) max(0f, 1f - state.crashAge / 1.2f) * 0.05f
+        else max(0f, 0.5f - state.hitAge) * 0.08f
         val wobble = if (state.status == RacerStatus.Running) state.speed / RacerRules.MAX_SPEED * 0.0025f else 0f
         val jx = (shake + wobble) * sin(clock * 47f)
         val jz = (shake + wobble) * sin(clock * 53f + 1f)
@@ -224,6 +338,10 @@ internal class RacerRideStage(
     }
 
     companion object {
+        /** The roadside's extra things stand on a grid of this many metres. */
+        private const val STEP = 20f
+        /** Fences and street lights are only placed this far ahead: beyond, they are lost in the haze. */
+        private const val NEAR = 300f
         /** Where new traffic comes into view, in metres ahead. */
         private const val APPEAR = 158f
         /** The most your car turns from the road's direction when changing lane, in radians. */

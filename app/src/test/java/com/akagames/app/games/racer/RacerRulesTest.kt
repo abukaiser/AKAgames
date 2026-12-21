@@ -170,21 +170,58 @@ class RacerRulesTest {
         assertEquals(2 until 4, RacerRules.sameDirectionLanes(RoadMode.TwoWay))
     }
 
-    @Test fun `touching a vehicle crashes the car and ends the run`() {
+    @Test fun `each knock costs a life and slows the car, and the last life ends the run`() {
         val s = quiet().copy(speed = 120f)
         val car = Vehicle(1, VehicleKind.Car, 2, s.playerX, s.playerY - 10f, 60f, false, 0)
-        var crashed = RacerRules.step(s.copy(vehicles = listOf(car)), Random(1))
+        val knocked = RacerRules.step(s.copy(vehicles = listOf(car)), Random(1))
+        assertEquals(RacerStatus.Running, knocked.status)
+        assertEquals(RacerRules.LIVES - 1, knocked.lives)
+        assertTrue(knocked.shielded)
+        assertTrue(knocked.speed < 120f * RacerRules.KNOCK_SLOWDOWN + 1f)
+        assertTrue(knocked.vehicles.single().hit)
+        // Touching it again, or anything else just after, costs nothing.
+        val other = car.copy(id = 2, y = s.playerY - 5f)
+        val again = RacerRules.step(knocked.copy(vehicles = knocked.vehicles + other), Random(1))
+        assertEquals(RacerRules.LIVES - 1, again.lives)
+        // Once the shield is gone, a new touch costs another life.
+        val later = RacerRules.step(knocked.copy(hitAge = RacerRules.SAFE_SECONDS, vehicles = listOf(car.copy(id = 3))), Random(1))
+        assertEquals(RacerRules.LIVES - 2, later.lives)
+        assertFalse(later.isOver)
+
+        // The last life crashes the car and ends the run.
+        var crashed = RacerRules.step(s.copy(lives = 1, vehicles = listOf(car)), Random(1))
         assertEquals(RacerStatus.Crashed, crashed.status)
         assertTrue(crashed.isOver)
+        assertEquals(0, crashed.lives)
         assertEquals(0f, crashed.speed)
         // Steering and braking do nothing now; the crash plays out and then everything stops.
         assertEquals(crashed, RacerRules.steer(crashed, 10f))
         crashed = run(crashed, 4f)
         assertTrue(crashed.crashAge >= 3f)
         assertEquals(crashed, RacerRules.step(crashed, Random(1)))
-        // A car in the next lane is no crash.
+        // A car in the next lane is no knock.
         val beside = car.copy(x = s.playerX + RacerRules.LANE_WIDTH)
-        assertEquals(RacerStatus.Running, RacerRules.step(s.copy(vehicles = listOf(beside)), Random(1)).status)
+        assertEquals(RacerRules.LIVES, RacerRules.step(s.copy(vehicles = listOf(beside)), Random(1)).lives)
+    }
+
+    @Test fun `five knocks end a run driven straight ahead`() {
+        var s = running()
+        val random = Random(2)
+        var lives = s.lives
+        var knocks = 0
+        repeat((600f / RacerRules.STEP).toInt()) {
+            if (!s.isOver) s = RacerRules.step(s, random)
+            if (s.lives < lives) { knocks++; lives = s.lives }
+        }
+        assertTrue(s.isOver)
+        assertEquals(RacerRules.LIVES, knocks)
+    }
+
+    @Test fun `the traffic is lighter at the start and never packed`() {
+        assertTrue(RacerRules.rowSpacing(0f) >= 90f)
+        assertTrue(RacerRules.rowSpacing(1e7f) >= 50f)
+        assertTrue(RacerRules.pairChance(0f) < 0.2f)
+        assertTrue(RacerRules.pairChance(1000f) <= 0.35f)
     }
 
     @Test fun `close passes score a bonus that builds into a combo`() {
@@ -267,7 +304,8 @@ class RacerRulesTest {
         assertEquals(listOf(Sfx.Wave), racerSounds(RacerRules.newGame(), a))
         assertEquals(listOf(Sfx.CloseCall), racerSounds(a, a.copy(time = 1f, closePasses = 1)))
         assertEquals(listOf(Sfx.PowerUp), racerSounds(a, a.copy(time = 1f, milestones = 1)))
-        assertEquals(listOf(Sfx.Crash), racerSounds(a, a.copy(time = 1f, status = RacerStatus.Crashed)))
+        assertEquals(listOf(Sfx.Crash), racerSounds(a, a.copy(time = 1f, status = RacerStatus.Crashed, lives = 0)))
+        assertEquals(listOf(Sfx.PlayerHit), racerSounds(a, a.copy(time = 1f, lives = a.lives - 1)))
         assertTrue(racerSounds(a.copy(time = 5f), RacerRules.newGame()).isEmpty())
     }
 

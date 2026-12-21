@@ -999,3 +999,17 @@ private fun DrawScope.drawPlayerChase(f: Frame) {
         drawCarBody(f, cx, 1.9f, -half, half, f.car.paint(), front = false, fade = 1f, blink = 0, braking = state.braking, style = f.car)
     }
 }
+
+/** A knock that cost a life: a red glow round the edges of the screen that fades in half a second. */
+internal fun DrawScope.drawKnock(s: RacerState) {
+    if (s.isOver || s.status != RacerStatus.Running) return
+    val a = (0.55f - s.hitAge * 1.1f).coerceIn(0f, 0.55f)
+    if (a <= 0f) return
+    val red = Color(0xFFDC2626)
+    drawRect(
+        Brush.radialGradient(
+            0.45f to Color.Transparent, 1f to red.copy(alpha = a),
+            center = Offset(size.width / 2, size.height / 2), radius = max(size.width, size.height) * 0.62f,
+        ),
+    )
+}

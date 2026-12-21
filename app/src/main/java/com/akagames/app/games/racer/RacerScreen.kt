@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -141,7 +143,7 @@ object HighwayDashGame {
         "In town, turn the wheel with your finger, hold GAS and BRAKE, and tap the lever for reverse. Missions open one after another; each gives up to three stars.",
         "On the highway: press Start and drive. The game turns your phone sideways: steer with the arrows on the left (or drag on the road), and use the pedals on the right.",
         "The car speeds up by itself. Hold GAS to go even faster for more points, and hold BRAKE to slow right down when the road gets tight.",
-        "Weave through the traffic. Touching any vehicle ends the run.",
+        "Weave through the traffic. You have five lives (the hearts under the score): each knock costs one and slows you down, then the car flashes for a moment while nothing can hit it. Lose the fifth and the run is over.",
         "You score all the time you drive, and more the faster you go. Pass a vehicle very closely for a close-pass bonus; several in a row build a combo worth up to five times as much.",
         "Your top speed keeps rising, and the traffic gets busier the further you drive. From the second kilometre drivers change lane, blinking first.",
         "On the TWO-WAY road the left lanes are oncoming traffic: driving there and passing oncoming cars scores double.",
@@ -276,6 +278,7 @@ internal fun racerSounds(before: RacerState, after: RacerState): List<Sfx> = bui
     if (after.closePasses > before.closePasses) add(Sfx.CloseCall)
     if (after.milestones > before.milestones) add(Sfx.PowerUp)
     if (after.isOver && !before.isOver) add(Sfx.Crash)
+    else if (after.lives < before.lives) add(Sfx.PlayerHit)
 }
 
 @Composable
@@ -286,7 +289,7 @@ private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameH
         last[0] = game
         if (before != null && before !== game) {
             racerSounds(before, game).forEach(sound::play)
-            if (game.isOver && !before.isOver) haptics.tick()
+            if ((game.isOver && !before.isOver) || game.lives < before.lives) haptics.tick()
         }
     }
 }
@@ -366,6 +369,7 @@ private fun Stage(
 ) {
     val description = "Highway Dash. Score ${game.score}, ${game.speed.toInt()} kilometres an hour, ${formatKm(game.kilometres)}, " +
         "lane ${RacerRules.laneOf(game.playerX) + 1} of ${RacerRules.LANES}, ${game.vehicles.size} vehicles ahead, " +
+        "${plural(game.lives.coerceAtLeast(0), "life", "lives")} left, " +
         "${settings.view.label.lowercase()} view." + when (game.status) {
             RacerStatus.Ready -> " Press Start to begin."
             RacerStatus.Paused -> " Paused."
@@ -393,7 +397,7 @@ private fun Stage(
             if (follow.lat.isNaN() || drawn.status == RacerStatus.Ready) follow.lat = playerLat
             follow.lat += (playerLat * 0.85f - follow.lat) * 0.12f
             val frame = buildFrame(drawn, settings.view, settings.car, size.width, size.height, follow.lat)
-            val crash = if (drawn.isOver) (1f - drawn.crashAge / 1.2f).coerceAtLeast(0f) else 0f
+            val crash = if (drawn.isOver) (1f - drawn.crashAge / 1.2f).coerceAtLeast(0f) else (0.5f - drawn.hitAge).coerceAtLeast(0f)
             val buzz = if (drawn.status == RacerStatus.Running && settings.view == RacerView.Cockpit) drawn.speed / RacerRules.MAX_SPEED * 1.4f else 0f
             val sx = (crash * 18f + buzz) * kotlin.math.sin(drawn.time * 47f + drawn.crashAge * 61f)
             val sy = (crash * 14f + buzz) * kotlin.math.cos(drawn.time * 53f + drawn.crashAge * 57f)
@@ -401,7 +405,7 @@ private fun Stage(
                 drawWorld(frame)
                 if (settings.view == RacerView.Cockpit) drawCockpit(frame)
             }
-            if (drawn.isOver) drawCrashEffects(frame)
+            if (drawn.isOver) drawCrashEffects(frame) else drawKnock(drawn)
         }
 
         val density = LocalDensity.current
@@ -489,6 +493,7 @@ private fun BoxScope.Hud(
             HudValue("DIST", formatKm(game.kilometres), Color.White)
             HudValue("BEST", best.toString(), GamePanelColors.Gold)
         }
+        Lives(game, Modifier.padding(start = 6.dp, top = 4.dp).hudPanel(look, RoundedCornerShape(8.dp), Glass, GlassEdge, accent).clip(RoundedCornerShape(8.dp)))
     }
 
     // Middle: close-pass combos and the oncoming bonus.
@@ -504,6 +509,15 @@ private fun BoxScope.Hud(
             Text(
                 "+${popup.points}", color = Color(0xFFFDE047).copy(alpha = (1f - popup.age / 1.1f).coerceIn(0f, 1f)),
                 fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (game.status == RacerStatus.Running && game.hitAge < 1.4f) {
+            val left = game.lives
+            Text(
+                if (left == 1) "KNOCK! LAST LIFE" else "KNOCK! $left LIVES LEFT",
+                color = Color(0xFFFF6B6B), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp)
+                    .testTag("racer_knock"),
             )
         }
         if (game.inOncoming && game.status == RacerStatus.Running) {
@@ -532,6 +546,30 @@ private fun BoxScope.Hud(
             }
         }
         GlassIcon("Game settings", onSettings) { Icon(Icons.Filled.Settings, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+/** The lives left, as hearts: full for each one left, hollow for each lost. The newest loss pulses. */
+@Composable
+private fun Lives(game: RacerState, modifier: Modifier) {
+    val left = game.lives.coerceAtLeast(0)
+    Row(
+        modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            .testTag("racer_lives")
+            .semantics { contentDescription = "Lives: $left of ${RacerRules.LIVES}" },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (k in 0 until RacerRules.LIVES) {
+            val full = k < left
+            val justLost = k == left && game.hitAge < 0.8f && !game.isOver
+            val size = if (justLost) (16f + 8f * (1f - game.hitAge / 0.8f)).dp else 16.dp
+            Icon(
+                if (full) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
+                tint = if (full) Color(0xFFFF4D5E) else Color.White.copy(alpha = if (justLost) 0.9f else 0.45f),
+                modifier = Modifier.size(size),
+            )
+        }
     }
 }
 
