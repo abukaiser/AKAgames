@@ -1,3 +1,8 @@
+## 1.1.54
+- Hazari: your own picture. On the Play with Computer and Play with Friends pages, tap the picture beside your name to choose a photo from your phone, one of the drawn faces, or none. Friends at your table see it too.
+- Hazari: when a friend leaves during a match, a computer player takes their seat and plays on.
+- Hazari: Custom Game Rules in Settings. Choose the winning score (300, 500, 1000 or 2000), whether the first or last of equal groups wins, whether A-2-3 is the second highest or the lowest run, whether a Pair or a Colour is stronger, whether groups go strongest first or in any order, who leads round 1, and the direction of play. The rules apply from your next new match, and in a friends room everyone plays by the host's rules.
+
 ## 1.1.53
 - Hazari: review the rounds already played. Tap the round strip at the top of the table (or the eye button at its end) to see every group played this deal: who led, each player's cards and combination, and who took each round and for how many points.
 

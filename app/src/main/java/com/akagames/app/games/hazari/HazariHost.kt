@@ -44,6 +44,7 @@ class HazariHost(
     var target = HazariRules.DEFAULT_TARGET
     var level = HazariLevel.Medium
     var arrangeSeconds = 0
+    var rules = HazariRuleSet.STANDARD
 
     private val table = HazariTable(
         scope = scope,
@@ -94,7 +95,7 @@ class HazariHost(
             if (g != null && seat != null) {
                 send(key, HazariMsg.Table(HazariView.forSeat(g, seat), HazariView.seats(seats, seat), hostName))
             } else {
-                send(key, HazariMsg.Lobby(seats, seat, target, hostName))
+                send(key, HazariMsg.Lobby(seats, seat, target, hostName, rules))
             }
         }
     }
@@ -187,7 +188,7 @@ class HazariHost(
     fun start() {
         if (started) return
         fillEmptySeats()
-        table.start(HazariRules.newMatch(random, target, arrangeSeconds))
+        table.start(HazariRules.newMatch(random, target, arrangeSeconds, rules = rules))
     }
 
     private fun fillEmptySeats() {
@@ -205,7 +206,7 @@ class HazariHost(
         for (seat in 1..3) if (guest(seatIds[seat])?.key == null && seatIds[seat] != null) seatIds[seat] = null
         guests.removeAll { it.key == null }
         fillEmptySeats()
-        table.start(HazariRules.newMatch(random, target, arrangeSeconds))
+        table.start(HazariRules.newMatch(random, target, arrangeSeconds, rules = rules))
     }
 
     /** The host's own moves (seat 0). */

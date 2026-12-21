@@ -42,6 +42,8 @@ data class HazariSettings(
     val background: TableBackground = TableBackground.Felt,
     val cardBack: CardBackColor = CardBackColor.Red,
     val cardStyle: CardStyle = CardStyle.Classic,
+    /** Custom Game Rules for new matches (and rooms this phone hosts). */
+    val rules: HazariRuleSet = HazariRuleSet.STANDARD,
 ) {
     companion object {
         const val NAME = "name"
@@ -58,6 +60,7 @@ data class HazariSettings(
         const val BACKGROUND = "background"
         const val CARD_BACK = "cardback"
         const val CARD_STYLE = "cardstyle"
+        const val RULES = "rules"
         /** This phone's id at tables with friends, so it gets its seat back after a dropped connection. */
         const val FRIEND_ID = "friendid"
         const val MAX_NAME = 12
@@ -79,6 +82,7 @@ data class HazariSettings(
             background = TableBackground.entries.firstOrNull { it.name == map[BACKGROUND] } ?: TableBackground.Felt,
             cardBack = CardBackColor.entries.firstOrNull { it.name == map[CARD_BACK] } ?: CardBackColor.Red,
             cardStyle = CardStyle.entries.firstOrNull { it.name == map[CARD_STYLE] } ?: CardStyle.Classic,
+            rules = HazariRuleSet.decode(map[RULES]),
         )
     }
 }

@@ -8,7 +8,7 @@ import com.akagames.app.games.spades.Card
  */
 data class HazariArrangement(val groups: List<List<Card>>) {
     val cards: List<Card> get() = groups.flatten()
-    fun strengths(): List<HazariStrength> = groups.map { HazariEvaluator.strength(it) }
+    fun strengths(rules: HazariRuleSet = HazariRuleSet.STANDARD): List<HazariStrength> = groups.map { HazariEvaluator.strength(it, rules) }
 }
 
 /** What is wrong with an arrangement, if anything. */
@@ -26,20 +26,21 @@ object HazariArrangements {
 
     /**
      * Everything wrong with [groups] as an arrangement of [hand]; empty when it can be confirmed.
-     * Order problems are only reported between complete groups.
+     * Order problems are only reported between complete groups, and never when [rules] allow any order.
      */
-    fun problems(hand: Collection<Card>, groups: List<List<Card>>): List<ArrangementProblem> {
+    fun problems(hand: Collection<Card>, groups: List<List<Card>>, rules: HazariRuleSet = HazariRuleSet.STANDARD): List<ArrangementProblem> {
         val out = mutableListOf<ArrangementProblem>()
         if (groups.size != 4 || groups.indices.any { groups[it].size != SIZES[it] }) out += ArrangementProblem.Sizes
         val all = groups.flatten()
         if (all.size != all.toSet().size || all.toSet() != hand.toSet() || hand.size != HazariDeck.HAND) out += ArrangementProblem.Cards
-        out += orderProblems(groups)
+        out += orderProblems(groups, rules)
         return out
     }
 
     /** Each pair of neighbouring complete groups where the later one is stronger. */
-    fun orderProblems(groups: List<List<Card>>): List<ArrangementProblem.Order> {
-        val strengths = groups.mapIndexed { i, g -> if (i < SIZES.size && g.size == SIZES[i]) HazariEvaluator.strength(g) else null }
+    fun orderProblems(groups: List<List<Card>>, rules: HazariRuleSet = HazariRuleSet.STANDARD): List<ArrangementProblem.Order> {
+        if (rules.freeOrder) return emptyList()
+        val strengths = groups.mapIndexed { i, g -> if (i < SIZES.size && g.size == SIZES[i]) HazariEvaluator.strength(g, rules) else null }
         val out = mutableListOf<ArrangementProblem.Order>()
         // Compare each complete group with the nearest complete group before it.
         var lastIndex = -1
@@ -51,15 +52,17 @@ object HazariArrangements {
         return out
     }
 
-    fun isValid(hand: Collection<Card>, arrangement: HazariArrangement) = problems(hand, arrangement.groups).isEmpty()
+    fun isValid(hand: Collection<Card>, arrangement: HazariArrangement, rules: HazariRuleSet = HazariRuleSet.STANDARD) =
+        problems(hand, arrangement.groups, rules).isEmpty()
 
     /**
      * Puts three triples and a quad in playing order: the triples strongest first, the quad last.
-     * Returns null if the quad is stronger than the weakest triple (no legal order exists).
+     * Returns null if the quad is stronger than the weakest triple (no legal order exists), unless
+     * [rules] allow any order.
      */
-    fun ordered(triples: List<List<Card>>, quad: List<Card>): HazariArrangement? {
-        val sorted = triples.sortedByDescending { HazariEvaluator.strength(it) }
-        if (HazariEvaluator.strength(quad) > HazariEvaluator.strength(sorted[2])) return null
+    fun ordered(triples: List<List<Card>>, quad: List<Card>, rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariArrangement? {
+        val sorted = triples.sortedByDescending { HazariEvaluator.strength(it, rules) }
+        if (!rules.freeOrder && HazariEvaluator.strength(quad, rules) > HazariEvaluator.strength(sorted[2], rules)) return null
         return HazariArrangement(sorted + listOf(quad))
     }
 }

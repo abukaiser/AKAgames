@@ -350,7 +350,7 @@ private fun GroupRow(
         Column(Modifier.width(labelW - 12.dp)) {
             Text(text.group(index), color = Color.White, fontWeight = FontWeight.Bold, fontSize = tableSp(13.dp), maxLines = 1)
             Text(
-                "${text.n(cards.size)}/${text.n(capacity)}" + when (index) { 0 -> " · ${text.strongerArrow}"; 3 -> " · ${text.weakerArrow}"; else -> "" },
+                "${text.n(cards.size)}/${text.n(capacity)}" + (if (draft.rules.freeOrder) "" else when (index) { 0 -> " · ${text.strongerArrow}"; 3 -> " · ${text.weakerArrow}"; else -> "" }),
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = tableSp(10.dp),
                 maxLines = 1,

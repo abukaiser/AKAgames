@@ -31,6 +31,7 @@ object HazariView {
         locked = seats(s.locked, seat),
         leader = position(s.leader, seat),
         turn = position(s.turn, seat),
+        opener = position(s.opener, seat),
         table = plays(s.table, seat),
         roundWinner = s.roundWinner?.let { position(it, seat) },
         history = s.history.map { it.copy(plays = plays(it.plays, seat), winner = position(it.winner, seat)) },
@@ -55,7 +56,13 @@ sealed interface HazariMsg {
     /** The host turned the phone away for [reason]. */
     data class Rejected(val reason: Reason) : HazariMsg
     /** The seats as the host has them (0 is the host), and this phone's seat if it has one. */
-    data class Lobby(val seats: List<Seat>, val yourSeat: Int?, val target: Int, val hostName: String) : HazariMsg
+    data class Lobby(
+        val seats: List<Seat>,
+        val yourSeat: Int?,
+        val target: Int,
+        val hostName: String,
+        val rules: HazariRuleSet = HazariRuleSet.STANDARD,
+    ) : HazariMsg
     /** The game as this phone sees it: [game] and [seats] are already turned to the phone's seat. */
     data class Table(val game: HazariState, val seats: List<Seat>, val hostName: String) : HazariMsg
     data object Closed : HazariMsg
@@ -68,7 +75,7 @@ sealed interface HazariMsg {
 
 object HazariWire {
     /** Raised when the message format changes; phones must match. */
-    const val PROTOCOL = 1
+    const val PROTOCOL = 2
     const val MAX_LINE = 80_000
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -116,6 +123,7 @@ object HazariWire {
                 msg.yourSeat?.let { put("you", it.toString()) }
                 put("target", msg.target.toString())
                 put("host", msg.hostName)
+                put("rules", msg.rules.encode())
             },
         )
         is HazariMsg.Table -> line("TABLE", HazariSave.write(msg.game) + mapOf("seats" to seats(msg.seats), "host" to msg.hostName))
@@ -139,6 +147,7 @@ object HazariWire {
                 yourSeat = f["you"]?.toIntOrNull()?.takeIf { it in 0..3 },
                 target = f["target"]?.toIntOrNull() ?: HazariRules.DEFAULT_TARGET,
                 hostName = f["host"].orEmpty(),
+                rules = HazariRuleSet.decode(f["rules"]),
             )
             "TABLE" -> HazariMsg.Table(
                 game = HazariSave.read(f, full = false) ?: return null,

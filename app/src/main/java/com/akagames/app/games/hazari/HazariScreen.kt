@@ -92,6 +92,7 @@ import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.GameSound
 import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.SettingChoiceRow
+import com.akagames.app.ui.SettingLinkRow
 import com.akagames.app.ui.SettingSection
 import com.akagames.app.ui.SettingSliderRow
 import com.akagames.app.ui.appContainer
@@ -168,7 +169,7 @@ object HazariGame {
         val savedAbout = map[SavedGame.ABOUT]
 
         fun newMatch() {
-            vm.start(you, vm.pickOpponents(), settings.level, settings.target, settings.arrangeSeconds)
+            vm.start(you, vm.pickOpponents(), settings.level, settings.target, settings.arrangeSeconds, settings.rules)
         }
 
         GameScaffold(
@@ -602,6 +603,26 @@ internal fun HazariSettingsDialog(
         SettingChoiceRow(text.autoArrangeHelp, onOff, if (settings.autoArrange) 0 else 1, { flag(HazariSettings.AUTO_ARRANGE, it == 0) }, note = text.autoArrangeNote)
         SettingChoiceRow(text.hints, onOff, if (settings.hints) 0 else 1, { flag(HazariSettings.HINTS, it == 0) })
         SettingChoiceRow(text.autoPlay, onOff, if (settings.autoPlay) 0 else 1, { flag(HazariSettings.AUTO_PLAY, it == 0) })
+
+        SettingSection(text.customRules)
+        val r = settings.rules
+        fun rule(change: HazariRuleSet) = onSave(HazariSettings.RULES, change.encode())
+        Text(
+            text.customRulesNote,
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).testTag("hazari_custom_rules"),
+        )
+        SettingChoiceRow(text.winningScore, HazariRules.TARGETS.map { text.n(it) }, HazariRules.TARGETS.indexOf(settings.target), {
+            onSave(HazariSettings.TARGET, HazariRules.TARGETS[it].toString())
+        })
+        SettingChoiceRow(text.tieRule, listOf(text.tieLast, text.tieFirst), if (r.firstWinsTie) 1 else 0, { rule(r.copy(firstWinsTie = it == 1)) }, stacked = true)
+        SettingChoiceRow(text.aceRun, listOf(text.aceHigh, text.aceLow), if (r.lowAceRun) 1 else 0, { rule(r.copy(lowAceRun = it == 1)) }, stacked = true)
+        SettingChoiceRow(text.pairOrColour, listOf(text.colourWins, text.pairWins), if (r.pairOverColour) 1 else 0, { rule(r.copy(pairOverColour = it == 1)) }, stacked = true)
+        SettingChoiceRow(text.groupOrder, listOf(text.strongestFirst, text.anyOrder), if (r.freeOrder) 1 else 0, { rule(r.copy(freeOrder = it == 1)) }, stacked = true)
+        SettingChoiceRow(text.firstLeader, listOf(text.afterDealer, text.randomPlayer), if (r.randomLeader) 1 else 0, { rule(r.copy(randomLeader = it == 1)) }, stacked = true)
+        SettingChoiceRow(text.direction, listOf(text.counterClockwise, text.clockwise), if (r.clockwise) 1 else 0, { rule(r.copy(clockwise = it == 1)) }, stacked = true)
+        if (!r.standard) SettingLinkRow(text.standardRules, { rule(HazariRuleSet.STANDARD) })
 
         SettingSection(text.look)
         SettingChoiceRow(text.tableTheme, TableBackground.entries.map { it.label }, settings.background.ordinal, { onSave(HazariSettings.BACKGROUND, TableBackground.entries[it].name) })

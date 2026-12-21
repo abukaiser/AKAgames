@@ -172,6 +172,47 @@ class HazariText(lang: HazariLanguage) {
     val music = t("Background music", "পটভূমির সংগীত")
     val musicNote = t("Not available in AKAgames", "AKAgames-এ নেই")
     val gameplay = t("Gameplay", "খেলা")
+
+    // Custom Game Rules
+    val customRules = t("Custom Game Rules", "কাস্টম খেলার নিয়ম")
+    val customRulesNote = t(
+        "These apply from your next new match. With friends, everyone plays by the host's rules.",
+        "পরের নতুন ম্যাচ থেকে চালু হবে। বন্ধুদের সাথে খেললে সবাই হোস্টের নিয়মে খেলবে।",
+    )
+    val tieRule = t("Tie between equal groups", "সমান গ্রুপে টাই হলে")
+    val tieLast = t("Last played wins", "শেষে খেলা জেতে")
+    val tieFirst = t("First played wins", "আগে খেলা জেতে")
+    val aceRun = t("A-2-3 run", "A-2-3 রান")
+    val aceHigh = t("Second highest", "দ্বিতীয় সর্বোচ্চ")
+    val aceLow = t("Lowest", "সবচেয়ে নিচে")
+    val pairOrColour = t("Pair or Colour", "পেয়ার না কালার")
+    val colourWins = t("Colour wins", "কালার জেতে")
+    val pairWins = t("Pair wins", "পেয়ার জেতে")
+    val groupOrder = t("Group order", "গ্রুপের ক্রম")
+    val strongestFirst = t("Strongest first", "শক্তিশালী আগে")
+    val anyOrder = t("Any order", "যেকোনো ক্রম")
+    val firstLeader = t("Who leads round 1", "রাউন্ড ১ কে শুরু করবে")
+    val afterDealer = t("After the dealer", "ডিলারের পরের জন")
+    val randomPlayer = t("Random player", "যেকোনো একজন")
+    val direction = t("Direction of play", "খেলার দিক")
+    val counterClockwise = t("Counter-clockwise", "ঘড়ির উল্টো দিকে")
+    val clockwise = t("Clockwise", "ঘড়ির দিকে")
+    val standardRules = t("Back to standard rules", "সাধারণ নিয়মে ফিরুন")
+    val standardRulesShort = t("Standard rules", "সাধারণ নিয়ম")
+
+    /** The rules that differ from the standard game, for a room's lobby. */
+    fun houseRules(r: HazariRuleSet): String {
+        if (r.standard) return standardRulesShort
+        val parts = buildList {
+            if (r.firstWinsTie) add("$tieRule: $tieFirst")
+            if (r.lowAceRun) add("$aceRun: $aceLow")
+            if (r.pairOverColour) add(pairWins)
+            if (r.freeOrder) add("$groupOrder: $anyOrder")
+            if (r.randomLeader) add("$firstLeader: $randomPlayer")
+            if (r.clockwise) add("$direction: $clockwise")
+        }
+        return "${customRules}: " + parts.joinToString(" · ")
+    }
     val look = t("Look", "দেখতে")
     val sound = t("Sound", "শব্দ")
 
@@ -283,7 +324,9 @@ class HazariText(lang: HazariLanguage) {
         "সবচেয়ে শক্ত গ্রুপ রাউন্ডের সব তাস নেয় (১২টি, শেষ রাউন্ডে ১৬টি)। সমান শক্তি হলে, সমানদের মধ্যে যে পরে খেলেছে সে জেতে।",
         "# পয়েন্ট ও জয়",
         "চার রাউন্ড শেষে প্রত্যেকে তার নেওয়া তাসের পয়েন্ট পায়; সবার মিলিয়ে ঠিক ৩৬০।",
-        "কেউ লক্ষ্যে (১০০০, বা ৫০০) পৌঁছালে ম্যাচ শেষ। একাধিক জন পৌঁছালে সর্বোচ্চ পয়েন্টধারী জেতে; সর্বোচ্চ পয়েন্ট সমান হলে তারা যৌথভাবে বিজয়ী।",
+        "কেউ লক্ষ্যে (১০০০, বা আপনার বেছে নেওয়া পয়েন্ট) পৌঁছালে ম্যাচ শেষ। একাধিক জন পৌঁছালে সর্বোচ্চ পয়েন্টধারী জেতে; সর্বোচ্চ পয়েন্ট সমান হলে তারা যৌথভাবে বিজয়ী।",
+        "# কাস্টম খেলার নিয়ম",
+        "সেটিংস › কাস্টম খেলার নিয়ম থেকে বদলানো যায়: জয়ের পয়েন্ট (৩০০, ৫০০, ১০০০ বা ২০০০), টাই হলে আগে না শেষে খেলা গ্রুপ জেতে, A-2-3 দ্বিতীয় সর্বোচ্চ না সবচেয়ে নিচের রান, পেয়ার না কালার বড়, গ্রুপ শক্তিশালী আগে না যেকোনো ক্রমে, রাউন্ড ১ ডিলারের পরের জন না যেকোনো একজন শুরু করবে, আর খেলার দিক। উপরের নিয়মগুলো সাধারণ খেলার।",
     ) else listOf(
         "# Cards and points",
         "Card rank, high to low: A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2. No suit ranks above another.",
@@ -307,7 +350,9 @@ class HazariText(lang: HazariLanguage) {
         "The strongest group takes all the cards of the round (12, or 16 in round 4). If groups are equally strong, the one played last of them wins.",
         "# Points and winning",
         "After four rounds everyone scores the points of the cards they took; together that is always exactly 360.",
-        "The match ends when someone reaches the target (1000, or 500). If several do, the highest total wins; players level on the highest total share the victory.",
+        "The match ends when someone reaches the target (1000, or the score you chose). If several do, the highest total wins; players level on the highest total share the victory.",
+        "# Custom Game Rules",
+        "Settings › Custom Game Rules can change: the winning score (300, 500, 1000 or 2000), whether the first or last of equal groups wins, whether A-2-3 is the second highest or the lowest run, whether a Pair or a Colour is stronger, whether groups go strongest first or in any order, whether the player after the dealer or a random player leads round 1, and the direction of play. The rules above are the standard game.",
     )
 
     /** How to play with friends, step by step. */

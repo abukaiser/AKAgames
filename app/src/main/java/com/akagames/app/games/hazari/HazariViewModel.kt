@@ -112,7 +112,7 @@ abstract class HazariSeatModel(protected val compute: CoroutineDispatcher) : Vie
         draftKey = key(g)
         undoStack.clear()
         val hand = g.hands[0]
-        val draft = restore?.takeIf { it.hand.toSet() == hand.toSet() } ?: HazariDrafts.start(hand, sortPreference)
+        val draft = restore?.takeIf { it.hand.toSet() == hand.toSet() }?.copy(rules = g.rules) ?: HazariDrafts.start(hand, sortPreference, rules = g.rules)
         _ui.update { it.copy(draft = draft, canUndo = false, hintMatches = false) }
         if (restore == null && autoArrangePreference) autoArrange(recordUndo = false)
         timer?.cancel()
@@ -134,7 +134,7 @@ abstract class HazariSeatModel(protected val compute: CoroutineDispatcher) : Vie
         val d = _ui.value.draft
         if (d.valid) { submitLock(d.arrangement); return }
         val game = _ui.value.game ?: return
-        val arr = withContext(compute) { HazariAi.suggest(game.hands[0], game.deals) }
+        val arr = withContext(compute) { HazariAi.suggest(game.hands[0], game.deals, game.rules) }
         if (arranging()) submitLock(arr)
     }
 
@@ -175,7 +175,7 @@ abstract class HazariSeatModel(protected val compute: CoroutineDispatcher) : Vie
         helper = viewModelScope.launch {
             _ui.update { it.copy(thinking = true) }
             try {
-                val arr = withContext(compute) { HazariAi.suggest(hand, game.deals) }
+                val arr = withContext(compute) { HazariAi.suggest(hand, game.deals, game.rules) }
                 if (draftKey == k) action(arr)
             } finally {
                 _ui.update { it.copy(thinking = false) }
@@ -256,13 +256,13 @@ class HazariViewModel(
     fun pickOpponents(): List<Player> = SpadesPlayers.cast.shuffled(random).take(3)
 
     /** A new match. */
-    fun start(you: Player, opponents: List<Player>, level: HazariLevel, target: Int, arrangeSeconds: Int) {
+    fun start(you: Player, opponents: List<Player>, level: HazariLevel, target: Int, arrangeSeconds: Int, rules: HazariRuleSet = HazariRuleSet.STANDARD) {
         this.level = level
         recordedMatch = null
         forgetDraft()
         val seats = listOf(HazariSeat(you, computer = false)) + opponents.map { HazariSeat(it, computer = true) }
         _ui.update { HazariUiState(seats = seats) }
-        table.start(HazariRules.newMatch(random, target, arrangeSeconds))
+        table.start(HazariRules.newMatch(random, target, arrangeSeconds, rules = rules))
     }
 
     /** Carries on with a saved match; false if [values] can't be used. */

@@ -42,7 +42,7 @@ object HazariSave {
             points = SavedGame.ints(p[1])?.takeIf { it.size == 4 } ?: return null,
             roundWinners = SavedGame.ints(p[2])?.takeIf { it.size == 4 } ?: return null,
             roundPoints = SavedGame.ints(p[3])?.takeIf { it.size == 4 } ?: return null,
-            winningCodes = SavedGame.ints(p[4])?.takeIf { it.size == 4 } ?: return null,
+            winningCodes = SavedGame.ints(p[4])?.takeIf { it.size == 4 }?.map(HazariStrength::upgrade) ?: return null,
         )
     }
 
@@ -67,6 +67,8 @@ object HazariSave {
         put("deals", s.deals.joinToString("/") { deal(it) })
         put("secs", s.arrangeSeconds.toString())
         put("elapsed", s.elapsedMs.toString())
+        put("rules", s.rules.encode())
+        put("opener", s.opener.toString())
     }
 
     /**
@@ -106,6 +108,8 @@ object HazariSave {
             deals = deals,
             arrangeSeconds = v["secs"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
             elapsedMs = v["elapsed"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
+            rules = HazariRuleSet.decode(v["rules"]),
+            opener = v["opener"]?.toIntOrNull()?.takeIf { it in -1..3 } ?: -1,
         )
         if (full && !consistent(state)) return null
         state
@@ -122,7 +126,7 @@ object HazariSave {
             if (s.locked[seat] != (arr != null)) return false
             if (arr != null) {
                 val mine = s.hands[seat] + played.filter { c -> s.history.any { r -> r.plays.any { it.seat == seat && c in it.cards } } || s.table.any { it.seat == seat && c in it.cards } }
-                if (!HazariArrangements.isValid(mine, arr)) return false
+                if (!HazariArrangements.isValid(mine, arr, s.rules)) return false
             }
         }
         // Collected cards are exactly the finished rounds' cards, each with its winner.

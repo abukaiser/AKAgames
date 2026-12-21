@@ -11,10 +11,15 @@ enum class HazariLevel { Easy, Medium, Expert }
  * earlier deals (every group is shown face up when it is played, so the winning groups of past
  * rounds are known to everyone). It never sees another player's cards.
  */
-data class HazariKnowledge(val hand: List<Card>, val pastDeals: List<HazariDealResult> = emptyList()) {
+data class HazariKnowledge(
+    val hand: List<Card>,
+    val pastDeals: List<HazariDealResult> = emptyList(),
+    /** The house rules, which everyone knows. */
+    val rules: HazariRuleSet = HazariRuleSet.STANDARD,
+) {
     companion object {
-        /** What [seat] knows in [state]: nothing beyond its own hand and the finished deals. */
-        fun of(state: HazariState, seat: Int) = HazariKnowledge(state.hands[seat], state.deals)
+        /** What [seat] knows in [state]: nothing beyond its own hand, the finished deals and the rules. */
+        fun of(state: HazariState, seat: Int) = HazariKnowledge(state.hands[seat], state.deals, state.rules)
     }
 }
 
@@ -30,20 +35,23 @@ data class HazariKnowledge(val hand: List<Card>, val pastDeals: List<HazariDealR
  * - Expert does the same with a large sample of possible opposing hands made only from the 39 cards
  *   it cannot see, so its own cards' effect on what others can hold is counted, and leans more on
  *   how this match's rounds have been won so far.
+ *
+ * Every level ranks groups by the match's house rules, and when they allow any order, Medium and
+ * Expert also choose which round each group goes to.
  */
 object HazariAi {
 
     fun arrange(knowledge: HazariKnowledge, level: HazariLevel, random: Random): HazariArrangement = when (level) {
-        HazariLevel.Easy -> easy(knowledge.hand, random)
+        HazariLevel.Easy -> easy(knowledge.hand, random, knowledge.rules)
         HazariLevel.Medium -> search(knowledge, random, samples = 24, historyWeight = 0.35)
         HazariLevel.Expert -> search(knowledge, random, samples = 220, historyWeight = 0.6)
     }
 
     /** The arrangement offered by Auto-arrange and used for hints: the Expert's choice. */
-    fun suggest(hand: List<Card>, pastDeals: List<HazariDealResult> = emptyList()): HazariArrangement {
+    fun suggest(hand: List<Card>, pastDeals: List<HazariDealResult> = emptyList(), rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariArrangement {
         // Sorted first, so the same cards always get the same suggestion whatever their order.
         val sorted = hand.sortedWith(HazariDeck.byRank)
-        return search(HazariKnowledge(sorted, pastDeals), Random(sorted.joinToString { HazariDeck.code(it) }.hashCode()), samples = 160, historyWeight = 0.5)
+        return search(HazariKnowledge(sorted, pastDeals, rules), Random(sorted.joinToString { HazariDeck.code(it) }.hashCode()), samples = 160, historyWeight = 0.5)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -54,11 +62,11 @@ object HazariAi {
      * The strongest three cards, then the strongest three of the rest, then again, and the last four.
      * Always legal: each group is the best of a set that contains every later group's cards.
      */
-    fun greedy(hand: List<Card>): HazariArrangement {
+    fun greedy(hand: List<Card>, rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariArrangement {
         val left = hand.toMutableList()
         val groups = mutableListOf<List<Card>>()
         repeat(3) {
-            val best = strongestTriple(left)
+            val best = strongestTriple(left, rules)
             groups += best
             left.removeAll(best.toSet())
         }
@@ -67,26 +75,26 @@ object HazariAi {
     }
 
     /** The strongest three cards of [cards] (ties keep the first found). */
-    fun strongestTriple(cards: List<Card>): List<Card> = strongestTriples(cards, 1).first()
+    fun strongestTriple(cards: List<Card>, rules: HazariRuleSet = HazariRuleSet.STANDARD): List<Card> = strongestTriples(cards, 1, rules).first()
 
-    private fun strongestTriples(cards: List<Card>, count: Int): List<List<Card>> {
+    private fun strongestTriples(cards: List<Card>, count: Int, rules: HazariRuleSet): List<List<Card>> {
         val all = ArrayList<Pair<List<Card>, Int>>()
         for (i in 0 until cards.size - 2) for (j in i + 1 until cards.size - 1) for (k in j + 1 until cards.size) {
-            all += listOf(cards[i], cards[j], cards[k]) to HazariEvaluator.strength(cards[i], cards[j], cards[k]).code
+            all += listOf(cards[i], cards[j], cards[k]) to HazariEvaluator.strength(cards[i], cards[j], cards[k], rules).code
         }
         return all.sortedByDescending { it.second }.take(count).map { it.first }
     }
 
     /** Greedy, with a chance of starting from one of the next-best groups instead of the best. */
-    fun easy(hand: List<Card>, random: Random): HazariArrangement {
-        val greedy = greedy(hand)
+    fun easy(hand: List<Card>, random: Random, rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariArrangement {
+        val greedy = greedy(hand, rules)
         if (random.nextFloat() >= 0.35f) return greedy
-        val first = strongestTriples(hand, 6).drop(1).random(random)
+        val first = strongestTriples(hand, 6, rules).drop(1).random(random)
         val rest = hand - first.toSet()
-        val second = strongestTriple(rest)
-        val third = strongestTriple(rest - second.toSet())
+        val second = strongestTriple(rest, rules)
+        val third = strongestTriple(rest - second.toSet(), rules)
         val quad = rest - second.toSet() - third.toSet()
-        return HazariArrangements.ordered(listOf(first, second, third), quad) ?: greedy
+        return HazariArrangements.ordered(listOf(first, second, third), quad, rules) ?: greedy
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -146,9 +154,9 @@ object HazariAi {
             val shuffled = unseen.shuffled(random)
             val best = IntArray(4) { -1 }
             for (p in 0..2) {
-                val groups = greedy(shuffled.subList(p * 13, p * 13 + 13)).groups
+                val groups = greedy(shuffled.subList(p * 13, p * 13 + 13), knowledge.rules).groups
                 for (r in 0..3) {
-                    best[r] = maxOf(best[r], HazariEvaluator.strength(groups[r]).code)
+                    best[r] = maxOf(best[r], HazariEvaluator.strength(groups[r], knowledge.rules).code)
                     others[r] += HazariDeck.points(groups[r])
                 }
             }
@@ -162,14 +170,15 @@ object HazariAi {
     /** The legal split of [knowledge]'s hand with the most expected points. */
     fun search(knowledge: HazariKnowledge, random: Random, samples: Int, historyWeight: Double): HazariArrangement {
         val odds = odds(knowledge, random, samples, historyWeight)
-        return bestSplit(knowledge.hand, odds)
+        return bestSplit(knowledge.hand, odds, knowledge.rules)
     }
 
     /**
-     * Tries every way to split 13 cards into three groups of three and one of four (200,200 ways;
-     * the triples' order is then fixed: strongest first) and keeps the legal one worth most.
+     * Tries every way to split 13 cards into three groups of three and one of four (200,200 ways)
+     * and keeps the legal one worth most. The triples go strongest first; when [rules] allow any
+     * order, each of their six orders is tried instead.
      */
-    fun bestSplit(hand: List<Card>, odds: RoundOdds): HazariArrangement {
+    fun bestSplit(hand: List<Card>, odds: RoundOdds, rules: HazariRuleSet = HazariRuleSet.STANDARD): HazariArrangement {
         require(hand.size == 13) { "A Hazari hand has 13 cards" }
         val strength = IntArray(1 shl 13) { -1 }
         val points = IntArray(1 shl 13)
@@ -178,7 +187,7 @@ object HazariAi {
         val quads = ArrayList<Int>(715)
         for (a in 0 until 13) for (b in a + 1 until 13) for (c in b + 1 until 13) {
             val m = (1 shl a) or (1 shl b) or (1 shl c)
-            strength[m] = HazariEvaluator.strength(hand[a], hand[b], hand[c]).code
+            strength[m] = HazariEvaluator.strength(hand[a], hand[b], hand[c], rules).code
             points[m] = cardPoints[a] + cardPoints[b] + cardPoints[c]
             triples += m
         }
@@ -222,6 +231,20 @@ object HazariAi {
                         y = y xor by
                         val t2 = low or bx or by
                         val t3 = remaining xor t2
+                        if (rules.freeOrder) {
+                            // Any order: put each triple in the round where it does best.
+                            for (o in ORDERS) {
+                                val g = intArrayOf(t1, t2, t3)
+                                val score = value[0][g[o[0]]] + value[1][g[o[1]]] + value[2][g[o[2]]] + value[3][q]
+                                val first = strength[g[o[0]]]
+                                if (score > bestScore + 1e-9 || (score > bestScore - 1e-9 && first > bestTie)) {
+                                    bestScore = score
+                                    bestTie = first
+                                    best = intArrayOf(g[o[0]], g[o[1]], g[o[2]], q)
+                                }
+                            }
+                            continue
+                        }
                         // Order the triples strongest first.
                         var g1 = t1; var g2 = t2; var g3 = t3
                         if (strength[g1] < strength[g2]) { val t = g1; g1 = g2; g2 = t }
@@ -239,7 +262,10 @@ object HazariAi {
                 }
             }
         }
-        if (bestScore == Double.NEGATIVE_INFINITY) return greedy(hand)
+        if (bestScore == Double.NEGATIVE_INFINITY) return greedy(hand, rules)
         return HazariArrangement(best.map { m -> (0 until 13).filter { m and (1 shl it) != 0 }.map { hand[it] } })
     }
+
+    /** The six orders of three triples. */
+    private val ORDERS = listOf(intArrayOf(0, 1, 2), intArrayOf(0, 2, 1), intArrayOf(1, 0, 2), intArrayOf(1, 2, 0), intArrayOf(2, 0, 1), intArrayOf(2, 1, 0))
 }

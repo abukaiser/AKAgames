@@ -169,7 +169,7 @@ class HazariTable(
                     val current = state ?: return@launch
                     if (current.locked[seat] || current.dealNumber != deal) continue
                     val hand = current.hands[seat]
-                    val suggested = withContext(compute) { HazariAi.suggest(hand, current.deals) }
+                    val suggested = withContext(compute) { HazariAi.suggest(hand, current.deals, current.rules) }
                     lock(seat, suggested)
                 }
             }

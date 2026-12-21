@@ -109,7 +109,7 @@ internal fun HazariFriendsScreen(
                     text = text,
                     onSave = onSave,
                     onBack = vm::close,
-                    onHost = { vm.host(you.name, you.avatar, settings.target, settings.level, settings.arrangeSeconds) },
+                    onHost = { vm.host(you.name, you.avatar, settings.target, settings.level, settings.arrangeSeconds, settings.rules) },
                     onJoin = vm::browse,
                 )
             }
@@ -378,6 +378,7 @@ private fun HostLobby(friends: FriendsUi, text: HazariText, onBack: () -> Unit, 
             }
             Note(text.waitingPlayers, color = Color.White.copy(alpha = 0.6f))
             Note(text.target(friends.target), color = Color.White.copy(alpha = 0.6f))
+            Note(text.houseRules(friends.rules), color = Color.White.copy(alpha = 0.6f))
             BigButton(text.startGame, true, onStart, Modifier.fillMaxWidth().testTag("hazari_friends_start"), gold = true)
         }
         Spacer(Modifier.height(20.dp))
@@ -450,6 +451,7 @@ private fun GuestLobby(friends: FriendsUi, text: HazariText, onLeave: () -> Unit
             Text(text.players, color = Gold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp))
             friends.seats.forEachIndexed { i, seat -> SeatRow(i, seat, mine = i == friends.mySeat, text = text, onCpu = null) }
             Note(text.target(friends.target), color = Color.White.copy(alpha = 0.6f))
+            Note(text.houseRules(friends.rules), color = Color.White.copy(alpha = 0.6f))
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator(color = Gold, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
