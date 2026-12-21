@@ -79,6 +79,7 @@ internal fun GameDetailsSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = null,
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -122,6 +123,7 @@ internal fun GameDetailsSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onFavorite,
+                        shape = BoxShape,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("detail_favorite").semantics {
                             stateDescription = if (favorite) "Favorite" else "Not a favorite"
                         },
@@ -137,6 +139,7 @@ internal fun GameDetailsSheet(
                     }
                     Button(
                         onClick = onPlay,
+                        shape = BoxShape,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("detail_play"),
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -212,7 +215,7 @@ internal fun LazyGridScope.statsItems(
 
 @Composable
 private fun StatRow(game: GameDefinition, best: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = BoxShape
     val accent = game.accent.resolve(LocalDarkTheme.current)
     Row(
         Modifier
@@ -228,7 +231,7 @@ private fun StatRow(game: GameDefinition, best: String, onClick: () -> Unit) {
             painterResource(game.banner),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width = 78.dp, height = 58.dp).clip(RoundedCornerShape(11.dp)),
+            modifier = Modifier.size(width = 78.dp, height = 58.dp).clip(BoxShape),
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

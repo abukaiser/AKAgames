@@ -1,3 +1,7 @@
+## 1.1.57
+- The AKAgames name at the top of the home screen now always shows in full. On a narrow screen or with large text it gets a little smaller instead of being cut off.
+- Every box on the home screen, the game cards, banners, buttons, search box and bottom bar, now has the same gently rounded corners as the rest of the app.
+
 ## 1.1.56
 - Tap a game on the home screen to see its details: its picture, what it's about and your best result, with Favorite and Play buttons.
 - Stats is now its own page: tap Stats in the bottom bar, or the robot picture at the top, to see how many games you've made progress in and your best result in each. Manage game records takes you to Settings.
