@@ -472,6 +472,59 @@ class AppFlowTest {
         compose.waitForTag("no_favorites")
     }
 
+    @Test fun tappingAGameShowsItsDetailsSheet() {
+        runBlocking { container.records.submitResult("memory", 12, ScoreDirection.LowerIsBetter) }
+        compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("game_card_memory"))
+        compose.onNodeWithTag("game_card_memory").performClick()
+        compose.waitForTag("game_details")
+        compose.onNodeWithText(GameRegistry.find("memory")!!.description).assertIsDisplayed()
+        compose.onNodeWithText("Best: 12 moves").assertExists()
+        // Favorite from the sheet; it is saved and the sheet says so.
+        compose.onNodeWithTag("detail_favorite").performClick()
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().favorites } == setOf("memory") }
+        compose.waitForText("Saved")
+        // Close leaves the library as it was; Play opens the game.
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("game_details").fetchSemanticsNodes().isEmpty() }
+        compose.openGameFromLibrary("memory", grid = true)
+        compose.waitForTag("memory_board")
+    }
+
+    @Test fun statsTabListsRecordsAndAvatarOpensIt() {
+        compose.onNodeWithTag("nav_stats").performClick()
+        compose.waitForTag("no_stats")
+        runBlocking { container.records.submitResult("racer", 42, ScoreDirection.HigherIsBetter) }
+        compose.waitForTag("stat_racer")
+        compose.onNodeWithText("1 game with progress").assertIsDisplayed()
+        compose.onNodeWithTag("stat_racer").performClick()
+        compose.waitForTag("game_details")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("game_details").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("nav_home").performClick()
+        compose.waitForTag("hero_carousel")
+        compose.onNodeWithContentDescription("My stats").performClick()
+        compose.waitForTag("stat_racer")
+        // The ⋮ menu is still in the top bar.
+        compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+    }
+
+    @Test fun searchReplacesTheTopBarAndSearchesEveryGame() {
+        compose.onNodeWithTag("category_Puzzle").performClick()
+        compose.onNodeWithTag("search_toggle").performClick()
+        compose.waitForTag("game_search")
+        compose.onNodeWithText("Search results").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("hero_carousel").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithTag("category_chips").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+        // The Puzzle filter no longer applies: an arcade game is found.
+        compose.onNodeWithTag("game_search").performTextInput("sky")
+        compose.waitForTag("game_card_skypatrol")
+        compose.onNodeWithTag("search_close").performClick()
+        compose.waitForTag("hero_carousel")
+        compose.onNodeWithText("All games").assertIsDisplayed()
+    }
+
     @Test fun skyPatrolFliesPausesAndResumes() {
         compose.openGameFromLibrary("skypatrol", grid = true)
         compose.onNodeWithTag("sky_board").assertIsDisplayed()

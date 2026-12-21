@@ -42,11 +42,13 @@ fun ComposeTestRule.hasText(text: String, substring: Boolean = false) =
 fun SemanticsNodeInteraction.description(): String =
     fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull().orEmpty()
 
-/** Opens a game from the library, whichever layout is showing. */
+/** Opens a game from the library, whichever layout is showing: its details sheet, then Play. */
 fun ComposeTestRule.openGameFromLibrary(gameId: String, grid: Boolean) {
     val tag = if (grid) "game_card_$gameId" else "game_row_$gameId"
     onNodeWithTag("game_library").performScrollToNode(hasTestTag(tag))
     onNodeWithTag(tag).performClick()
+    waitForTag("detail_play")
+    onNodeWithTag("detail_play").performClick()
     waitForIdle()
 }
 
