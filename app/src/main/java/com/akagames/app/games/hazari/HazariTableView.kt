@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,7 +148,9 @@ internal fun PlayView(
             }
             RoundIconButton(Icons.AutoMirrored.Filled.List, text.scoreboard, onScoreboard)
         }
-        RoundHistory(game, ui, text, Modifier.offset(y = m.topBar).fillMaxWidth().height(m.history).padding(horizontal = 12.dp))
+        var reviewing by remember { mutableStateOf(false) }
+        RoundHistory(game, ui, text, { reviewing = true }, Modifier.offset(y = m.topBar).fillMaxWidth().height(m.history).padding(horizontal = 12.dp))
+        if (reviewing) PlayedRoundsDialog(game, ui, settings, text) { reviewing = false }
 
         // The others.
         for (seat in 1..3) {
@@ -329,10 +333,21 @@ private fun PlayedGroup(
     }
 }
 
-/** R1–R4 along the top: who took each round of this deal, and for how many points. */
+/**
+ * R1–R4 along the top: who took each round of this deal, and for how many points. Tapping it opens
+ * every group played so far, so anyone can check how a round was won.
+ */
 @Composable
-private fun RoundHistory(game: HazariState, ui: HazariUiState, text: HazariText, modifier: Modifier) {
-    Row(modifier.semantics { contentDescription = text.history }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun RoundHistory(game: HazariState, ui: HazariUiState, text: HazariText, onReview: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClickLabel = text.playedRounds, onClick = onReview)
+            .semantics(mergeDescendants = true) { contentDescription = "${text.history}. ${text.playedRounds}" }
+            .testTag("hazari_round_history"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         for (r in 0..3) {
             val record = game.history.getOrNull(r)
             val current = record == null && game.phase == HazariPhase.Playing && game.round == r
@@ -347,6 +362,114 @@ private fun RoundHistory(game: HazariState, ui: HazariUiState, text: HazariText,
             ) {
                 val label = if (record != null) "${ui.name(record.winner).take(7)} +${text.n(record.points)}" else "${text.round.take(1)}${text.n(r + 1)}"
                 Text(label, color = if (record != null) Gold else Color.White.copy(alpha = 0.6f), fontSize = tableSp(10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.3f))
+                .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Visibility, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp)) }
+    }
+}
+
+/**
+ * Every group played this deal, round by round: who played what, as which combination, who took
+ * the round and for how many points. The round being played now shows the groups down so far.
+ */
+@Composable
+internal fun PlayedRoundsDialog(game: HazariState, ui: HazariUiState, settings: HazariSettings, text: HazariText, onDismiss: () -> Unit) {
+    GameSettingsDialog(onDismiss = onDismiss, title = text.playedRounds) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("hazari_played_rounds")) {
+            Text(text.deal(game.dealNumber), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            val inPlay = game.table.takeIf { it.isNotEmpty() && game.history.size == game.round }
+            if (game.history.isEmpty() && inPlay == null) {
+                Text(text.noRoundsYet, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
+            }
+            for (record in game.history) {
+                PlayedRound(
+                    title = "${text.round} ${text.n(record.round + 1)}",
+                    result = "${if (record.winner == 0) text.youTookIt else text.tookIt(ui.name(record.winner))} +${text.n(record.points)}",
+                    plays = record.plays,
+                    winner = record.winner,
+                    ui = ui,
+                    settings = settings,
+                    text = text,
+                )
+            }
+            if (inPlay != null) {
+                PlayedRound(
+                    title = "${text.round} ${text.n(game.round + 1)}",
+                    result = game.roundWinner?.let { w -> if (w == 0) text.youTookIt else text.tookIt(ui.name(w)) } ?: text.inPlay,
+                    plays = inPlay,
+                    winner = game.roundWinner,
+                    ui = ui,
+                    settings = settings,
+                    text = text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayedRound(
+    title: String,
+    result: String,
+    plays: List<HazariPlay>,
+    winner: Int?,
+    ui: HazariUiState,
+    settings: HazariSettings,
+    text: HazariText,
+) {
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.width(8.dp))
+        Text(result, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+    for ((i, play) in plays.withIndex()) {
+        val won = play.seat == winner
+        val combo = play.strength.combo
+        val spoken = buildString {
+            append(ui.name(play.seat))
+            if (i == 0) append(", ${text.led}")
+            append(": ${comboLabel(combo)}, ${play.cards.joinToString { it.spokenName }}")
+            if (won) append(". ${text.winner}")
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (won) Gold.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.18f))
+                .border(1.dp, if (won) Gold else Color.Transparent, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+                .semantics(mergeDescendants = true) { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    (if (won) "♛ " else "") + ui.name(play.seat),
+                    color = if (won) Gold else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (won) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    comboLabel(combo) + if (i == 0) " · ${text.led}" else "",
+                    color = comboColor(combo),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            val cardW = 34.dp
+            Box(Modifier.width(cardW + cardW * 0.62f * (play.cards.size - 1)).height(cardW * CARD_RATIO)) {
+                play.cards.forEachIndexed { j, card -> HzCard(card, cardW, settings.cardStyle, Modifier.offset(x = cardW * 0.62f * j)) }
             }
         }
     }
