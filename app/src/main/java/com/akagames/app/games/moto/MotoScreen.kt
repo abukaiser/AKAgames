@@ -826,20 +826,14 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
     val running = hud.status == MotoStatus.Running
     val idling = hud.status == MotoStatus.Ready
     if (live != null && sim != null) {
-        val top = sim.spec.topSpeed * 3.6f
-        val gearbox = remember(sim, live) { MotoGearbox(bike.engine(), top, cvt = bike == Bike.Breeze) }
         LaunchedEffect(sim, live, running, idling) {
             live.active = running || idling
             if (!running && !idling) return@LaunchedEffect
-            var last = -1L
             while (true) {
-                val now = withFrameNanos { it }
-                val dt = if (last < 0L) 0f else ((now - last) / 1e9f).coerceIn(0f, 0.1f)
-                last = now
-                val kmh = if (running) sim.kmh else 0f
-                gearbox.update(dt, kmh, running && sim.throttle, running && sim.brake)
-                val wind = (kmh / 260f).coerceIn(0f, 1f)
-                live.set(gearbox.rpm, gearbox.load, wind, sound.level * (if (running) 0.9f else 0.6f))
+                withFrameNanos { it }
+                val g = sim.gearbox
+                val wind = (sim.kmh / 260f).coerceIn(0f, 1f)
+                live.set(g.rpm, g.load, if (running) wind else 0f, sound.level * (if (running) 0.9f else 0.6f))
             }
         }
         return

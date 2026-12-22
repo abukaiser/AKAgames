@@ -59,9 +59,14 @@ class MotoRenderCheck {
             Triple(MotoScene.City, MotoView.Chase, Bike.Nomad),
             Triple(MotoScene.Desert, MotoView.Chase, Bike.Dart),
             Triple(MotoScene.Desert, MotoView.Rider, Bike.Classic),
-        )
-        for ((scene, view, bike) in cases) {
-            val name = "${scene.name.lowercase()}_${view.name.lowercase()}"
+        ).map { (scene, view, bike) -> listOf(scene, view, bike, "${scene.name.lowercase()}_${view.name.lowercase()}") } +
+            // Over the bars on every style: the dashboard and mirrors.
+            listOf(
+                MotoScene.Countryside to Bike.Rookie, MotoScene.City to Bike.Breeze, MotoScene.Desert to Bike.Dart,
+                MotoScene.Countryside to Bike.Nomad, MotoScene.Snow to Bike.Classic, MotoScene.Desert to Bike.Ranger,
+                MotoScene.City to Bike.Raptor, MotoScene.Countryside to Bike.Voyager,
+            ).map { (scene, bike) -> listOf(scene, MotoView.Rider, bike, "rider_${bike.style.name.lowercase()}") }
+        for ((scene, view, bike, name) in cases.map { Quad(it[0] as MotoScene, it[1] as MotoView, it[2] as Bike, it[3] as String) }) {
             if (!RenderCheckKit.wanted(name)) continue
             val mode = if (scene == MotoScene.City) MotoMode.TwoWay else MotoMode.Endless
             val sim = MotoSim(mode, scene, BikeSpec.of(bike), 5)
@@ -84,6 +89,8 @@ class MotoRenderCheck {
             stage.destroy()
         }
     }
+
+    private data class Quad(val scene: MotoScene, val view: MotoView, val bike: Bike, val name: String)
 
     @Test
     fun garage() {

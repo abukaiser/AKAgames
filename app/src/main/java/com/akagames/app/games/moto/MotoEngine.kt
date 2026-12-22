@@ -28,6 +28,9 @@ class MotoGearbox(private val layout: EngineLayout, private val topKmh: Float, p
         private set
     var load = 0f
         private set
+    /** Standing still with the throttle shut: the dashboard shows N. */
+    var neutral = true
+        private set
     /** Seconds left of the pause in the drive while changing up, or of the blip while changing down. */
     private var cut = 0f
     private var blip = 0f
@@ -39,6 +42,7 @@ class MotoGearbox(private val layout: EngineLayout, private val topKmh: Float, p
         val red = layout.redline
         val idle = layout.idle
         val v = (kmh / topKmh).coerceIn(0f, 1.1f)
+        neutral = kmh < 1f && !throttle
         cut = (cut - dt).coerceAtLeast(0f)
         blip = (blip - dt).coerceAtLeast(0f)
         when {

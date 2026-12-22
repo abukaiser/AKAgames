@@ -146,6 +146,9 @@ class MotoSim(
 
     val km get() = s / 1000f
     val kmh get() = speed * 3.6f
+
+    /** The engine's revs and gear, for its sound and the dashboard. */
+    val gearbox = MotoGearbox(spec.bike.engine(), spec.topSpeed * 3.6f, cvt = spec.bike == Bike.Breeze)
     val isOver get() = status == MotoStatus.Crashed || status == MotoStatus.TimeUp
     /** True while riding in an oncoming lane, which doubles the points. */
     val wrongWay get() = mode == MotoMode.TwoWay && d < 0f
@@ -175,6 +178,8 @@ class MotoSim(
             step(h)
             left -= h
         }
+        val riding = status == MotoStatus.Running
+        gearbox.update(dt.coerceAtMost(0.1f), if (riding || status == MotoStatus.Paused) kmh else 0f, riding && throttle, riding && brake)
     }
 
     private fun step(dt: Float) {

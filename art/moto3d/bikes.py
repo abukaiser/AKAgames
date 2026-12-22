@@ -22,12 +22,14 @@ from mathutils import Vector  # noqa: E402
 import common as C  # noqa: E402
 import parts as P  # noqa: E402
 import rider as R  # noqa: E402
+import dash as D  # noqa: E402
 
 
 def palette():
     M = C.standard_mats()
     M["rim"] = C.mat("Rim", (0.05, 0.05, 0.055), metal=0.6, rough=0.35)
     M["gold"] = C.mat("ForkGold", (0.85, 0.6, 0.18), metal=1.0, rough=0.25)
+    M["mirror"] = C.mat("MirrorGlass", (0.05, 0.06, 0.07), metal=1.0, rough=0.05)
     return M
 
 
@@ -41,7 +43,6 @@ def naked(M):
     b += P.fork("Fork", (fy, fr), head, M, gap=0.1)
     b += P.round_lamp("Lamp", 0.62, 0.9, 0.085, M)
     b.append(C.box("LampBracket", (0, 0.55, 0.92), (0.2, 0.05, 0.03), M["dark"]))
-    b += P.dials("Dash", 0.47, 1.06, M, n=1, r=0.06, tilt=50)
     b.append(C.loft("Flyscreen", [(0.6, 0, 1.0, 0.07, 0.006), (0.55, 0, 1.08, 0.08, 0.006), (0.5, 0, 1.12, 0.06, 0.006)], M["paint"], n=10))
     # Trellis frame from the steering head back to the swingarm pivot.
     for sx in (-1, 1):
@@ -88,7 +89,7 @@ def naked(M):
     b.append(P.caliper("CaliperF", fy, fr, fr, 0.09, M))
     b.append(P.caliper("CaliperF2", fy, fr, fr, -0.09, M))
     b.append(P.caliper("CaliperR", ry, rr, rr, -0.1, M, rear=True))
-    b += P.bars("Bars", (0.42, 1.0), (0.32, 0.36, 1.03), M, rise=0.06)
+    b += P.bars("Bars", (0.42, 1.0), (0.32, 0.36, 1.03), M, rise=0.06, mirrors=False)
     wheels = [P.wheel("WheelF", fy, fr, 0.12, M, "cast"), P.wheel("WheelR", ry, rr, 0.18, M, "cast", rear=True)]
     rider = dict(hip=(-0.18, 0.93), lean=40, grip=(0.32, 0.31, 1.03), peg=(-0.2, 0.2, 0.36), knee=0.25, elbow=0.4, head=8)
     return b, wheels, rider
@@ -155,7 +156,6 @@ def sport(M):
         b.append(C.box(f"Lamp{sx}", (sx * 0.075, 0.915, 0.84), (0.08, 0.03, 0.03), M["head"], bevel=0.008, rot=(0, 0, math.radians(sx * -20))))
         b.append(C.loft(f"Winglet{sx}", [(0.62, sx * 0.25, 0.62, 0.008, 0.02), (0.52, sx * 0.3, 0.6, 0.012, 0.05), (0.44, sx * 0.29, 0.58, 0.008, 0.03)], M["trim"], n=8))
     b.append(_tank(M, 0.44, -0.06, 0.98, w=0.2, h=0.1))
-    b += P.tft("Dash", 0.55, 0.96, 0.14, 0.08, M, tilt=50)
     b.append(_seat(M, -0.04, -0.36, 0.83, w=0.13, rise=0.02))
     b.append(C.loft("Tail", [
         (-0.28, 0, 0.82, 0.13, 0.07),
@@ -181,9 +181,6 @@ def sport(M):
     b.append(P.caliper("CaliperF2", fy, fr, fr, -0.09, M))
     b.append(P.caliper("CaliperR", ry, rr, rr, -0.1, M, rear=True))
     b += P.bars("Bars", (0.45, 0.95), (0.4, 0.31, 0.92), M, rise=-0.02, mirrors=False)
-    for sx in (-1, 1):
-        b.append(C.smooth_tube(f"MirrorStem{sx}", [(sx * 0.22, 0.7, 0.86), (sx * 0.27, 0.69, 0.92)], 0.008, M["black"], segs=6))
-        b.append(C.sphere(f"Mirror{sx}", (sx * 0.3, 0.68, 0.94), 0.055, M["paint"], scale=(1.0, 0.35, 0.55), segs=16, rings=8))
     wheels = [P.wheel("WheelF", fy, fr, 0.12, M, "cast"), P.wheel("WheelR", ry, rr, 0.19, M, "cast", rear=True)]
     rider = dict(hip=(-0.18, 0.9), lean=72, grip=(0.4, 0.31, 0.92), peg=(-0.3, 0.2, 0.42), knee=0.3, elbow=0.5, head=38, eye_up=0.4)
     return b, wheels, rider
@@ -199,7 +196,6 @@ def scooter(M):
     b.append(C.box("ShieldBack", (0, 0.45, 0.6), (0.36, 0.03, 0.56), M["trim"], bevel=0.02, rot=(math.radians(-14), 0, 0)))
     b.append(C.loft("Cowl", [(0.6, 0, 1.0, 0.08, 0.06), (0.52, 0, 1.02, 0.2, 0.09), (0.38, 0, 1.02, 0.2, 0.08), (0.3, 0, 1.0, 0.1, 0.05)], M["paint"], n=16))
     b.append(C.box("HeadLamp", (0, 0.62, 1.01), (0.16, 0.02, 0.06), M["head"], bevel=0.02))
-    b += P.dials("Dash", 0.38, 1.08, M, n=1, r=0.06, tilt=55)
     b.append(C.box("Floor", (0, 0.12, 0.3), (0.36, 0.58, 0.04), M["black"], bevel=0.015))
     b.append(C.box("FloorSkirt", (0, 0.12, 0.24), (0.32, 0.56, 0.1), M["paint"], bevel=0.03))
     b.append(C.loft("Tunnel", [(0.4, 0, 0.36, 0.08, 0.08), (0.2, 0, 0.32, 0.06, 0.05)], M["paint"], n=12))
@@ -219,7 +215,7 @@ def scooter(M):
     b += P.exhaust("Exhaust", [(0.05, -0.2, 0.22), (0.1, -0.35, 0.18), (0.14, -0.45, 0.24)], (0.15, -0.45, 0.25), (0.16, -0.72, 0.32), 0.02, M, can_r=0.05, mat=M["dark"], can_mat=M["chrome"])
     b += P.shock("Shock", (0.11, -0.62, 0.58), (0.11, -0.66, 0.25), M)
     b.append(P.caliper("CaliperF", fy, fr, fr, 0.07, M))
-    b += P.bars("Bars", (0.45, 0.98), (0.3, 0.33, 1.0), M, rise=0.0, mirrors=True)
+    b += P.bars("Bars", (0.45, 0.98), (0.3, 0.33, 1.0), M, rise=0.0, mirrors=False)
     wheels = [P.wheel("WheelF", fy, fr, 0.11, M, "scooter"), P.wheel("WheelR", ry, rr, 0.12, M, "scooter", disc=False, rear=True)]
     rider = dict(hip=(-0.25, 0.87), lean=12, grip=(0.3, 0.33, 1.0), peg=(0.06, 0.17, 0.33), knee=0.15, elbow=0.35, head=4)
     return b, wheels, rider
@@ -235,7 +231,6 @@ def cruiser(M):
         b += P.round_lamp(f"Spot{sx}", 0.74, 0.72, 0.045, M, shell=M["chrome"], depth=0.06)
         b[-1].location.x = b[-2].location.x = b[-3].location.x = sx * 0.14
     b.append(C.box("LampBar", (0, 0.72, 0.72), (0.3, 0.02, 0.02), M["chrome"]))
-    b += P.dials("Dash", 0.26, 0.98, M, n=1, r=0.06, tilt=80, housing=M["chrome"])
     b.append(_tank(M, 0.46, -0.04, 0.95, w=0.18, h=0.12))
     b.append(C.loft("Seat", [
         (-0.05, 0, 0.74, 0.1, 0.03, 0.6), (-0.15, 0, 0.7, 0.18, 0.05, 0.6), (-0.32, 0, 0.7, 0.2, 0.06, 0.6),
@@ -256,7 +251,7 @@ def cruiser(M):
     b += P.shock("ShockL", (-0.17, -0.5, 0.62), (-0.17, -0.7, 0.36), M, spring=M["chrome"])
     b += P.swingarm("Swing", (-0.12, 0.32), (ry, rr), M, width=0.15, mat=M["dark"])
     b.append(C.cylinder("Pulley", (-0.12, ry, rr), 0.17, 0.012, M["chrome"], axis="X", segs=32))
-    b += P.bars("Bars", (0.48, 1.02), (0.2, 0.44, 1.1), M, rise=0.14, mirrors=True, mirror_mat=M["chrome"])
+    b += P.bars("Bars", (0.48, 1.02), (0.2, 0.44, 1.1), M, rise=0.14, mirrors=False)
     wheels = [P.wheel("WheelF", fy, fr, 0.12, M, "wire"), P.wheel("WheelR", ry, rr, 0.19, M, "wire", rear=True)]
     rider = dict(hip=(-0.28, 0.79), lean=6, grip=(0.2, 0.44, 1.1), peg=(0.4, 0.26, 0.34), knee=0.25, elbow=0.45, head=0)
     return b, wheels, rider
@@ -270,7 +265,6 @@ def trail(M):
     b += _fender("FrontMud", fy, fr, M, M["paint"], a0=20, a1=120, w=0.07, gap=0.08)
     b.append(C.box("NumberBoard", (0, 0.6, 1.08), (0.24, 0.04, 0.22), M["paint"], bevel=0.03, rot=(math.radians(-20), 0, 0)))
     b.append(C.box("HeadLamp", (0, 0.62, 1.06), (0.1, 0.02, 0.07), M["head"], bevel=0.02, rot=(math.radians(-20), 0, 0)))
-    b += P.tft("Dash", 0.46, 1.2, 0.1, 0.06, M, tilt=55)
     b.append(_tank(M, 0.42, 0.0, 1.06, w=0.17, h=0.1))
     for sx in (-1, 1):
         b.append(C.loft(f"Shroud{sx}", [(0.44, sx * 0.15, 0.95, 0.01, 0.08), (0.3, sx * 0.2, 0.92, 0.04, 0.12), (0.12, sx * 0.17, 0.88, 0.02, 0.1)], M["trim"], n=10))
@@ -290,7 +284,7 @@ def trail(M):
     b += P.pegs("Pegs", (-0.12, 0.18, 0.44), M)
     b.append(P.caliper("CaliperF", fy, fr, fr, 0.08, M))
     b.append(P.caliper("CaliperR", ry, rr, rr, -0.09, M, rear=True))
-    b += P.bars("Bars", (0.42, 1.15), (0.3, 0.4, 1.2), M, rise=0.06, mirrors=True, guards=True)
+    b += P.bars("Bars", (0.42, 1.15), (0.3, 0.4, 1.2), M, rise=0.06, mirrors=False, guards=True)
     wheels = [P.wheel("WheelF", fy, fr, 0.09, M, "knobby"), P.wheel("WheelR", ry, rr, 0.13, M, "knobby", rear=True)]
     rider = dict(hip=(-0.12, 1.02), lean=32, grip=(0.3, 0.4, 1.2), peg=(-0.12, 0.18, 0.44), knee=0.25, elbow=0.45, head=10)
     return b, wheels, rider
@@ -302,7 +296,6 @@ def cafe(M):
     b = []
     b += P.fork("Fork", (fy, fr), head, M, gap=0.1, r=0.021, upside_down=False, color=M["chrome"])
     b += P.round_lamp("Lamp", 0.66, 0.88, 0.09, M, shell=M["chrome"])
-    b += P.dials("Dash", 0.46, 1.03, M, n=2, r=0.045, tilt=55, spread=0.05, housing=M["chrome"])
     b.append(_tank(M, 0.46, -0.16, 1.0, w=0.17, h=0.12))
     b.append(C.loft("TankStripe", [(0.42, 0, 1.0, 0.04, 0.122), (0.1, 0, 1.01, 0.05, 0.123), (-0.1, 0, 0.96, 0.04, 0.115)], M["trim"], n=12))
     b.append(_seat(M, -0.12, -0.46, 0.86, w=0.12, rise=0.0))
@@ -344,7 +337,6 @@ def adventure(M):
     for sx in (-1, 1):
         b.append(C.box(f"Lamp{sx}", (sx * 0.06, 0.78, 1.07), (0.07, 0.02, 0.06), M["head"], bevel=0.02))
     b.append(C.loft("Screen", [(0.74, 0, 1.18, 0.15, 0.008), (0.66, 0, 1.34, 0.17, 0.008), (0.6, 0, 1.44, 0.16, 0.008)], M["glass"], n=12))
-    b += P.tft("Dash", 0.56, 1.2, 0.16, 0.09, M, tilt=55)
     b.append(_tank(M, 0.42, -0.06, 1.06, w=0.24, h=0.13))
     b.append(C.loft("Seat", [(-0.04, 0, 0.94, 0.1, 0.03, 0.6), (-0.14, 0, 0.92, 0.17, 0.05, 0.6), (-0.36, 0, 0.93, 0.16, 0.05, 0.6),
                              (-0.46, 0, 0.99, 0.14, 0.05, 0.6), (-0.66, 0, 1.0, 0.13, 0.05, 0.6), (-0.74, 0, 1.0, 0.08, 0.03, 0.6)], M["seat"], n=16))
@@ -367,7 +359,7 @@ def adventure(M):
     b.append(P.caliper("CaliperF", fy, fr, fr, 0.09, M))
     b.append(P.caliper("CaliperF2", fy, fr, fr, -0.09, M))
     b.append(P.caliper("CaliperR", ry, rr, rr, -0.1, M, rear=True))
-    b += P.bars("Bars", (0.46, 1.16), (0.32, 0.42, 1.2), M, rise=0.06, mirrors=True, guards=True)
+    b += P.bars("Bars", (0.46, 1.16), (0.32, 0.42, 1.2), M, rise=0.06, mirrors=False, guards=True)
     wheels = [P.wheel("WheelF", fy, fr, 0.1, M, "wire"), P.wheel("WheelR", ry, rr, 0.15, M, "wire", rear=True)]
     rider = dict(hip=(-0.16, 1.03), lean=28, grip=(0.32, 0.42, 1.2), peg=(-0.12, 0.2, 0.44), knee=0.28, elbow=0.45, head=8)
     return b, wheels, rider
@@ -384,10 +376,8 @@ def touring(M):
     ], M["paint"], n=22, power=2.4))
     for sx in (-1, 1):
         b.append(C.box(f"Lamp{sx}", (sx * 0.11, 0.97, 0.86), (0.11, 0.03, 0.05), M["head"], bevel=0.015, rot=(0, 0, math.radians(sx * -15))))
-        b.append(C.loft(f"Mirror{sx}", [(0.74, sx * 0.4, 0.96, 0.02, 0.04), (0.68, sx * 0.44, 0.98, 0.06, 0.05), (0.62, sx * 0.43, 0.98, 0.03, 0.03)], M["paint"], n=12))
     b.append(C.loft("Screen", [(0.86, 0, 1.0, 0.18, 0.008), (0.76, 0, 1.18, 0.22, 0.008), (0.68, 0, 1.3, 0.2, 0.008)], M["glass"], n=12))
     b.append(C.box("DashPanel", (0, 0.6, 1.02), (0.36, 0.1, 0.1), M["black"], bevel=0.02, rot=(math.radians(-30), 0, 0)))
-    b += P.dials("Dash", 0.58, 1.07, M, n=2, r=0.05, tilt=55, spread=0.065)
     b.append(_tank(M, 0.44, 0.0, 1.02, w=0.24, h=0.12))
     b.append(C.loft("Seat", [(0.0, 0, 0.84, 0.12, 0.03, 0.6), (-0.12, 0, 0.82, 0.2, 0.06, 0.6), (-0.36, 0, 0.82, 0.2, 0.06, 0.6),
                              (-0.46, 0, 0.9, 0.18, 0.06, 0.6), (-0.7, 0, 0.92, 0.17, 0.06, 0.6), (-0.8, 0, 0.94, 0.12, 0.05, 0.6)], M["seat"], n=16))
@@ -431,6 +421,63 @@ STYLES = {
 }
 
 
+# What the rider sees: the dashboard (a colour screen with its centre, width and height, the rev
+# counter's top and red line in thousands; or a round clock with its radius and top speed), and the
+# right-hand mirror (its glass's centre, half width and height, and the foot of its stem, or None
+# where it sits on the fairing). The left mirror is its reflection.
+COCKPITS = {
+    "Naked": (("tft", (0.47, 1.1), 0.16, 0.08, 12, 10.5), ((0.37, 0.3, 1.2), 0.06, 0.034, (0.24, 0.33, 1.05))),
+    "Scooter": (("tft", (0.42, 1.12), 0.16, 0.08, 10, 9), ((0.36, 0.33, 1.18), 0.058, 0.034, (0.23, 0.34, 1.02))),
+    "Cruiser": (("clock", (0.38, 1.12), 0.072, 180), ((0.41, 0.2, 1.28), 0.06, 0.036, (0.33, 0.22, 1.12))),
+    "Sport": (("tft", (0.55, 1.0), 0.16, 0.08, 15, 14.5), ((0.31, 0.64, 1.0), 0.078, 0.042, (0.2, 0.7, 0.9))),
+    "Trail": (("tft", (0.47, 1.23), 0.13, 0.065, 10, 9), ((0.39, 0.29, 1.38), 0.058, 0.034, (0.29, 0.31, 1.22))),
+    "Cafe": (("clock", (0.47, 1.06), 0.07, 200), ((0.35, 0.34, 1.07), 0.058, 0.034, (0.28, 0.32, 0.93))),
+    "Adventure": (("tft", (0.57, 1.24), 0.18, 0.09, 10, 9.5), ((0.4, 0.31, 1.38), 0.064, 0.036, (0.3, 0.33, 1.22))),
+    "Touring": (("tft", (0.6, 1.1), 0.2, 0.1, 10, 9.5), ((0.43, 0.64, 1.07), 0.095, 0.05, (0.36, 0.7, 0.98))),
+}
+
+
+def cockpit(style, eye, M, accent):
+    """The dashboard and mirrors for [style]: parts for the body, and the objects the game moves."""
+    dash, (mc, hw, hh, foot) = COCKPITS[style]
+    if dash[0] == "tft":
+        _, (y, z), w, h, revs, red = dash
+        body, live = D.tft(style, (0, y, z), w, h, eye, M, revs, red, (0.15, 0.75, 1.0))
+    else:
+        _, (y, z), r, top = dash
+        body, live = D.clock(style, (0, y, z), r, eye, M, top, (0.95, 0.6, 0.2))
+    for sx in (-1, 1):
+        c = (sx * mc[0], mc[1], mc[2])
+        stem = None if foot is None else (sx * foot[0], foot[1], foot[2])
+        parts, e = D.mirror("MirrorR" if sx > 0 else "MirrorL", c, hw, hh, eye, (sx * 0.12, -1, 0), M, stem=stem,
+                            shell=M["paint"] if style in ("Sport", "Touring") else None)
+        body += parts
+        live.append(e)
+    return body, live
+
+
+def riders_from_glb(style):
+    """Without the character pack: the posed rider from the bike's glb as it was last built."""
+    path = os.path.join(C.ASSETS, f"bike_{style.lower()}.glb")
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    keep = {}
+    for o in new:
+        base = o.name.split(".")[0]
+        if base in ("RiderBody", "RiderHead", "RiderArms") and o.type == "MESH":
+            keep[base] = o
+    for o in new:
+        if o not in keep.values():
+            bpy.data.objects.remove(o, do_unlink=True)
+    for name, o in keep.items():
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+        o.name = name
+    return keep["RiderBody"], keep["RiderHead"], keep["RiderArms"]
+
+
 def build(style):
     C.reset()
     M = palette()
@@ -438,14 +485,19 @@ def build(style):
     M["paint"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*paint, 1)
     M["trim"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*trim, 1)
     body_parts, wheels, rider_spec = fn(M)
-    body = C.join("Body", body_parts)
-    rbody, rhead, rarms = R.build(rider_spec, M)
     # Where the camera sits for the view over the bars: behind and above the grips.
     gy, gx, gz = rider_spec["grip"]
+    eye_at = (0, gy - rider_spec.get("eye_back", 0.46), gz + rider_spec.get("eye_up", 0.32))
+    seen, live = cockpit(style, eye_at, M, trim)
+    body = C.join("Body", body_parts + seen)
+    if os.path.exists(os.path.join(C.SRC, "men")):
+        rbody, rhead, rarms = R.build(rider_spec, M)
+    else:
+        rbody, rhead, rarms = riders_from_glb(style)
     eye = bpy.data.objects.new("Eye", None)
-    eye.location = (0, gy - rider_spec.get("eye_back", 0.46), gz + rider_spec.get("eye_up", 0.32))
+    eye.location = eye_at
     bpy.context.scene.collection.objects.link(eye)
-    return [body, rbody, rhead, rarms, eye] + wheels
+    return [body, rbody, rhead, rarms, eye] + wheels + live
 
 
 def main(styles):
