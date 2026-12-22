@@ -370,15 +370,16 @@ internal class MotoRideStage(
             }
             val h = at(sim.s, sim.d) + bikeYaw
             val kick = ((sim.kmh - 80f) / 220f).coerceIn(0f, 1f)
-            // Looking down over the clocks to your hands on the grips, the road filling the top.
-            Mat4.place(m, ex, ey, ez, h, sim.lean * 0.7f, -0.25f)
+            // Sitting tall, looking down over the clocks: they sit low on the screen, under the road
+            // ahead, which fills the rest of it clear of the bike.
+            Mat4.place(m, ex, ey, ez + RIDER_LIFT, h, sim.lean * 0.7f, -0.31f)
             camera.setModelMatrix(m)
             camera.setProjection(58.0 + 7.0 * kick, aspect, 0.03, 3000.0, Camera.Fov.VERTICAL)
             // The mirrors show the road behind, from where they are.
             shown.clear()
             for ((mirror, e) in mirrors) {
                 tm.getWorldTransform(tm.getInstance(e), m3)
-                if (mirror.place(m3, camera, width, height)) shown += mirror.view
+                if (mirror.place(m3, camera, width, height, RIDER_LIFT)) shown += mirror.view
             }
         } else {
             shown.clear()
@@ -389,5 +390,10 @@ internal class MotoRideStage(
             camera.setModelMatrix(m)
             camera.setProjection(46.0, aspect, 0.2, 3000.0, Camera.Fov.VERTICAL)
         }
+    }
+
+    private companion object {
+        /** Metres the rider's eye sits above the model's eye point, so the clocks drop below the road ahead. */
+        const val RIDER_LIFT = 0.25f
     }
 }

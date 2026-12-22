@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import com.akagames.app.sound.HornDuck
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -194,7 +195,7 @@ private fun CityEngineSound(city: CityViewModel, hud: CityHud, sound: GameSound)
         if (running) {
             val throttle = city.sim?.throttle ?: 0f
             val rate = CityViewModel.engineRate(hud.speed, throttle)
-            val level = 0.45f + throttle * 0.45f
+            val level = (0.45f + throttle * 0.45f) * HornDuck.engine()
             if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
             else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
         } else if (stream[0] != 0) {

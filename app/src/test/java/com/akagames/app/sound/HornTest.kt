@@ -53,4 +53,16 @@ class HornTest {
             assertTrue("$h clicks at the join", abs(x[0] - x[x.size - 1]) <= biggestStep * 1.05f)
         }
     }
+
+    @Test
+    fun hornsPlayAtFullVolumeAndTheEngineDropsUnderThem() {
+        for (h in horns + horns.map { it.held() }) assertEquals("$h", 1f, h.gain, 0f)
+        assertEquals(1f, HornDuck.engine(), 0f)
+        HornDuck.sounding = true
+        try {
+            assertTrue(HornDuck.engine() < 0.5f)
+        } finally {
+            HornDuck.sounding = false
+        }
+    }
 }

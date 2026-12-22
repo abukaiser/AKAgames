@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import com.akagames.app.sound.HornDuck
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import com.akagames.app.games.racer.city.CityCar
 import com.akagames.app.sound.Sfx
 import com.akagames.app.ui.GameSound
 import kotlinx.coroutines.Job
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,6 +89,7 @@ internal fun rememberHorn(sound: GameSound, horn: () -> Sfx?, honk: () -> Unit):
                 job = scope.launch {
                     val sfx = currentHorn()?.held() ?: return@launch
                     currentHonk()
+                    HornDuck.sounding = true
                     val stream = sound.loop(sfx, 0f, 1f)
                     try {
                         val start = System.nanoTime()
@@ -100,6 +103,8 @@ internal fun rememberHorn(sound: GameSound, horn: () -> Sfx?, honk: () -> Unit):
                         for (k in FADE_STEPS - 1 downTo 0) { sound.adjustLoop(stream, sfx, k.toFloat() / FADE_STEPS, 1f); delay(FADE_STEP_MS) }
                     } finally {
                         sound.stopLoop(stream)
+                        // Only the latest blast lets the engine back up (a new press may have taken over).
+                        if (job === coroutineContext[Job]) HornDuck.sounding = false
                     }
                 }
             }

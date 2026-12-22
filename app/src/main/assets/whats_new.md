@@ -1,3 +1,8 @@
+## 1.1.66
+- A clear view of the road. In Moto Rush you now sit taller over the bars, so the clocks and mirrors sit low on the screen instead of across the road ahead, and the mirrors are tipped to match. In Highway Dash the cockpit is lower and slimmer: thinner windscreen pillars, and the dashboard, dials and steering wheel set lower, so more of the windscreen shows the road.
+- Messages such as HIGH SPEED, ONCOMING, CLOSE PASS, points and knocks now appear small at the top of the screen, between the buttons, rather than over the middle of the road.
+- The horn is much louder: it plays at full volume, and while it sounds the engine drops back so the horn cuts right through it, then the engine comes back up when you let go.
+
 ## 1.1.65
 - Hold the horn button and the horn keeps sounding until you let go, like a real one; a quick tap still gives a short toot. A long blast also keeps clearing the way: about once a second, the next car in front moves aside.
 

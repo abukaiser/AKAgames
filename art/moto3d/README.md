@@ -115,3 +115,7 @@ The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pa
 further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,
 `into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on; City Missions'
 are `day_chase.ppm`, `night_cockpit.ppm`, `park_chase.ppm`, `tour_chase.ppm`, `showcase.ppm`, `garage_gt.ppm` and so on.
+
+The rider view sits the camera `RIDER_LIFT` (0.25 m) above the bike's `Eye` node and tips the mirrors
+to match (`Mirror.place(..., eyeAbove)`), so the clocks sit low on the screen and the road ahead is
+clear. The car cockpit keeps its binnacle, dash top and wheel low for the same reason.

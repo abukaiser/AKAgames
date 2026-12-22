@@ -43,9 +43,11 @@ internal class Mirror(private val engine: Engine, scene: Scene, like: View) {
     /**
      * Places the mirror whose glass has the world transform [glass] (column-major), seen through
      * [main] on a [width] by [height] screen. Returns false if it is not in sight, when it should
-     * not be drawn this frame.
+     * not be drawn this frame. [eyeAbove] is how far the eye is above where the mirror is aimed
+     * at, in metres: the reflection is taken from that lower point, as if the mirror were tipped up
+     * for a rider sitting tall, so it still shows the road behind rather than the tarmac close by.
      */
-    fun place(glass: FloatArray, main: Camera, width: Int, height: Int): Boolean {
+    fun place(glass: FloatArray, main: Camera, width: Int, height: Int, eyeAbove: Float = 0f): Boolean {
         val cx = glass[12].toDouble(); val cy = glass[13].toDouble(); val cz = glass[14].toDouble()
         val ax = glass[0].toDouble(); val ay = glass[1].toDouble(); val az = glass[2].toDouble()
         val bx = glass[4].toDouble(); val by = glass[5].toDouble(); val bz = glass[6].toDouble()
@@ -54,7 +56,7 @@ internal class Mirror(private val engine: Engine, scene: Scene, like: View) {
         if (nl < 1e-6) return false
         nx /= nl; ny /= nl; nz /= nl
         main.getModelMatrix(model)
-        val ex = model[12]; val ey = model[13]; val ez = model[14]
+        val ex = model[12]; val ey = model[13] - eyeAbove; val ez = model[14]
         // How far in front of the glass the eye is: behind it, the mirror is not seen.
         val d = (ex - cx) * nx + (ey - cy) * ny + (ez - cz) * nz
         if (d <= 0.01) return false
