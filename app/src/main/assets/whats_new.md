@@ -1,3 +1,7 @@
+## 1.1.64
+- The horn now clears the way. In Highway Run and Moto Rush, honk at the car in front and it signals and pulls into a free lane beside it, the one away from you if both are free. It won't move if it's boxed in, and it never pulls into oncoming traffic or closes off the road.
+- In City Missions, where each street has one lane each way, the car in front pulls onto the shoulder and slows right down for a few seconds so you can get by, then goes back into its lane before the next crossing.
+
 ## 1.1.63
 - Moto Rush: a new view over the bars. You see your own gloved hands on the grips, and each bike has a proper instrument cluster: twin round clocks (rev counter and speedometer, with the speed and gear in their windows) on the sports bikes, the café racer, the adventure bike and the tourer, an orange backlit screen on the naked bikes, and a big chrome speedometer on the cruiser. The camera sits lower and closer, so the clocks, bars and mirrors fill the bottom of the screen.
 - Moto Rush: real sound effects instead of the old game beeps: cars whooshing past, drivers sounding their horns as you cut by, tyres squealing when you brake hard at speed, a body-panel thud when you clip a car, a full crash of metal and glass scraping down the road, the gearbox's clunk as you set off and a dashboard chime at each checkpoint and every kilometre.

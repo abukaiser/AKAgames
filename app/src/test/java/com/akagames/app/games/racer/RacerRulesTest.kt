@@ -355,4 +355,33 @@ class RacerRulesTest {
         assertEquals("Best: One-way 10 · Two-way 30", HighwayDashGame.bestSummary(mapOf("racer" to 10, "racer_twoway" to 30)))
         assertEquals("2.5 km", formatKm(2.46f))
     }
+
+    @Test fun `the horn moves the car in front aside, if there is room`() {
+        val s0 = quiet()
+        val lane = RacerRules.laneOf(s0.playerX)
+        val front = Vehicle(1, VehicleKind.Car, lane, RacerRules.laneCenter(lane), s0.playerY - 80f, s0.speed, oncoming = false, color = 0)
+        val honked = RacerRules.honk(s0.copy(vehicles = listOf(front)))
+        val moving = honked.vehicles.single()
+        assertTrue(moving.yielding)
+        assertTrue(abs(moving.targetLane - lane) == 1)
+        val after = run(honked, 1f).vehicles.single()
+        assertEquals(moving.targetLane, after.lane)
+        assertTrue(abs(after.x - s0.playerX) >= (VehicleKind.Car.width + RacerRules.PLAYER_WIDTH) / 2)
+        assertFalse(after.yielding)
+
+        // Hemmed in on both sides, or too far ahead to hear, it stays put.
+        val boxed = s0.copy(vehicles = listOf(front) + listOf(lane - 1, lane + 1).mapIndexed { k, l ->
+            Vehicle(2 + k, VehicleKind.Car, l, RacerRules.laneCenter(l), front.y, s0.speed, oncoming = false, color = 0)
+        })
+        assertEquals(boxed, RacerRules.honk(boxed))
+        val far = s0.copy(vehicles = listOf(front.copy(y = s0.playerY - RacerRules.HORN_REACH - 20f)))
+        assertEquals(far, RacerRules.honk(far))
+
+        // On a two-way road it never pulls into the oncoming lanes.
+        val two = quiet(running(RoadMode.TwoWay))
+        val l2 = RacerRules.laneOf(two.playerX)
+        val v2 = front.copy(lane = l2, x = RacerRules.laneCenter(l2), y = two.playerY - 80f)
+        val target = RacerRules.honk(two.copy(vehicles = listOf(v2))).vehicles.single().targetLane
+        assertTrue(target in RacerRules.sameDirectionLanes(RoadMode.TwoWay) || target == -1)
+    }
 }

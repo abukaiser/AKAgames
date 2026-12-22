@@ -344,4 +344,20 @@ class MotoSimTest {
         assertEquals("moto", MotoRushGame.recordId(MotoMode.Endless))
         assertEquals(3, MotoMode.entries.map { MotoRushGame.recordId(it) }.toSet().size)
     }
+
+    @Test
+    fun theHornMovesTheCarInFrontAside() {
+        val m = riding()
+        val car = m.place(MotoVehicle.Saloon, lane = 2, s = m.s + 30f, speed = 30f)
+        assertSame(car, m.honk())
+        assertTrue(car.yielding)
+        m.run(1.5f)
+        assertTrue(car.lane != 2)
+        assertTrue(abs(car.d - m.d) > car.kind.width / 2 + 0.5f)
+        assertFalse(car.yielding)
+        // Nobody to hear it this far ahead.
+        m.clearRoad()
+        m.place(MotoVehicle.Saloon, lane = MotoSim.laneOf(m.d), s = m.s + MotoSim.HORN_REACH + 20f, speed = 30f)
+        assertNull(m.honk())
+    }
 }

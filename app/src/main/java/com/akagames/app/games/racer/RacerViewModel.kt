@@ -98,6 +98,11 @@ class RacerViewModel(
         _state.update { it.copy(game = RacerRules.steer(it.game, dx)) }
     }
 
+    /** The horn: the vehicle in front moves aside if it can. */
+    fun honk() {
+        _state.update { it.copy(game = RacerRules.honk(it.game)) }
+    }
+
     fun brake(on: Boolean) {
         _state.update { it.copy(game = RacerRules.brake(it.game, on)) }
     }
