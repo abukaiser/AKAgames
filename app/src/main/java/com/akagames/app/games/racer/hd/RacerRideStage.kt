@@ -258,9 +258,9 @@ internal class RacerRideStage(
             }
             val h = at(sp, playerD) + yaw + spin()
             // Looking a little down, so the bonnet, the top of the wheel and the dials are in view.
-            Mat4.place(m, m2[12] + jx, -m2[14], m2[13] + jz, h, state.lean * 0.035f, -0.12f)
+            Mat4.place(m, m2[12] + jx, -m2[14], m2[13] + jz, h, state.lean * 0.035f, -0.19f)
             camera.setModelMatrix(m)
-            camera.setProjection(52.0 + 5.0 * kick, aspect, 0.05, 3000.0, Camera.Fov.VERTICAL)
+            camera.setProjection(56.0 + 5.0 * kick, aspect, 0.03, 3000.0, Camera.Fov.VERTICAL)
             // The mirrors show the road behind, from where they are.
             shown.clear()
             for ((mirror, e) in mirrors) {

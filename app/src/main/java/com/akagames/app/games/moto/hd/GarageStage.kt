@@ -74,8 +74,8 @@ internal class GarageStage(context: Context, private val bikeNow: () -> Bike) : 
             kit.unload(old)
         }
         val a = kit.load("bike_${bike.style.name.lowercase()}.glb")
-        // Over-the-bars hands are part of the rider; the head and body show here too.
-        scene.addEntities(a.entities)
+        // The rider sits on the bike here; the hands seen only over the bars stay out.
+        scene.addEntities(a.entities.filter { a.getName(it) != "Hands" }.toIntArray())
         paint(a, bike)
         asset = a
         shownBike = bike

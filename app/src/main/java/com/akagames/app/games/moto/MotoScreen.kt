@@ -212,7 +212,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
     LaunchedEffect(riding, prefs != null) { if (riding && vm.sim == null && prefs != null) vm.load(settings.mode, settings.scene) }
     val active = riding && (hud.status == MotoStatus.Running || hud.status == MotoStatus.Paused)
     if (riding) {
-        MotoSoundEffects(hud, sound, haptics)
+        MotoSoundEffects(hud, sound, haptics) { vm.sim?.brake == true }
         MotoEngineSound(vm, hud, sound)
     }
     val tilt = settings.controls == MotoControls.Tilt && tiltAvailable
@@ -798,16 +798,28 @@ private fun OverPanel(hud: MotoHud, sim: MotoSim?, accent: Color, onAgain: () ->
 // ---------------------------------------------------------------- sound, tilt and settings
 
 @Composable
-private fun MotoSoundEffects(hud: MotoHud, sound: GameSound, haptics: GameHaptics) {
+private fun MotoSoundEffects(hud: MotoHud, sound: GameSound, haptics: GameHaptics, braking: () -> Boolean) {
     val last = remember { arrayOfNulls<MotoHud>(1) }
+    val wasBraking = remember { booleanArrayOf(false) }
     SideEffect {
         val before = last[0]
         last[0] = hud
         if (before == null) return@SideEffect
-        if (before.status == MotoStatus.Ready && hud.status == MotoStatus.Running) sound.play(Sfx.Wave)
-        if (hud.popupId > before.popupId && hud.status == MotoStatus.Running) sound.play(if (hud.popup?.startsWith("CHECKPOINT") == true) Sfx.PowerUp else Sfx.CloseCall)
-        if (hud.metres / 1000 > before.metres / 1000 && hud.status == MotoStatus.Running && hud.metres > 500) sound.play(Sfx.LevelUp)
-        if (hud.knocks > before.knocks && hud.status == MotoStatus.Running) { sound.play(Sfx.PlayerHit); haptics.tick() }
+        if (before.status == MotoStatus.Ready && hud.status == MotoStatus.Running) sound.play(Sfx.Clunk)
+        if (hud.popupId > before.popupId && hud.status == MotoStatus.Running) {
+            if (hud.popup?.startsWith("CHECKPOINT") == true) sound.play(Sfx.Chime)
+            else {
+                // A car whooshing past, and now and then its driver leaning on the horn.
+                sound.play(Sfx.CloseCall)
+                if (hud.nearMisses % 3 == 1) sound.play(Sfx.Horn)
+            }
+        }
+        if (hud.metres / 1000 > before.metres / 1000 && hud.status == MotoStatus.Running && hud.metres > 500) sound.play(Sfx.Chime)
+        if (hud.knocks > before.knocks && hud.status == MotoStatus.Running) { sound.play(Sfx.Bump); haptics.tick() }
+        // The tyres squeal when you grab the brake hard at speed.
+        val brake = braking() && hud.status == MotoStatus.Running
+        if (brake && !wasBraking[0] && hud.kmh > 70) sound.play(Sfx.Skid)
+        wasBraking[0] = brake
         if (hud.status == MotoStatus.Crashed && before.status != MotoStatus.Crashed) { sound.play(Sfx.Crash); haptics.tick() }
         if (hud.status == MotoStatus.TimeUp && before.status != MotoStatus.TimeUp) sound.play(Sfx.GameOver)
     }

@@ -60,11 +60,11 @@ def main(path, out, view="front34", res=(int(os.environ.get("PW", 900)), int(os.
     }
     if view == "rider":
         for o in meshes:
-            if o.name.startswith(("RiderHead", "RiderBody")):
+            if o.name.startswith(("RiderHead", "RiderBody")) or (os.environ.get("NOBODY") and o.name.startswith("Car")):
                 o.hide_render = True
         eye = [o for o in sc.objects if o.name.startswith("Eye")][0]
         co.location = eye.matrix_world.translation
-        target = co.location + Vector((0, 2.0, -0.3))
+        target = co.location + Vector((0, 2.0, float(os.environ.get("PITCH", -0.3))))
         cam.lens = 19
     else:
         co.location = center + eyes[view]

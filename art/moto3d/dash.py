@@ -39,7 +39,19 @@ def _font(size, light=False):
     return ImageFont.truetype(FONT_LIGHT if light else FONT, size)
 
 
-def glyph_picture():
+def lcd_tint(im, lcd):
+    """A backlit LCD: the bright marks of [im] go dark on a [lcd] = (back, ink) glow."""
+    if lcd is None:
+        return im
+    back, ink = lcd
+    g = im.convert("L").point(lambda v: min(255, int(v * 1.6)))
+    from PIL import Image
+    a = Image.new("RGB", im.size, back)
+    b = Image.new("RGB", im.size, ink)
+    return Image.composite(b, a, g)
+
+
+def glyph_picture(lcd=None):
     """The digits and letters the dashboard shows, side by side, white on the screen's black."""
     from PIL import Image, ImageDraw
     os.makedirs(TMP, exist_ok=True)
@@ -52,12 +64,12 @@ def glyph_picture():
         x = k * cw + (cw - (b[2] - b[0])) / 2 - b[0]
         y = (ch - (b[3] - b[1])) / 2 - b[1]
         d.text((x, y), g, font=f, fill=(244, 248, 255))
-    path = os.path.join(TMP, "glyphs.png")
-    im.save(path)
+    path = os.path.join(TMP, "glyphs.png" if lcd is None else "glyphs_lcd.png")
+    lcd_tint(im, lcd).save(path)
     return path
 
 
-def screen_picture(name, revs, red, accent):
+def screen_picture(name, revs, red, accent, lcd=None):
     """A colour screen: a rev bar across the top marked to [revs] thousand, red from [red], the speed big, the gear on the right."""
     from PIL import Image, ImageDraw
     os.makedirs(TMP, exist_ok=True)
@@ -104,7 +116,49 @@ def screen_picture(name, revs, red, accent):
         x = (0.24 + k * 0.05) * W * S
         d.ellipse([x - 5 * S, 0.34 * H * S - 5 * S, x + 5 * S, 0.34 * H * S + 5 * S], fill=col)
     path = os.path.join(TMP, f"{name}.png")
-    im.resize((W, H), Image.LANCZOS).save(path)
+    lcd_tint(im.resize((W, H), Image.LANCZOS), lcd).save(path)
+    return path
+
+
+def dial_picture(name, top, step, label, face, ink, accent, red=None, window=True):
+    """
+    A round dial to [top] in steps of [step], numbered every other step, sweeping 270 degrees as
+    the needles do, the red zone from [red], [label] in the middle and a dark window low down where
+    the game puts digits.
+    """
+    from PIL import Image, ImageDraw
+    os.makedirs(TMP, exist_ok=True)
+    W, S = 512, 2
+    R = W * S / 2
+    im = Image.new("RGB", (W * S, W * S), (10, 10, 12))
+    d = ImageDraw.Draw(im)
+    d.ellipse([0, 0, W * S, W * S], fill=face)
+
+    def at(r, a):
+        t = math.radians(a)
+        return R + r * math.sin(t), R - r * math.cos(t)
+
+    n = int(round(top / step))
+    if red is not None:
+        a0 = -135 + 270 * red / top
+        d.arc([R * 0.1, R * 0.1, R * 1.9, R * 1.9], a0 - 90, 135 - 90, fill=(225, 40, 30), width=int(R * 0.09))
+    for k in range(n * 2 + 1):
+        v = top * k / (n * 2)
+        a = -135 + 270 * k / (n * 2)
+        major = k % 2 == 0
+        hot = red is not None and v >= red
+        col = (255, 70, 55) if hot else ink
+        d.line([at(R * (0.76 if major else 0.83), a), at(R * 0.92, a)], fill=col, width=(7 if major else 3) * S)
+        if major and (n <= 12 or (k // 2) % 2 == 0):
+            d.text(at(R * 0.6, a), str(int(round(v))), font=_font(int(R * 0.15)), fill=col, anchor="mm")
+    d.text((R, R - R * 0.3), label, font=_font(int(R * 0.09), light=True), fill=accent, anchor="mm")
+    if window:
+        wh, ww = R * 0.17, R * 0.36
+        cy = R + R * 0.5
+        d.rounded_rectangle([R - ww - 6 * S, cy - wh - 6 * S, R + ww + 6 * S, cy + wh + 6 * S], radius=8 * S, fill=(40, 40, 44))
+        d.rectangle([R - ww, cy - wh, R + ww, cy + wh], fill=BG)
+    path = os.path.join(TMP, f"{name}.png")
+    im.resize((W, W), Image.LANCZOS).save(path)
     return path
 
 
@@ -190,23 +244,23 @@ def flat(name, x0, x1, z0, z1, material, uv=(0, 0, 1, 1)):
     return C.obj_from_bmesh(name, bm, material, smooth=False)
 
 
-def _digits(prefix, chars, cx, cz, h, center, right, up, n, glyphs, out):
+def _digits(prefix, chars, cx, cz, h, center, right, up, n, glyphs, out, lift=0.0015):
     """One quad per character at a place on the screen, for the game to show one at a time."""
     w = h * DIGIT_ASPECT
     for ch in chars:
         k = GLYPHS.index(ch)
         q = flat(f"{prefix}{ch}", -w / 2, w / 2, -h / 2, h / 2, glyphs, uv=(k / len(GLYPHS), 0, (k + 1) / len(GLYPHS), 1))
-        p = Vector(center) + right * cx + up * cz + n * 0.0015
+        p = Vector(center) + right * cx + up * cz + n * lift
         out.append(placed(q, p, right, up, n))
 
 
-def tft(style, center, w, h, eye, M, revs, red, accent):
+def tft(style, center, w, h, eye, M, revs, red, accent, lcd=None):
     """A colour screen in a case, turned to the rider; returns (parts for the body, the game's live objects)."""
     right, up, n = facing(center, eye)
     c = Vector(center)
     accent255 = tuple(int(x * 255) for x in accent)
-    screen = screen_mat(f"Screen{style}", screen_picture(f"screen_{style}", revs, red, accent255), 1.4)
-    glyphs = M.get("glyphs") or screen_mat("DashGlyphs", glyph_picture(), 1.4)
+    screen = screen_mat(f"Screen{style}", screen_picture(f"screen_{style}", revs, red, accent255, lcd), 1.4)
+    glyphs = M.get("glyphs") or screen_mat("DashGlyphs", glyph_picture(lcd), 1.4)
     M["glyphs"] = glyphs
     body = []
     case = C.box("DashCase", (0, 0, 0), (w + 0.03, 0.035, h + 0.03), M["black"], bevel=0.008)
@@ -218,7 +272,11 @@ def tft(style, center, w, h, eye, M, revs, red, accent):
     body.append(placed(hood, c + up * (h / 2 + 0.014) + n * 0.012, right, up, n))
     live = [screen_ob]
     # The rev bar, from its left end.
-    bar = C.mat("DashRev", accent, rough=0.3, emit=accent, strength=0.9)
+    if lcd is not None:
+        ink = tuple(x / 255 for x in lcd[1])
+        bar = C.mat("DashRev", ink, rough=0.5)
+    else:
+        bar = C.mat("DashRev", accent, rough=0.3, emit=accent, strength=0.9)
     rv0, rv1 = REV_V
     rz0, rz1 = (0.5 - rv1) * h, (0.5 - rv0) * h
     rlen = (REV_U[1] - REV_U[0]) * w
@@ -293,3 +351,100 @@ def mirror(name, center, half_w, half_h, eye, look, M, stem=None, shell=None):
     ))
     bpy.context.scene.collection.objects.link(e)
     return parts, e
+
+
+def _disc(name, c, r, material, right, up, n):
+    """A flat round face of radius [r] at [c] facing the rider, its picture mapped across it."""
+    disc = C.cylinder(name, (0, 0, 0), r, 0.002, material, axis="Y", segs=40)
+    me = disc.data
+    uvl = me.uv_layers.new()
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            uvl.data[li].uv = (0.5 + v.x / (2 * r), 0.5 + v.z / (2 * r))
+    return placed(disc, c, right, up, n)
+
+
+def twin(style, center, w, eye, M, revs, red, top, chrome=False, cream=False):
+    """
+    Two round clocks side by side in a black case under a little hood, as on most big bikes: the rev
+    counter on the left (needle NeedleRev, the speed in digits in its window) and the speedometer on
+    the right (needle Needle, the gear in its window), with warning lamps between.
+    """
+    right, up, n = facing(center, eye)
+    c = Vector(center)
+    r = w * 0.235
+    dx = w * 0.255
+    glyphs = M.get("glyphs") or screen_mat("DashGlyphs", glyph_picture(), 1.4)
+    M["glyphs"] = glyphs
+    face = (232, 226, 208) if cream else (16, 17, 20)
+    ink = (24, 22, 20) if cream else (242, 242, 238)
+    accent = (190, 60, 30) if cream else (255, 140, 40)
+    tacho = screen_mat(f"Tacho{style}", dial_picture(f"tacho_{style}", revs, 1, "x1000 r/min", face, ink, accent, red=red), 1.1)
+    speedo = screen_mat(f"Speedo{style}", dial_picture(f"speedo_{style}", top, 20, "km/h", face, ink, accent), 1.1)
+    rim = M["chrome"] if chrome else C.mat("DashAlu", (0.55, 0.56, 0.6), metal=1.0, rough=0.3)
+    body = []
+    # The case behind both clocks, and a hood over them.
+    case = C.box("DashCase", (0, 0, 0), (w + 0.04, 0.06, 2 * r + 0.035), M["black"], bevel=0.02)
+    body.append(placed(case, c - n * 0.032, right, up, n))
+    hood = C.box("DashHood", (0, 0, 0), (w + 0.03, 0.07, 0.012), M["black"], bevel=0.005)
+    body.append(placed(hood, c + up * (r + 0.02) + n * 0.01, right, up, n))
+    live = []
+    needle_mat = C.mat("Needle", (1.0, 0.32, 0.08), rough=0.3, emit=(1.0, 0.32, 0.08), strength=2.5)
+    for k, (pic, name) in enumerate(((tacho, "NeedleRev"), (speedo, "Needle"))):
+        sx = -1 if k == 0 else 1
+        dc = c + right * (sx * dx)
+        cup = C.cylinder(f"Cup{k}", (0, 0, 0), r * 1.1, 0.04, M["black"], axis="Y", segs=40)
+        body.append(placed(cup, dc - n * 0.026, right, up, n))
+        bezel = C.cylinder(f"Bezel{k}", (0, 0, 0), r * 1.06, 0.008, rim, axis="Y", segs=40)
+        body.append(placed(bezel, dc - n * 0.0035, right, up, n))
+        live.append(_disc(f"Face{style}{k}", dc + n * 0.0015, r, pic, right, up, n))
+        nd = flat(name, -0.0032, 0.0032, -r * 0.14, r * 0.84, needle_mat)
+        live.append(placed(nd, dc + n * 0.0045, right, up, n))
+        body.append(placed(C.cylinder(f"Hub{k}", (0, 0, 0), r * 0.09, 0.01, M["black"], axis="Y", segs=16), dc + n * 0.006, right, up, n))
+    # Digits in the windows: the speed in the rev counter, the gear in the speedometer.
+    dh = r * 0.27
+    tc = (-dx, -r * 0.5)
+    for k in range(3):
+        _digits(f"Spd{k}", "0123456789", tc[0] + (k - 1) * dh * DIGIT_ASPECT * 1.08, tc[1], dh, c, right, up, n, glyphs, live, lift=0.0035)
+    _digits("Gear", "N123456D", dx, -r * 0.5, dh, c, right, up, n, glyphs, live, lift=0.0035)
+    # Warning lamps down the middle: neutral, high beam, indicators.
+    for k, col in enumerate(((0.1, 0.9, 0.3), (0.2, 0.5, 1.0), (1.0, 0.6, 0.1))):
+        lamp = C.mat(f"Lamp{k}", col, emit=col, strength=0.8 if k == 0 else 0.15)
+        body.append(placed(C.cylinder(f"Tell{k}", (0, 0, 0), w * 0.016, 0.004, lamp, axis="Y", segs=10), c + up * (r * 0.5 - k * r * 0.42) + n * 0.002, right, up, n))
+    return body, live
+
+
+def gloves(name, grip, M, sleeve, armour):
+    """
+    The rider's gloved hands round the grips and their forearms back towards the elbows: what you
+    see of yourself over the bars.
+    """
+    gy, gx, gz = grip
+    leather = C.mat("Glove", (0.035, 0.035, 0.04), rough=0.6)
+    palm = C.mat("GlovePalm", (0.16, 0.16, 0.17), rough=0.8)
+    parts = []
+    for sx in (-1, 1):
+        x0 = sx * (gx - 0.045)
+        # The back of the hand, over the grip, and the knuckle armour on it.
+        parts.append(C.sphere(f"Hand{sx}", (x0, gy - 0.028, gz + 0.03), 0.05, leather, scale=(1.0, 1.05, 0.62), segs=18, rings=10))
+        parts.append(C.box(f"Knuckle{sx}", (x0, gy - 0.004, gz + 0.052), (0.085, 0.035, 0.016), armour, bevel=0.007, rot=(math.radians(-30), 0, 0)))
+        # Four fingers curled round the front of the grip.
+        for f in range(4):
+            fx = x0 + sx * (-0.033 + f * 0.022)
+            r = 0.031
+            pts = []
+            for a in (110, 70, 30, -10, -50, -80):
+                t = math.radians(a)
+                pts.append((fx, gy + r * math.cos(t) * 0.95, gz + r * math.sin(t)))
+            parts.append(C.smooth_tube(f"Finger{sx}{f}", pts, 0.0105, leather, segs=8))
+        # The thumb under the grip, on the inside.
+        parts.append(C.smooth_tube(f"Thumb{sx}", [(x0 - sx * 0.035, gy - 0.035, gz + 0.01), (x0 - sx * 0.05, gy - 0.005, gz - 0.02), (x0 - sx * 0.035, gy + 0.02, gz - 0.025)], 0.012, palm, segs=8))
+        # The gauntlet and the sleeve, back to the elbow.
+        wrist = Vector((x0 + sx * 0.012, gy - 0.075, gz + 0.02))
+        elbow = Vector((sx * (gx + 0.06), gy - 0.5, gz - 0.16))
+        cuff = wrist.lerp(elbow, 0.22)
+        parts.append(C.smooth_tube(f"Gauntlet{sx}", [wrist, wrist.lerp(cuff, 0.5), cuff], 0.042, leather, segs=14))
+        parts.append(C.smooth_tube(f"Sleeve{sx}", [cuff - (cuff - wrist).normalized() * 0.02, cuff.lerp(elbow, 0.5), elbow], 0.056, sleeve, segs=14))
+        parts.append(C.smooth_tube(f"Stripe{sx}", [cuff.lerp(elbow, 0.1) + Vector((sx * 0.012, 0, 0.05)), cuff.lerp(elbow, 0.9) + Vector((sx * 0.012, 0, 0.052))], 0.012, armour, segs=8))
+    return C.join(name, parts)

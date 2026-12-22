@@ -86,6 +86,8 @@ internal class MotoRideStage(
     private val dashRest = HashMap<Int, FloatArray>()
     private var rev = 0
     private var needle = 0
+    private var revNeedle = 0
+    private var hands = 0
     private val speedDigits = Array(3) { IntArray(10) }
     private val gears = HashMap<Char, Int>()
     private val dashShown = HashSet<Int>()
@@ -121,7 +123,9 @@ internal class MotoRideStage(
         fun named(name: String): Int = bikeAsset.getFirstEntityByName(name)
         rev = named("Rev")
         needle = named("Needle")
-        for (e in listOf(rev, needle)) if (e != 0) dashRest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
+        revNeedle = named("NeedleRev")
+        hands = named("Hands")
+        for (e in listOf(rev, needle, revNeedle)) if (e != 0) dashRest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
         for (k in 0 until 3) for (d in 0..9) speedDigits[k][d] = named("Spd$k$d")
         for (c in "N123456D") named("Gear$c").let { if (it != 0) gears[c] = it }
         for (k in 0 until 3) for (e in speedDigits[k]) if (e != 0) scene.remove(e)
@@ -263,6 +267,10 @@ internal class MotoRideStage(
             val hide = rider || (thrown && name == "RiderArms")
             if (hide) scene.remove(e) else if (!scene.hasEntity(e)) scene.addEntity(e)
         }
+        // Over the bars you see your own gloved hands on the grips instead.
+        if (hands != 0) {
+            if (rider) { if (!scene.hasEntity(hands)) scene.addEntity(hands) } else scene.remove(hands)
+        }
         tailLamp?.let {
             if (crashed) it.emissive(0f, 0f, 0f) else if (sim.brake) it.emissive(6f, 0.3f, 0.2f) else it.emissive(1.2f, 0.05f, 0.04f)
         }
@@ -270,7 +278,7 @@ internal class MotoRideStage(
         val flash = sim.shielded && ((sim.hitAge * 8f).toInt() % 2 == 1)
         val hideBike = flash && viewMode == MotoView.Chase
         for (e in bikeAsset.renderableEntities) {
-            if (hideBike) scene.remove(e) else if (!scene.hasEntity(e) && e !in dashHidden() && !riderHidden(e)) scene.addEntity(e)
+            if (hideBike) scene.remove(e) else if (!scene.hasEntity(e) && e !in dashHidden() && !riderHidden(e) && !(e == hands && (viewMode != MotoView.Rider || crashed))) scene.addEntity(e)
         }
         updateDash(dt)
     }
@@ -305,11 +313,22 @@ internal class MotoRideStage(
             tm.setTransform(tm.getInstance(rev), m)
         }
         dashRest[needle]?.let { rest ->
-            val clockTop = if (bike.style == BikeStyle.Cafe) 200f else 180f
+            val clockTop = when (bike.style) {
+                BikeStyle.Sport -> 300f
+                BikeStyle.Cafe -> 200f
+                BikeStyle.Touring, BikeStyle.Adventure -> 240f
+                else -> 180f
+            }
             val a = -(-135f + 270f * (shownKmh / clockTop).coerceIn(0f, 1.02f)) * (PI.toFloat() / 180f)
             Mat4.spinZ(m2, a)
             Mat4.multiply(m, rest, m2)
             tm.setTransform(tm.getInstance(needle), m)
+        }
+        dashRest[revNeedle]?.let { rest ->
+            val a = -(-135f + 270f * shownRevs.coerceIn(0f, 1.02f)) * (PI.toFloat() / 180f)
+            Mat4.spinZ(m2, a)
+            Mat4.multiply(m, rest, m2)
+            tm.setTransform(tm.getInstance(revNeedle), m)
         }
         val want = HashSet<Int>()
         if (viewMode == MotoView.Rider && !crashed) {
@@ -351,9 +370,10 @@ internal class MotoRideStage(
             }
             val h = at(sim.s, sim.d) + bikeYaw
             val kick = ((sim.kmh - 80f) / 220f).coerceIn(0f, 1f)
-            Mat4.place(m, ex, ey, ez, h, sim.lean * 0.7f, -0.16f)
+            // Looking down over the clocks to your hands on the grips, the road filling the top.
+            Mat4.place(m, ex, ey, ez, h, sim.lean * 0.7f, -0.25f)
             camera.setModelMatrix(m)
-            camera.setProjection(50.0 + 9.0 * kick, aspect, 0.05, 3000.0, Camera.Fov.VERTICAL)
+            camera.setProjection(58.0 + 7.0 * kick, aspect, 0.03, 3000.0, Camera.Fov.VERTICAL)
             // The mirrors show the road behind, from where they are.
             shown.clear()
             for ((mirror, e) in mirrors) {
