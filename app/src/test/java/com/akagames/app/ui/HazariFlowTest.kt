@@ -91,8 +91,9 @@ class HazariFlowTest {
         compose.onNodeWithTag("hazari_confirm").performClick()
         until("Hazari's home page") { has("hazari_home") }
         until("the saved match") { has("hazari_resume") }
-        // Let the autosave settle, so nothing but Resume itself can bring the table back.
-        compose.advance(2_000)
+        // Let the autosave settle, so nothing but Resume itself can bring the table back. It is
+        // written on a background thread, so this also waits in real time for a slow machine.
+        repeat(40) { compose.advance(50); Thread.sleep(50) }
         compose.onNodeWithTag("hazari_resume").performClick()
         compose.waitForIdle()
         assertTrue("Resume shows the table straight away", has("hazari_arrange"))

@@ -31,10 +31,16 @@ fun ComposeTestRule.advance(ms: Long, stepMs: Long = 50) {
     }
 }
 
-fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = 5_000) =
+fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = WAIT_MS) =
     waitUntil(timeoutMs) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
-fun ComposeTestRule.waitForText(text: String, substring: Boolean = false, timeoutMs: Long = 5_000) =
+/**
+ * How long the waits give up after, in real time. Generous: saving to disk runs on a background
+ * thread, which on a busy build machine can take several seconds; a passing wait returns at once.
+ */
+const val WAIT_MS = 15_000L
+
+fun ComposeTestRule.waitForText(text: String, substring: Boolean = false, timeoutMs: Long = WAIT_MS) =
     waitUntil(timeoutMs) { onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
 
 fun ComposeTestRule.hasText(text: String, substring: Boolean = false) =
