@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import com.akagames.app.sound.HornDuck
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +65,7 @@ fun liveCarEngine(layout: EngineLayout, topKmh: Float, running: Boolean, idling:
             val p = if (on) read() else Pedals(0f, false, false)
             box.update(dt, p.kmh, p.throttle, p.brake)
             val wind = (p.kmh / 260f).coerceIn(0f, 1f)
-            live.set(box.rpm, box.load, wind, sound.level * (if (on) 0.9f else 0.6f))
+            live.set(box.rpm, box.load, wind, sound.level * (if (on) 0.9f else 0.6f) * HornDuck.engine())
         }
     }
     return true

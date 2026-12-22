@@ -1,5 +1,6 @@
 package com.akagames.app.games.moto
 
+import com.akagames.app.sound.HornDuck
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.akagames.app.games.hd.Pictures3D
@@ -856,7 +857,7 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
                 withFrameNanos { it }
                 val g = sim.gearbox
                 val wind = (sim.kmh / 260f).coerceIn(0f, 1f)
-                live.set(g.rpm, g.load, if (running) wind else 0f, sound.level * (if (running) 0.9f else 0.6f))
+                live.set(g.rpm, g.load, if (running) wind else 0f, sound.level * (if (running) 0.9f else 0.6f) * HornDuck.engine())
             }
         }
         return
@@ -866,7 +867,7 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
         if (running) {
             val throttle = sim?.throttle == true
             val rate = MotoViewModel.engineRate(hud.kmh.toFloat(), (sim?.spec?.topSpeed ?: 40f) * 3.6f, throttle)
-            val level = if (throttle) 0.85f else 0.5f
+            val level = (if (throttle) 0.85f else 0.5f) * HornDuck.engine()
             if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
             else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
         } else if (stream[0] != 0) {

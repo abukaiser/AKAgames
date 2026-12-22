@@ -1,3 +1,6 @@
+## 1.1.66
+- The horn is much louder: it plays at full volume, and while it sounds the engine drops back so the horn cuts right through it, then the engine comes back up when you let go.
+
 ## 1.1.65
 - Hold the horn button and the horn keeps sounding until you let go, like a real one; a quick tap still gives a short toot. A long blast also keeps clearing the way: about once a second, the next car in front moves aside.
 

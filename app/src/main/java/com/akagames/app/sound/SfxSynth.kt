@@ -52,24 +52,24 @@ enum class Sfx(val gain: Float) {
     Bomb(1f),
 
     // Moto Rush: real road sounds
-    Horn(0.5f),
+    Horn(1.0f),
     Skid(0.45f),
     Bump(0.8f),
     Clunk(0.55f),
     Chime(0.45f),
 
     // The horn button: each vehicle sounds its own.
-    HornHigh(0.5f),
-    HornDeep(0.55f),
-    HornBike(0.5f),
-    HornScooter(0.45f),
+    HornHigh(1.0f),
+    HornDeep(1.0f),
+    HornBike(1.0f),
+    HornScooter(1.0f),
 
     // The same horns held down: seamless loops that play for as long as the button is held.
-    HornHold(0.5f),
-    HornHighHold(0.5f),
-    HornDeepHold(0.55f),
-    HornBikeHold(0.5f),
-    HornScooterHold(0.45f),
+    HornHold(1.0f),
+    HornHighHold(1.0f),
+    HornDeepHold(1.0f),
+    HornBikeHold(1.0f),
+    HornScooterHold(1.0f),
 }
 
 /**
