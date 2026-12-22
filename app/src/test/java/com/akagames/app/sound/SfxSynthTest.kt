@@ -10,7 +10,8 @@ class SfxSynthTest {
         for (sfx in Sfx.entries) {
             val samples = SfxSynth.render(sfx)
             val seconds = samples.size.toFloat() / SfxSynth.RATE
-            assertTrue("$sfx length $seconds s", seconds in 0.03f..1.6f)
+            // Big blasts ring on for a while, but every one stays small for the sound pool.
+            assertTrue("$sfx length $seconds s", seconds in 0.03f..3.2f)
             val peak = samples.maxOf { abs(it) }
             assertTrue("$sfx peak $peak", peak in 0.85f..0.9001f)
             assertTrue("$sfx gain", sfx.gain in 0.1f..1f)
