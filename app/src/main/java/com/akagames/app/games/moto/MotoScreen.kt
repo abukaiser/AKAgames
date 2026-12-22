@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.games.hd.Filament3D
@@ -823,8 +824,10 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
     val bike = sim?.spec?.bike ?: Bike.Rookie
     val live = remember(bike, sound.on) { if (sound.on) EngineAudio.start(bike.engine()) else null }
     DisposableEffect(live) { onDispose { live?.release() } }
-    val running = hud.status == MotoStatus.Running
-    val idling = hud.status == MotoStatus.Ready
+    // Only while the app is in front: never idling on in the background.
+    val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val running = hud.status == MotoStatus.Running && shown
+    val idling = hud.status == MotoStatus.Ready && shown
     if (live != null && sim != null) {
         LaunchedEffect(sim, live, running, idling) {
             live.active = running || idling
