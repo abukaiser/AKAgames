@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -105,6 +106,7 @@ import com.akagames.app.theme.NumberStyle
 import com.akagames.app.theme.darkLook
 import com.akagames.app.theme.hudPanel
 import com.akagames.app.games.racer.drawKnock
+import com.akagames.app.sound.EngineAudio
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameHaptics
@@ -810,14 +812,41 @@ private fun MotoSoundEffects(hud: MotoHud, sound: GameSound, haptics: GameHaptic
     }
 }
 
-/** The engine, revving through six gears while you ride. */
+/**
+ * The engine: made live for the bike you ride (a single's thump, a V-twin's lope, a four's howl,
+ * an electric whine), revving through its gears as you ride, with the wind rushing past at speed.
+ * Where the live engine can't play, a recorded loop stands in.
+ */
 @Composable
 private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
-    val stream = remember { intArrayOf(0) }
+    val sim = vm.sim
+    val bike = sim?.spec?.bike ?: Bike.Rookie
+    val live = remember(bike, sound.on) { if (sound.on) EngineAudio.start(bike.engine()) else null }
+    DisposableEffect(live) { onDispose { live?.release() } }
     val running = hud.status == MotoStatus.Running
+    val idling = hud.status == MotoStatus.Ready
+    if (live != null && sim != null) {
+        val top = sim.spec.topSpeed * 3.6f
+        val gearbox = remember(sim, live) { MotoGearbox(bike.engine(), top, cvt = bike == Bike.Breeze) }
+        LaunchedEffect(sim, live, running, idling) {
+            live.active = running || idling
+            if (!running && !idling) return@LaunchedEffect
+            var last = -1L
+            while (true) {
+                val now = withFrameNanos { it }
+                val dt = if (last < 0L) 0f else ((now - last) / 1e9f).coerceIn(0f, 0.1f)
+                last = now
+                val kmh = if (running) sim.kmh else 0f
+                gearbox.update(dt, kmh, running && sim.throttle, running && sim.brake)
+                val wind = (kmh / 260f).coerceIn(0f, 1f)
+                live.set(gearbox.rpm, gearbox.load, wind, sound.level * (if (running) 0.9f else 0.6f))
+            }
+        }
+        return
+    }
+    val stream = remember { intArrayOf(0) }
     SideEffect {
         if (running) {
-            val sim = vm.sim
             val throttle = sim?.throttle == true
             val rate = MotoViewModel.engineRate(hud.kmh.toFloat(), (sim?.spec?.topSpeed ?: 40f) * 3.6f, throttle)
             val level = if (throttle) 0.85f else 0.5f
