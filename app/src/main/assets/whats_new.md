@@ -1,3 +1,6 @@
+## 1.1.65
+- Hold the horn button and the horn keeps sounding until you let go, like a real one; a quick tap still gives a short toot. A long blast also keeps clearing the way: about once a second, the next car in front moves aside.
+
 ## 1.1.64
 - The horn now clears the way. In Highway Run and Moto Rush, honk at the car in front and it signals and pulls into a free lane beside it, the one away from you if both are free. It won't move if it's boxed in, and it never pulls into oncoming traffic or closes off the road.
 - In City Missions, where each street has one lane each way, the car in front pulls onto the shoulder and slows right down for a few seconds so you can get by, then goes back into its lane before the next crossing.

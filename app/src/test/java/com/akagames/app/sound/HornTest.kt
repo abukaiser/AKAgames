@@ -3,6 +3,7 @@ package com.akagames.app.sound
 import com.akagames.app.games.moto.Bike
 import com.akagames.app.games.racer.RacerCar
 import com.akagames.app.games.racer.city.CityCar
+import com.akagames.app.games.racer.held
 import com.akagames.app.games.racer.horn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -38,5 +39,18 @@ class HornTest {
         assertTrue(pitch.getValue(Sfx.HornDeep) < pitch.getValue(Sfx.Horn))
         assertTrue(pitch.getValue(Sfx.Horn) < pitch.getValue(Sfx.HornHigh))
         assertTrue(pitch.getValue(Sfx.HornBike) < pitch.getValue(Sfx.HornScooter))
+    }
+
+    @Test
+    fun heldHornsLoopWithoutAClick() {
+        val held = horns.map { it.held() }
+        assertEquals(5, held.toSet().size)
+        for (h in held) {
+            val x = SfxSynth.render(h)
+            assertTrue("$h is silent", x.maxOf { abs(it) } > 0.5f)
+            // The jump from the last sample back to the first is no bigger than the wave's own steps.
+            val biggestStep = (1 until x.size).maxOf { abs(x[it] - x[it - 1]) }
+            assertTrue("$h clicks at the join", abs(x[0] - x[x.size - 1]) <= biggestStep * 1.05f)
+        }
     }
 }
