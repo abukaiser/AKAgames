@@ -53,6 +53,8 @@ class MotoCar(
     var hit = false
     /** Added to its cruising speed, m/s: drivers in a line of traffic that closes the road spread out. */
     var hurry = 0f
+    /** Moving aside for your horn: it pulls over briskly. */
+    var yielding = false
 }
 
 /** Points floating up after a near miss. */
@@ -293,6 +295,28 @@ class MotoSim(
         }
     }
 
+    /**
+     * Sounds the horn: the nearest vehicle ahead in your path, going your way, pulls into a free lane
+     * beside it, the one away from you if both are free, never closing the road. Returns the vehicle
+     * that moves, or null if nobody is there or there is no room.
+     */
+    fun honk(): MotoCar? {
+        if (status != MotoStatus.Running) return null
+        val front = cars.filter { c ->
+            !c.oncoming && !c.hit && c.targetLane < 0 && c.s > s && c.s - s < HORN_REACH && abs(c.d - d) < c.kind.width / 2 + 0.9f
+        }.minByOrNull { it.s } ?: return null
+        val lanes = listOf(front.lane - 1, front.lane + 1).filter { l ->
+            l in sameDirectionLanes() &&
+                cars.none { o -> o !== front && (o.lane == l || o.targetLane == l) && abs(o.s - front.s) < (o.kind.length + front.kind.length) / 2 + 5f } &&
+                front.targetLane.let { was -> front.targetLane = l; val closes = wall(front) != null; front.targetLane = was; !closes }
+        }.sortedByDescending { abs(laneCenter(it) - d) }
+        val lane = lanes.firstOrNull() ?: return null
+        front.targetLane = lane
+        front.signal = 0.15f
+        front.yielding = true
+        return front
+    }
+
     private fun moveTraffic(dt: Float) {
         val km = this.km
         for (c in cars) {
@@ -317,9 +341,9 @@ class MotoSim(
                 if (c.signal > 0f) c.signal = (c.signal - dt).coerceAtLeast(0f)
                 else {
                     val tx = laneCenter(c.targetLane)
-                    val move = 1.7f * dt
+                    val move = (if (c.yielding) YIELD_SIDE_SPEED else 1.7f) * dt
                     c.d = if (abs(tx - c.d) <= move) tx else c.d + move * (if (tx > c.d) 1 else -1)
-                    if (c.d == tx) { c.lane = c.targetLane; c.targetLane = -1 }
+                    if (c.d == tx) { c.lane = c.targetLane; c.targetLane = -1; c.yielding = false }
                 }
             }
         }
@@ -476,6 +500,10 @@ class MotoSim(
         const val NEAR_MISS_POINTS = 100
         const val COMBO_SECONDS = 3f
         const val SIGNAL_SECONDS = 1.2f
+        /** Metres ahead a driver hears your horn. */
+        const val HORN_REACH = 70f
+        /** Metres a second a driver who heard your horn moves across. */
+        const val YIELD_SIDE_SPEED = 3.6f
         const val SPAWN_AHEAD = 260f
 
         const val FIRST_TIME = 60f

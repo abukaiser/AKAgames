@@ -242,7 +242,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
         val controls = controlsRef
         if (riding) {
             // The horn button sounds this bike's own horn.
-            CompositionLocalProvider(LocalHorn provides { vm.sim?.spec?.bike?.let { sound.play(it.horn()) } }) {
+            CompositionLocalProvider(LocalHorn provides { vm.sim?.let { sim -> sound.play(sim.spec.bike.horn()); sim.honk() } }) {
                 MotoRide(
                     vm = vm,
                     hud = hud,

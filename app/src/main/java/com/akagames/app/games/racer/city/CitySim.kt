@@ -52,6 +52,9 @@ class TrafficCar(
     var ghost = 0f
     /** Seconds since it appeared, for a fade-in. */
     var age = 0f
+    /** Seconds left pulled over for your horn, and how far towards the kerb it has moved, in metres. */
+    var aside = 0f
+    var shift = 0f
 
     /** -1 indicating left, 1 right, 0 straight on. */
     val signal get() = when (next) { dir.left() -> -1; dir.right() -> 1; else -> 0 }
@@ -495,8 +498,8 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
     private fun place(t: TrafficCar) {
         if (!t.inJunction) {
             val r = t.dir.right()
-            t.x = t.ai * BLOCK + t.dir.dx * t.s + r.dx * LANE_CENTER
-            t.y = t.aj * BLOCK + t.dir.dy * t.s + r.dy * LANE_CENTER
+            t.x = t.ai * BLOCK + t.dir.dx * t.s + r.dx * (LANE_CENTER + t.shift)
+            t.y = t.aj * BLOCK + t.dir.dy * t.s + r.dy * (LANE_CENTER + t.shift)
             t.heading = t.dir.heading
             return
         }
@@ -528,9 +531,42 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
         t.heading = atan2(dx, dy)
     }
 
+    /**
+     * Sounds the horn: the nearest car ahead of you in your lane, going your way, pulls onto the
+     * shoulder and slows right down for a few seconds so you can get by. Not in a crossing, nor just
+     * before one. Returns the car, or null if nobody is there.
+     */
+    fun honk(): TrafficCar? {
+        if (status != CityStatus.Running) return null
+        val fx = sin(heading)
+        val fy = cos(heading)
+        var best: TrafficCar? = null
+        var bestAlong = HORN_REACH
+        for (t in traffic) {
+            if (t.ghost > 0f || t.inJunction || t.aside > 0f) continue
+            if (BLOCK - ROAD_HALF - t.s < 12f) continue
+            if (sin(t.heading) * fx + cos(t.heading) * fy < 0.7f) continue
+            val dx = t.x - x
+            val dy = t.y - y
+            val along = dx * fx + dy * fy
+            if (along <= 0f || along >= bestAlong) continue
+            if (abs(dx * fy - dy * fx) > (t.width + spec.width) / 2 + 0.4f) continue
+            best = t
+            bestAlong = along
+        }
+        best?.aside = PULL_OVER_SECONDS
+        return best
+    }
+
     private fun stepTraffic(dt: Float) {
         for (t in traffic) {
             t.age += dt
+            // A car that heard your horn eases onto the shoulder, then back into its lane before the crossing.
+            if (t.aside > 0f) t.aside -= dt
+            val toBox = BLOCK - ROAD_HALF - t.s
+            val wantShift = if (t.aside > 0f && !t.inJunction && toBox > 8f) CityMap.SHOULDER_CENTER - LANE_CENTER else 0f
+            val sideMove = 2.6f * dt
+            t.shift = if (abs(wantShift - t.shift) <= sideMove) wantShift else t.shift + sideMove * (if (wantShift > t.shift) 1 else -1)
             if (t.ghost > 0f) t.ghost -= dt
             if (t.stunned > 0f) {
                 t.stunned -= dt
@@ -562,6 +598,7 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
                     if (toBox < 18f) want = min(want, 5.5f + toBox * 0.4f)
                 }
             } else if (t.next != t.dir) want = min(want, 5.5f)
+            if (t.aside > 0f) want = min(want, PULL_OVER_SPEED)
 
             val gap = gapAhead(t)
             if (gap < 40f) want = min(want, sqrt(2 * 4f * max(0f, gap - 2.2f)))
@@ -638,6 +675,7 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
             t.s += move
             if (t.s >= BLOCK - ROAD_HALF) {
                 t.inJunction = true
+                t.shift = 0f
                 t.u = (t.s - (BLOCK - ROAD_HALF)) / junctionLength(t)
             }
         } else {
@@ -683,6 +721,7 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
             t.inJunction = false; t.u = 0f
             t.speed = if (initial) t.cruise * 0.6f else t.cruise
             t.stunned = 0f; t.stuck = 0f; t.ghost = 0f; t.age = if (initial) 5f else 0f
+            t.aside = 0f; t.shift = 0f
             chooseNext(t)
             place(t)
             return true
@@ -691,6 +730,11 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
     }
 
     companion object {
+        /** Metres ahead a driver hears your horn, and how long and how slowly they pull over. */
+        const val HORN_REACH = 32f
+        const val PULL_OVER_SECONDS = 4.5f
+        const val PULL_OVER_SPEED = 2.2f
+
         const val STEP = 1f / 60f
         const val WHEELBASE = 2.6f
         /** The furthest the front wheels turn, in radians. */

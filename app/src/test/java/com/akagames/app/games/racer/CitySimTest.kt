@@ -219,6 +219,29 @@ class CitySimTest {
         }
         assertTrue(bad.joinToString(), bad.isEmpty())
     }
+
+    @Test
+    fun theHornMakesTheCarAheadPullOver() {
+        val sim = CitySim(CityMissions.get(6), hatch, seed = 5)
+        sim.start()
+        repeat(60) { sim.step(CitySim.STEP) }
+        // Pull up behind a car with plenty of street before its next crossing.
+        val t = sim.traffic.first { !it.inJunction && it.s < 24f && it.ghost <= 0f }
+        val back = 12f
+        sim.teleport(t.x - sin(t.heading) * back, t.y - cos(t.heading) * back, t.heading)
+        val heard = sim.honk()
+        assertTrue(heard != null && heard.aside > 0f)
+        val car = heard!!
+        repeat((1.6f / CitySim.STEP).toInt()) { sim.step(CitySim.STEP) }
+        // It is on the shoulder, slow, and clear of your lane.
+        assertEquals(CityMap.SHOULDER_CENTER - LANE_CENTER, car.shift, 0.05f)
+        assertTrue(car.speed <= CitySim.PULL_OVER_SPEED + 0.1f)
+        val lateral = abs((car.x - sim.x) * cos(sim.heading) - (car.y - sim.y) * sin(sim.heading))
+        assertTrue("lateral $lateral", lateral > (car.width + hatch.width) / 2)
+        // Then it goes back into its lane.
+        repeat((6f / CitySim.STEP).toInt()) { sim.step(CitySim.STEP) }
+        assertEquals(0f, car.shift, 0.01f)
+    }
 }
 
 /** Drives along the lane centre through a list of points, slowing for turns, stopping for red lights and at the end. */

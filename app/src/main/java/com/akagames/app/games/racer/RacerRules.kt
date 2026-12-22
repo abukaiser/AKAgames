@@ -46,6 +46,8 @@ data class Vehicle(
     val passed: Boolean = false,
     /** True once it has knocked into the player: it costs a life only once, and you drive through it. */
     val hit: Boolean = false,
+    /** Moving aside for your horn: it pulls over briskly. */
+    val yielding: Boolean = false,
 )
 
 /** Points floating up after a close pass. */
@@ -244,6 +246,32 @@ object RacerRules {
     fun steering(s: RacerState, amount: Float) = s.copy(steering = if (s.status == RacerStatus.Running) amount.coerceIn(-1f, 1f) else 0f)
 
     /** Points a second at [speed]: more the faster you go, and double in an oncoming lane. */
+    /** How far ahead, in field units, a driver hears your horn. */
+    const val HORN_REACH = 200f
+    /** Field units a second a driver who heard your horn moves across. */
+    const val YIELD_SIDE_SPEED = 36f
+
+    /**
+     * Sounds the horn: the nearest vehicle ahead of you in your path, going your way, pulls into a
+     * free lane beside it, the one away from you if both are free. Never a move that would close the
+     * road. Returns [s] unchanged if nobody is there or there is no room.
+     */
+    fun honk(s: RacerState): RacerState {
+        if (s.status != RacerStatus.Running) return s
+        val py = s.playerY
+        val front = s.vehicles.filter { v ->
+            !v.oncoming && !v.hit && v.targetLane < 0 && v.y < py && py - v.y < HORN_REACH &&
+                abs(v.x - s.playerX) < (v.kind.width + PLAYER_WIDTH) / 2
+        }.maxByOrNull { it.y } ?: return s
+        val lanes = listOf(front.lane - 1, front.lane + 1).filter { l ->
+            l in sameDirectionLanes(s.mode) &&
+                s.vehicles.none { o -> o !== front && (o.lane == l || o.targetLane == l) && abs(o.y - front.y) < (o.kind.length + front.kind.length) / 2 + 8f } &&
+                front.copy(targetLane = l).let { moved -> wall(s.vehicles.map { if (it === front) moved else it }, s.mode, py, moved) == null }
+        }.sortedByDescending { abs(laneCenter(it) - s.playerX) }
+        val lane = lanes.firstOrNull() ?: return s
+        return s.copy(vehicles = s.vehicles.map { if (it === front) it.copy(targetLane = lane, signal = 0.15f, yielding = true) else it })
+    }
+
     fun pointsPerSecond(speed: Float, oncoming: Boolean) = speed / 10f * (if (speed >= 100f) 1.5f else 1f) * (if (oncoming) 2f else 1f)
 
     private fun overlaps(ax: Float, ay: Float, aw: Float, al: Float, bx: Float, by: Float, bw: Float, bl: Float) =
@@ -307,12 +335,12 @@ object RacerRules {
                 if (signal > 0f) signal = (signal - dt).coerceAtLeast(0f)
                 else {
                     val tx = laneCenter(targetLane)
-                    val move = 14f * dt
+                    val move = (if (v.yielding) YIELD_SIDE_SPEED else 14f) * dt
                     x = if (abs(tx - x) <= move) tx else x + move * if (tx > x) 1 else -1
                     if (x == tx) { lane = targetLane; targetLane = -1 }
                 }
             }
-            v.copy(y = v.y + dy, x = x, lane = lane, targetLane = targetLane, signal = signal)
+            v.copy(y = v.y + dy, x = x, lane = lane, targetLane = targetLane, signal = signal, yielding = v.yielding && targetLane >= 0)
         }.filter { it.y < s.height + BEHIND_KEPT && it.y > -80f }
 
         // Vehicles in the same lane never drive through each other: the one behind slows down.
