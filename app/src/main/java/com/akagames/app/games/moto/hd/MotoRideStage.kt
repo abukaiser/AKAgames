@@ -58,6 +58,7 @@ internal class MotoRideStage(
         if (course == MotoScene.Desert) add("portal" to 2)
         if (course == MotoScene.Countryside || course == MotoScene.Snow) add("bridge" to 1)
         add("gantry" to 1)
+        addAll(RoadStage.HIGHWAY_PROPS)
     }
 
     private lateinit var sim: MotoSim
@@ -177,6 +178,8 @@ internal class MotoRideStage(
     }
 
     override fun extraThings() {
+        // Fences, hay, barns, wind turbines, billboards, signs, street lights and more trees.
+        highwayRoadside()
         if (sim.mode == MotoMode.TimeTrial) {
             val cs = sim.nextCheckpoint.toFloat()
             if (cs in sp - RoadStage.BEHIND..sp + RoadStage.FAR) propPools["gantry"]?.take()?.let { put(it, cs, 0f, 0f) }

@@ -30,6 +30,7 @@ def palette():
     M["rim"] = C.mat("Rim", (0.05, 0.05, 0.055), metal=0.6, rough=0.35)
     M["gold"] = C.mat("ForkGold", (0.85, 0.6, 0.18), metal=1.0, rough=0.25)
     M["mirror"] = C.mat("MirrorGlass", (0.05, 0.06, 0.07), metal=1.0, rough=0.05)
+    M["amber"] = C.mat("Signal", (1.0, 0.55, 0.08), rough=0.25, emit=(1.0, 0.45, 0.05), strength=0.4)
     return M
 
 
@@ -140,29 +141,42 @@ def sport(M):
     head = (0.44, 0.93)
     b = []
     b += P.fork("Fork", (fy, fr), head, M, gap=0.1)
-    # The fairing: a sharp nose, side panels and a belly pan.
+    # The fairing: a narrow, sharp shark nose over the wheel, slim side panels with vents, winglets
+    # and a belly pan, the engine showing between.
     b.append(C.loft("Fairing", [
-        (0.96, 0, 0.83, 0.03, 0.03),
-        (0.9, 0, 0.82, 0.13, 0.1),
-        (0.76, 0, 0.78, 0.21, 0.18),
-        (0.58, 0, 0.71, 0.25, 0.25),
-        (0.4, 0, 0.64, 0.25, 0.29),
-        (0.22, 0, 0.58, 0.22, 0.27),
-        (0.1, 0, 0.55, 0.16, 0.2),
-    ], M["paint"], n=20, power=2.4))
-    b.append(C.loft("Belly", [(0.42, 0, 0.3, 0.06, 0.04), (0.3, 0, 0.28, 0.17, 0.08), (0.0, 0, 0.27, 0.15, 0.08), (-0.12, 0, 0.3, 0.06, 0.04)], M["trim"], n=14))
-    b.append(C.loft("Screen", [(0.86, 0, 0.92, 0.1, 0.008), (0.75, 0, 1.0, 0.15, 0.01), (0.62, 0, 1.04, 0.15, 0.01)], M["glass"], n=12))
+        (0.985, 0, 0.79, 0.015, 0.015),
+        (0.94, 0, 0.8, 0.08, 0.055, 0.35),
+        (0.85, 0, 0.815, 0.14, 0.1, 0.35),
+        (0.73, 0, 0.82, 0.175, 0.14, 0.35),
+        (0.6, 0, 0.8, 0.185, 0.16, 0.35),
+        (0.5, 0, 0.78, 0.17, 0.16, 0.35),
+    ], M["paint"], n=20, power=3.2))
+    b.append(C.box("Intake", (0, 0.965, 0.745), (0.07, 0.03, 0.03), M["black"], bevel=0.008))
     for sx in (-1, 1):
-        b.append(C.box(f"Lamp{sx}", (sx * 0.075, 0.915, 0.84), (0.08, 0.03, 0.03), M["head"], bevel=0.008, rot=(0, 0, math.radians(sx * -20))))
-        b.append(C.loft(f"Winglet{sx}", [(0.62, sx * 0.25, 0.62, 0.008, 0.02), (0.52, sx * 0.3, 0.6, 0.012, 0.05), (0.44, sx * 0.29, 0.58, 0.008, 0.03)], M["trim"], n=8))
+        b.append(C.loft(f"Panel{sx}", [
+            (0.56, sx * 0.19, 0.64, 0.02, 0.12),
+            (0.44, sx * 0.205, 0.57, 0.03, 0.19),
+            (0.26, sx * 0.2, 0.52, 0.03, 0.2),
+            (0.1, sx * 0.175, 0.52, 0.02, 0.15),
+            (0.0, sx * 0.15, 0.54, 0.01, 0.08),
+        ], M["paint"], n=14, power=3.0))
+        b.append(C.loft(f"PanelStripe{sx}", [(0.5, sx * 0.226, 0.66, 0.004, 0.012), (0.3, sx * 0.232, 0.62, 0.004, 0.018), (0.08, sx * 0.2, 0.6, 0.004, 0.01)], M["trim"], n=8))
+        for k in range(3):
+            b.append(C.box(f"Vent{sx}{k}", (sx * 0.232, 0.38 - k * 0.07, 0.5 - k * 0.012), (0.012, 0.045, 0.09), M["black"], bevel=0.004, rot=(math.radians(-18), 0, 0)))
+        b.append(C.box(f"Lamp{sx}", (sx * 0.075, 0.9, 0.795), (0.075, 0.07, 0.024), M["head"], bevel=0.008, rot=(math.radians(8), 0, math.radians(sx * -24))))
+        b.append(C.box(f"LampBrow{sx}", (sx * 0.08, 0.89, 0.815), (0.085, 0.075, 0.01), M["black"], bevel=0.003, rot=(math.radians(8), 0, math.radians(sx * -24))))
+        b.append(C.loft(f"Winglet{sx}", [(0.66, sx * 0.19, 0.74, 0.006, 0.02), (0.58, sx * 0.25, 0.72, 0.01, 0.04), (0.5, sx * 0.24, 0.7, 0.006, 0.025)], M["trim"], n=8))
+    b.append(C.loft("Belly", [(0.42, 0, 0.32, 0.06, 0.04), (0.3, 0, 0.3, 0.17, 0.08), (0.0, 0, 0.29, 0.15, 0.08), (-0.12, 0, 0.32, 0.06, 0.04)], M["trim"], n=14))
+    b.append(C.loft("Screen", [(0.86, 0, 0.9, 0.1, 0.008), (0.75, 0, 0.98, 0.14, 0.01), (0.62, 0, 1.02, 0.14, 0.01)], M["glass"], n=12))
     b.append(_tank(M, 0.44, -0.06, 0.98, w=0.2, h=0.1))
     b.append(_seat(M, -0.04, -0.36, 0.83, w=0.13, rise=0.02))
     b.append(C.loft("Tail", [
-        (-0.28, 0, 0.82, 0.13, 0.07),
-        (-0.45, 0, 0.88, 0.11, 0.07),
-        (-0.65, 0, 0.95, 0.07, 0.05),
+        (-0.28, 0, 0.82, 0.12, 0.07, 0.3),
+        (-0.45, 0, 0.88, 0.1, 0.065, 0.3),
+        (-0.65, 0, 0.95, 0.065, 0.045, 0.3),
         (-0.8, 0, 0.99, 0.02, 0.02),
-    ], M["paint"], n=16))
+    ], M["paint"], n=16, power=2.8))
+    b.append(C.loft("UnderTail", [(-0.4, 0, 0.78, 0.09, 0.02), (-0.6, 0, 0.86, 0.06, 0.02), (-0.76, 0, 0.9, 0.03, 0.015)], M["black"], n=10))
     b.append(C.loft("TailCowl", [(-0.38, 0, 0.93, 0.08, 0.03), (-0.5, 0, 0.95, 0.09, 0.04), (-0.62, 0, 0.98, 0.05, 0.025)], M["trim"], n=12))
     b += P.tail_lamp("TailLamp", -0.79, 0.95, M, w=0.06, h=0.02, tilt=-30)
     b += P.plate("Plate", -0.9, 0.62, M)
@@ -437,6 +451,30 @@ COCKPITS = {
 }
 
 
+# Turn signals: the right-hand front and back ones (y, x, z); the left are their reflections.
+INDICATORS = {
+    "Naked": ((0.58, 0.13, 0.92), (-0.74, 0.1, 0.84)),
+    "Sport": ((0.84, 0.165, 0.79), (-0.86, 0.09, 0.66)),
+    "Scooter": ((0.6, 0.13, 0.98), (-0.85, 0.13, 0.72)),
+    "Cruiser": ((0.64, 0.17, 0.9), (-1.02, 0.15, 0.62)),
+    "Trail": ((0.56, 0.1, 1.02), (-0.78, 0.09, 0.88)),
+    "Cafe": ((0.6, 0.15, 0.86), (-0.68, 0.11, 0.8)),
+    "Adventure": ((0.66, 0.17, 1.0), (-0.82, 0.11, 0.84)),
+    "Touring": ((0.82, 0.24, 0.86), (-0.95, 0.2, 0.8)),
+}
+
+
+def indicators(style, M):
+    """Amber turn signals on short black stalks, front and back."""
+    parts = []
+    (fy, fx, fz), (ry, rx, rz) = INDICATORS[style]
+    for sx in (-1, 1):
+        for tag, (y, x, z), dy in (("F", (fy, fx, fz), 0.03), ("R", (ry, rx, rz), -0.03)):
+            parts.append(C.tube(f"Stalk{tag}{sx}", [(sx * (x - 0.05), y - dy, z), (sx * x, y, z)], 0.008, M["black"], segs=6))
+            parts.append(C.sphere(f"Signal{tag}{sx}", (sx * x, y + dy * 0.5, z), 0.022, M["amber"], scale=(1.0, 1.4, 0.8), segs=12, rings=8))
+    return parts
+
+
 def cockpit(style, eye, M, accent):
     """The dashboard and mirrors for [style]: parts for the body, and the objects the game moves."""
     dash, (mc, hw, hh, foot) = COCKPITS[style]
@@ -489,7 +527,7 @@ def build(style):
     gy, gx, gz = rider_spec["grip"]
     eye_at = (0, gy - rider_spec.get("eye_back", 0.46), gz + rider_spec.get("eye_up", 0.32))
     seen, live = cockpit(style, eye_at, M, trim)
-    body = C.join("Body", body_parts + seen)
+    body = C.join("Body", body_parts + seen + indicators(style, M))
     if os.path.exists(os.path.join(C.SRC, "men")):
         rbody, rhead, rarms = R.build(rider_spec, M)
     else:

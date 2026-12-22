@@ -103,6 +103,13 @@ class MotoRenderCheck {
         save("garage_raptor", 480, 480, px)
         bike = Bike.Nomad
         save("garage_nomad", 480, 480, stage.renderOffscreen(480, 480, 3))
+        // Every style, when asked for.
+        if (System.getProperty("moto3d.shots")?.contains("garage_all") == true) {
+            for (b in listOf(Bike.Rookie, Bike.Breeze, Bike.Dart, Bike.Classic, Bike.Ranger, Bike.Voyager, Bike.Storm)) {
+                bike = b
+                save("garage_${b.style.name.lowercase()}", 480, 480, stage.renderOffscreen(480, 480, 3))
+            }
+        }
         stage.destroy()
     }
 }
