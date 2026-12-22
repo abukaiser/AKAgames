@@ -130,7 +130,8 @@ class SkyRulesTest {
     }
 
     @Test fun `event totals count shots, hits, kills, pick-ups and hits taken`() {
-        val s = play(running(), 30f, Random(3), hunter)
+        // (No ground fire here: the plane must last the whole half minute.)
+        val s = play(running().copy(groundIn = 1e9f), 30f, Random(3), hunter)
         assertTrue("volleys ${s.volleys}", s.volleys >= 150)
         assertTrue(s.kills > 0 && s.hits >= s.kills)
         val p = s.player
@@ -506,5 +507,121 @@ class SkyRulesTest {
         assertTrue(s.wingmenFlying)
     }
 
+    // ---------------------------------------------------------------- the ground and the bomb
 
+    private fun unit(kind: GroundKind, x: Float, y: Float, hp: Int = kind.hp) =
+        GroundUnit(id = 999, kind = kind, pos = Vec(x, y), hp = hp, maxHp = hp, heading = kotlin.math.PI.toFloat(), aim = 0f, fireIn = 0f)
+
+    @Test fun `vehicles come over the horizon during the waves and slide down with the ground`() {
+        val s = play(running(), 20f, Random(5))
+        assertTrue("vehicles ${s.ground.size}", s.ground.isNotEmpty() || s.groundKills > 0)
+        // Everything on the ground stands on land (or floats on the sea).
+        val start = running().copy(ground = listOf(unit(GroundKind.Flak, 50f, 40f)), groundIn = 99f)
+        val later = SkyRules.step(start, Random(1))
+        assertEquals(40f + SkyTerrain.SPEED * SkyRules.STEP, later.ground.single().pos.y, 1e-3f)
+    }
+
+    @Test fun `only tanks on the first level, then flak guns, then missile launchers`() {
+        fun kinds(level: Int): Set<GroundKind> {
+            val r = Random(level)
+            val s = running().copy(level = level, wave = (level - 1) * SkyRules.WAVES_PER_LEVEL + 1)
+            return (0 until 300).mapNotNull { SkyRules.spawnGround(s.copy(time = it * 3f), r, it) }.map { it.kind }.toSet()
+        }
+        val one = kinds(1)
+        assertTrue(one.isNotEmpty() && one.all { it == GroundKind.Tank || it == GroundKind.Boat })
+        assertTrue(GroundKind.Flak in kinds(2))
+        val three = kinds(3) + kinds(11)
+        assertTrue(GroundKind.Sam in three)
+        // The harbour has the sea, and boats on it.
+        assertTrue(GroundKind.Boat in kinds(3))
+        // Nothing stands in space.
+        assertTrue(kinds(8).isEmpty())
+    }
+
+    @Test fun `a tank turns its gun to you and fires a heavy shell`() {
+        var s = running().copy(ground = listOf(unit(GroundKind.Tank, 20f, 30f).copy(aim = 0f, fireIn = 0.5f)), groundIn = 99f, spawnIn = 99f)
+        val shellsBefore = s.shellsFired
+        repeat(120) { s = SkyRules.step(s, Random(1)) }
+        assertTrue(s.shellsFired > shellsBefore)
+        assertTrue(s.enemyShots.any { it.heavy })
+        val tank = s.ground.single()
+        // Its gun points at the player, below it.
+        assertEquals(SkyRules.angleTo(tank.pos, s.player), tank.aim, 0.25f)
+    }
+
+    @Test fun `a flak shell bursts into a ring of fragments that fade`() {
+        val s = running().copy(flak = listOf(FlakShell(Vec(50f, 60f), Vec(0f, 40f), fuse = 0.01f)), groundIn = 99f, spawnIn = 99f)
+        val burst = SkyRules.step(s, Random(1))
+        assertEquals(s.flakBursts + 1, burst.flakBursts)
+        assertEquals(8, burst.enemyShots.size)
+        assertTrue(burst.flak.isEmpty())
+        val gone = play(burst, 1f, Random(1))
+        assertTrue(gone.enemyShots.none { it.life < 1f })
+    }
+
+    @Test fun `shots destroy vehicles, which leave wrecks and score`() {
+        val s = running().copy(ground = listOf(unit(GroundKind.Tank, 50f, 60f, hp = 1)), shots = listOf(Shot(Vec(50f, 61f), Vec(0f, -1f))), groundIn = 99f, spawnIn = 99f)
+        val after = SkyRules.step(s, Random(1))
+        val wreck = after.ground.single()
+        assertTrue(!wreck.alive)
+        assertEquals(s.score + GroundKind.Tank.points, after.score)
+        assertEquals(s.groundKills + 1, after.groundKills)
+        // A wreck no longer fires or takes hits.
+        val later = SkyRules.step(after.copy(shots = listOf(Shot(wreck.pos, Vec(0f, -1f)))), Random(1))
+        assertEquals(after.score, later.score)
+    }
+
+    @Test fun `the bomb clears the sky, wrecks the ground and dents the boss`() {
+        val hp = SkyRules.bossHp(1, SkyDifficulty.Normal)
+        val s = running().copy(
+            enemies = listOf(Enemy(1, EnemyKind.Bomber, Vec(50f, 40f), 20, baseX = 50f, fireIn = 9f)),
+            ground = listOf(unit(GroundKind.Sam, 30f, 80f)),
+            enemyShots = listOf(Shot(Vec(40f, 90f), Vec(0f, 30f))),
+            enemyMissiles = listOf(Missile(Vec(60f, 90f), Vec(0f, 30f))),
+            flak = listOf(FlakShell(Vec(20f, 70f), Vec(0f, -40f), 1f)),
+            boss = Boss(1, Vec(50f, SkyRules.BOSS_Y), hp, hp),
+        )
+        assertEquals(SkyRules.START_BOMBS, s.bombs)
+        val b = SkyRules.bomb(s)
+        assertEquals(SkyRules.START_BOMBS - 1, b.bombs)
+        assertEquals(s.bombsUsed + 1, b.bombsUsed)
+        assertTrue(b.enemies.isEmpty() && b.enemyShots.isEmpty() && b.enemyMissiles.isEmpty() && b.flak.isEmpty())
+        assertTrue(b.ground.none { it.alive })
+        assertEquals(hp - hp / 10, b.boss!!.hp)
+        assertTrue(b.shielded > 0f)
+        assertEquals(s.score + EnemyKind.Bomber.points + GroundKind.Sam.points, b.score)
+        // Not again straight away, and not with none left.
+        assertEquals(b, SkyRules.bomb(b))
+        val ready = b.copy(bombAge = SkyRules.BOMB_COOLDOWN)
+        assertEquals(b.bombs - 1, SkyRules.bomb(ready).bombs)
+        val none = ready.copy(bombs = 0)
+        assertEquals(none, SkyRules.bomb(none))
+    }
+
+    @Test fun `bomb tokens add a bomb, up to five`() {
+        val s = running()
+        val p = s.player
+        val one = SkyRules.step(s.copy(powerUps = listOf(PowerUp(p, PowerKind.Bomb))), Random(1))
+        assertEquals(s.bombs + 1, one.bombs)
+        val full = SkyRules.step(s.copy(bombs = SkyRules.MAX_BOMBS, powerUps = listOf(PowerUp(p, PowerKind.Bomb))), Random(1))
+        assertEquals(SkyRules.MAX_BOMBS, full.bombs)
+    }
+
+    @Test fun `the plane banks as it moves sideways and levels out`() {
+        val s = running()
+        val right = SkyRules.moveBy(s, 6f, 0f)
+        assertTrue(right.bank > 0.3f)
+        assertTrue(SkyRules.moveBy(s, -6f, 0f).bank < -0.3f)
+        val level = play(right, 1.5f, Random(1))
+        assertEquals(0f, level.bank, 0.01f)
+    }
+
+    @Test fun `every round flies over its own ground`() {
+        assertTrue(SkyRules.newGame(seed = 1).terrainSeed != SkyRules.newGame(seed = 2).terrainSeed)
+        // The ground is the same wherever it is asked for.
+        for (scene in SkyScene.entries) {
+            assertEquals(SkyTerrain.landAt(scene, 7, 30f, 500f), SkyTerrain.landAt(scene, 7, 30f, 500f))
+        }
+        assertTrue(!SkyTerrain.landAt(SkyScene.Valley, 3, SkyTerrain.riverX(3, 120f), 120f))
+    }
 }

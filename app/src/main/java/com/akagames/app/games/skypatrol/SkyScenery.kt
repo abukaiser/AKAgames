@@ -5,11 +5,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import kotlin.math.sin
 
 /** The scenery of each level. After the last one they come round again. */
@@ -37,10 +33,10 @@ fun bossName(level: Int): String = listOf(
 
 /**
  * Draws [scene] over the whole canvas. [time] scrolls the ground and the clouds so the plane seems
- * to fly forward; [k] is pixels per field unit and the field is [height] units tall. Scenes with
- * a [photo] (the map pictures) scroll that picture, which repeats seamlessly; the others are drawn.
+ * to fly forward; [k] is pixels per field unit and the field is [height] units tall. The game
+ * draws the ground with [drawTerrain]; this simpler scenery is what is left for Space.
  */
-fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float, photo: ImageBitmap? = null) {
+fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float) {
     val w = SkyRules.WIDTH
     // Scrolls a pattern of [period] units down the screen at [speed] units a second.
     fun scroll(i: Int, spacing: Float, speed: Float, period: Float = height + spacing) = ((i * spacing + time * speed) % period) - spacing / 2
@@ -59,12 +55,6 @@ fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float,
             val y = ((i * 29f + time * speed * (0.6f + i % 3 * 0.3f)) % height)
             drawCircle(c, radius = (0.25f + i % 3 * 0.15f) * k, center = Offset(x * k, y * k))
         }
-    }
-    if (photo != null) {
-        drawMap(photo, time, height, k)
-        // A few clouds drift past faster than the ground, for a sense of height.
-        clouds(Color.White.copy(alpha = 0.28f), 3, 32f)
-        return
     }
     when (scene) {
         // The map scenes, if their picture isn't loaded: plain ground under clouds.
@@ -107,27 +97,4 @@ fun DrawScope.drawScenery(scene: SkyScene, time: Float, height: Float, k: Float,
             stars(Color.White.copy(alpha = 0.8f), 30, 7f)
         }
     }
-}
-
-/** How fast the map pictures scroll down, in field units a second. */
-const val MAP_SCROLL_SPEED = 14f
-
-/**
- * Scrolls the map picture [photo] down the field, scaled to the field's width and repeated end to
- * end (the pictures are prepared so their bottom edge runs on into their top).
- */
-fun DrawScope.drawMap(photo: ImageBitmap, time: Float, height: Float, k: Float) {
-    val tileH = photo.height * SkyRules.WIDTH / photo.width
-    val offset = (time * MAP_SCROLL_SPEED) % tileH
-    val px = (SkyRules.WIDTH * k).toInt().coerceAtLeast(1)
-    var y = offset - tileH
-    while (y < height) {
-        val top = (y * k).toInt()
-        // One pixel of overlap hides any gap between the copies.
-        val bottom = ((y + tileH) * k).toInt() + 1
-        drawImage(photo, dstOffset = IntOffset(0, top), dstSize = IntSize(px, bottom - top), filterQuality = FilterQuality.Low)
-        y += tileH
-    }
-    // A light shade keeps bullets and planes easy to see on the busy ground.
-    drawRect(Color.Black.copy(alpha = 0.12f), size = Size(SkyRules.WIDTH * k, height * k))
 }

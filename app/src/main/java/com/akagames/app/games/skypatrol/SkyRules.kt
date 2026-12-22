@@ -1,6 +1,7 @@
 package com.akagames.app.games.skypatrol
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -32,9 +33,45 @@ data class Enemy(
     val maxHp: Int = hp,
 )
 
-data class Shot(val pos: Vec, val vel: Vec)
+/** A bullet. [heavy] is a tank's or ship's shell, drawn bigger; [life] counts down the seconds a flak fragment flies. */
+data class Shot(val pos: Vec, val vel: Vec, val heavy: Boolean = false, val life: Float = Float.MAX_VALUE)
 
-enum class PowerKind { Weapon, Repair, Missile, Wingmen }
+enum class PowerKind { Weapon, Repair, Missile, Wingmen, Bomb }
+
+/** What fires from the ground (or the sea): their health, size, points and the level they first appear. */
+enum class GroundKind(val hp: Int, val radius: Float, val points: Int, val fromLevel: Int) {
+    /** A tank: turns its turret to you and fires a heavy shell. */
+    Tank(hp = 6, radius = 4.6f, points = 40, fromLevel = 1),
+    /** An anti-aircraft gun: fires shells that burst near you into a ring of fragments. */
+    Flak(hp = 5, radius = 4.4f, points = 50, fromLevel = 2),
+    /** A missile launcher: fires homing missiles up at you. */
+    Sam(hp = 5, radius = 4.6f, points = 70, fromLevel = 3),
+    /** A patrol boat, on the sea: fires aimed pairs. */
+    Boat(hp = 6, radius = 5f, points = 50, fromLevel = 1),
+}
+
+/**
+ * A vehicle on the ground. It slides down the field with the ground, and tanks and boats move on
+ * along [heading] (radians, 0 pointing up the field) as well. Its turret turns to [aim] (the same
+ * way round). Once destroyed it stays as a burning wreck, [wreck] seconds old, until it is gone.
+ */
+data class GroundUnit(
+    val id: Int,
+    val kind: GroundKind,
+    val pos: Vec,
+    val hp: Int,
+    val maxHp: Int,
+    val heading: Float,
+    val aim: Float,
+    val fireIn: Float,
+    val speed: Float = 0f,
+    val wreck: Float = 0f,
+) {
+    val alive: Boolean get() = wreck == 0f
+}
+
+/** A flak shell on its way up: at the end of its [fuse] it bursts into fragments. */
+data class FlakShell(val pos: Vec, val vel: Vec, val fuse: Float)
 
 /** A homing missile. [trail] holds its recent positions, newest last, for the smoke. */
 data class Missile(val pos: Vec, val vel: Vec, val age: Float = 0f, val trail: List<Vec> = emptyList())
@@ -183,6 +220,22 @@ data class SkyState(
     val bossKills: Int = 0,
     val missileLaunches: Int = 0,
     val enemyMissileLaunches: Int = 0,
+    /** The seed of the ground below: every round flies over different country. */
+    val terrainSeed: Int = 1,
+    val ground: List<GroundUnit> = emptyList(),
+    val flak: List<FlakShell> = emptyList(),
+    /** Seconds until the next vehicle comes over the horizon. */
+    val groundIn: Float = SkyRules.FIRST_GROUND,
+    /** Special bombs left, the seconds since the last one went off, and how many have. */
+    val bombs: Int = SkyRules.START_BOMBS,
+    val bombAge: Float = 99f,
+    val bombsUsed: Int = 0,
+    val groundKills: Int = 0,
+    /** Tank and ship shells fired, and flak bursts, for their sounds. */
+    val shellsFired: Int = 0,
+    val flakBursts: Int = 0,
+    /** How far the plane is banked as it turns, -1 (hard left) to 1 (hard right). */
+    val bank: Float = 0f,
 ) {
     val isOver: Boolean get() = status == SkyStatus.Over
     /** True while the wingmen are with the plane. */
@@ -191,6 +244,8 @@ data class SkyState(
     val waveInLevel: Int get() = (wave - 1) % SkyRules.WAVES_PER_LEVEL + 1
     /** True from the boss warning until the boss is shot down. */
     val bossFight: Boolean get() = boss != null || bossWarning > 0f
+    /** The scenery below, which sets what can stand on the ground. */
+    val scene: SkyScene get() = SkyScene.forLevel(level)
 }
 
 /**
@@ -298,10 +353,144 @@ object SkyRules {
     private const val POWER_RADIUS = 4f
     private const val EXPLOSION_SECONDS = 0.5f
 
-    fun newGame(difficulty: SkyDifficulty = SkyDifficulty.Normal, height: Float = HEIGHT): SkyState {
+    fun newGame(difficulty: SkyDifficulty = SkyDifficulty.Normal, height: Float = HEIGHT, seed: Int = 1): SkyState {
         val h = height.coerceIn(HEIGHT, MAX_HEIGHT)
-        return SkyState(difficulty = difficulty, height = h, player = Vec(WIDTH / 2, h - 18f))
+        return SkyState(difficulty = difficulty, height = h, player = Vec(WIDTH / 2, h - 18f), terrainSeed = seed and 0xffff)
     }
+
+    // ---------------------------------------------------------------- the ground and the bomb
+
+    const val FIRST_GROUND = 3f
+    /** Moving sideways banks the plane this much a unit; it levels out by itself. */
+    const val BANK_PER_UNIT = 0.09f
+    private const val BANK_LEVEL_RATE = 4f
+    const val START_BOMBS = 3
+    const val MAX_BOMBS = 5
+    /** A bomb can't go off again this soon after the last. */
+    const val BOMB_COOLDOWN = 1.2f
+    /** How long the bomb's blast shows, and the safety it gives. */
+    const val BOMB_SECONDS = 1.4f
+    /** Losing a life tops the bombs up to this many. */
+    const val BOMBS_AFTER_HIT = 2
+    private const val TURRET_TURN = 1.8f
+    private const val FLAK_SPEED = 46f
+    private const val FRAGMENT_SPEED = 30f
+    private const val FRAGMENT_LIFE = 0.6f
+
+    /** A vehicle's health on [level]: 40% more each level, and more on Hard. */
+    fun groundHp(kind: GroundKind, level: Int, difficulty: SkyDifficulty): Int =
+        kotlin.math.round(kind.hp * (1f + (level - 1) * 0.4f) * difficulty.enemyHpFactor).toInt().coerceAtLeast(1)
+
+    /** Seconds between vehicles coming into view: more often on later levels. */
+    fun groundInterval(level: Int, difficulty: SkyDifficulty) = (4.4f - (level - 1) * 0.4f).coerceAtLeast(1.7f) * difficulty.spawnFactor
+
+    /** Seconds between a vehicle's shots. */
+    fun groundFireInterval(kind: GroundKind, level: Int, difficulty: SkyDifficulty): Float {
+        val base = when (kind) {
+            GroundKind.Tank -> 3.0f
+            GroundKind.Flak -> 2.6f
+            GroundKind.Sam -> 5.2f
+            GroundKind.Boat -> 2.8f
+        }
+        return (base - (level - 1) * 0.12f).coerceAtLeast(base * 0.55f) * difficulty.fireFactor
+    }
+
+    /**
+     * A new vehicle just beyond the top of the field, standing where it can: tanks, guns and
+     * launchers on land, boats on the sea. Null where there is nowhere to put one.
+     */
+    fun spawnGround(s: SkyState, random: Random, id: Int): GroundUnit? {
+        val scene = s.scene
+        if (scene == SkyScene.Space) return null
+        val y = -8f
+        val g = SkyTerrain.travelled(s.time) - y
+        repeat(10) {
+            val x = 10f + random.nextFloat() * (WIDTH - 20f)
+            val sea = SkyTerrain.seaAt(scene, s.terrainSeed, x, g)
+            val land = SkyTerrain.landAt(scene, s.terrainSeed, x, g)
+            if (!sea && !land) return@repeat
+            val choices = if (sea) listOf(GroundKind.Boat) else GroundKind.entries.filter { it != GroundKind.Boat && it.fromLevel <= s.level }
+            val kind = choices[random.nextInt(choices.size)]
+            val hp = groundHp(kind, s.level, s.difficulty)
+            val moving = kind == GroundKind.Tank || kind == GroundKind.Boat
+            val heading = PI.toFloat() + (random.nextFloat() - 0.5f) * 1.2f
+            return GroundUnit(
+                id, kind, Vec(x, y), hp, hp, heading = heading, aim = PI.toFloat(),
+                fireIn = (1.2f + random.nextFloat()) * s.difficulty.fireFactor,
+                speed = if (moving) 2f + random.nextFloat() * 2f else 0f,
+            )
+        }
+        return null
+    }
+
+    /**
+     * Sets off a special bomb, if one is left: an air strike that wipes out every bullet and missile
+     * in the air, shoots down every enemy plane in sight, destroys everything on the ground and takes
+     * a tenth off the boss, and keeps you safe for a moment. Otherwise returns the state as it is.
+     */
+    fun bomb(state: SkyState): SkyState {
+        if (state.status != SkyStatus.Running || state.bombs <= 0 || state.bombAge < BOMB_COOLDOWN) return state
+        var score = state.score
+        var kills = state.kills
+        var groundKills = state.groundKills
+        val explosions = state.explosions.toMutableList()
+        val popups = state.popups.toMutableList()
+        val enemies = state.enemies.filter { e ->
+            val inSight = e.pos.y > -4f
+            if (inSight) {
+                score += e.kind.points
+                kills++
+                explosions += Explosion(e.pos, e.kind.radius * 1.8f)
+                popups += Popup(e.pos, e.kind.points)
+            }
+            !inSight
+        }
+        val ground = state.ground.map { u ->
+            if (u.alive && u.pos.y > -4f) {
+                score += u.kind.points
+                groundKills++
+                explosions += Explosion(u.pos, 7f)
+                popups += Popup(u.pos, u.kind.points)
+                u.copy(hp = 0, wreck = 0.001f)
+            } else u
+        }
+        val boss = state.boss?.takeIf { it.pos.y > -4f }?.let { b ->
+            val hp = (b.hp - (b.maxHp / 10).coerceAtLeast(1)).coerceAtLeast(1)
+            explosions += Explosion(b.pos, 12f)
+            b.copy(hp = hp, flash = 0.3f)
+        } ?: state.boss
+        state.enemyMissiles.forEach { explosions += Explosion(it.pos, 3f) }
+        // The strike's bombs land across the whole field.
+        for (i in 0 until 9) explosions += Explosion(Vec(12f + (i % 3) * 38f + (i * 7 % 5), state.height * (0.18f + (i / 3) * 0.27f) + (i * 11 % 7)), 9f)
+        return state.copy(
+            bombs = state.bombs - 1,
+            bombAge = 0f,
+            bombsUsed = state.bombsUsed + 1,
+            enemies = enemies,
+            ground = ground,
+            boss = boss,
+            enemyShots = emptyList(),
+            enemyMissiles = emptyList(),
+            flak = emptyList(),
+            score = score,
+            kills = kills,
+            groundKills = groundKills,
+            explosions = explosions,
+            popups = popups,
+            shielded = maxOf(state.shielded, BOMB_SECONDS),
+        )
+    }
+
+    /** Turns [from] towards [to] (radians) by at most [step]. */
+    private fun turnTowards(from: Float, to: Float, step: Float): Float {
+        var d = to - from
+        while (d > PI) d -= (2 * PI).toFloat()
+        while (d < -PI) d += (2 * PI).toFloat()
+        return from + d.coerceIn(-step, step)
+    }
+
+    /** The angle (0 up the field, clockwise) from [a] to [b]. */
+    fun angleTo(a: Vec, b: Vec) = kotlin.math.atan2(b.x - a.x, -(b.y - a.y))
 
     /** The enemies of [wave], in spawn order: more of them, and tougher kinds, as waves go on. */
     fun waveEnemies(wave: Int): List<EnemyKind> {
@@ -373,11 +562,10 @@ object SkyRules {
     fun moveBy(state: SkyState, dx: Float, dy: Float): SkyState {
         if (state.status != SkyStatus.Running) return state
         val p = state.player
+        val x = (p.x + dx).coerceIn(6f, WIDTH - 6f)
         return state.copy(
-            player = Vec(
-                (p.x + dx).coerceIn(6f, WIDTH - 6f),
-                (p.y + dy).coerceIn(state.height * 0.35f, state.height - 8f),
-            ),
+            player = Vec(x, (p.y + dy).coerceIn(state.height * 0.35f, state.height - 8f)),
+            bank = (state.bank + (x - p.x) * BANK_PER_UNIT).coerceIn(-1f, 1f),
         )
     }
 
@@ -485,7 +673,7 @@ object SkyRules {
         }.filter { it.age < MISSILE_LIFE * 1.5f && onField(it.pos, h, 10f) }
 
         // Enemies move and fire.
-        val enemyShots = s.enemyShots.map { Shot(it.pos.plus(it.vel, dt), it.vel) }.filter { onField(it.pos, h, 4f) }.toMutableList()
+        val enemyShots = s.enemyShots.map { it.copy(pos = it.pos.plus(it.vel, dt), life = it.life - dt) }.filter { it.life > 0f && onField(it.pos, h, 4f) }.toMutableList()
         enemies = enemies.map { e ->
             val age = e.age + dt
             val y = e.pos.y + e.kind.speed * speed * dt
@@ -551,9 +739,73 @@ object SkyRules {
             }
         }
 
+        // The ground: vehicles come into view, ride down the field with it, turn their guns on you and fire.
+        var groundIn = s.groundIn
+        val ground = s.ground.map { u ->
+            val y = u.pos.y + SkyTerrain.SPEED * dt
+            if (!u.alive) return@map u.copy(pos = Vec(u.pos.x, y), wreck = u.wreck + dt)
+            val x = u.pos.x + sin(u.heading) * u.speed * dt
+            val yy = y - cos(u.heading) * u.speed * dt
+            u.copy(pos = Vec(x, yy))
+        }.filter { it.pos.y < h + 12f && it.pos.x in -12f..WIDTH + 12f }.toMutableList()
+        if (!s.bossFight) {
+            groundIn -= dt
+            if (groundIn <= 0f) {
+                spawnGround(s, random, nextId)?.let { ground += it; nextId++ }
+                groundIn += groundInterval(s.level, s.difficulty)
+            }
+        }
+        val flak = s.flak.map { it.copy(pos = it.pos.plus(it.vel, dt), fuse = it.fuse - dt) }.toMutableList()
+        var shellsFired = s.shellsFired
+        var flakBursts = s.flakBursts
+        val bursts = mutableListOf<Vec>()
+        flak.removeAll { f ->
+            if (f.fuse <= 0f) bursts += f.pos
+            f.fuse <= 0f
+        }
+        for (b in bursts) {
+            for (k in 0 until 8) {
+                val a = k * PI.toFloat() / 4f
+                enemyShots += Shot(b, Vec(sin(a) * FRAGMENT_SPEED, cos(a) * FRAGMENT_SPEED), life = FRAGMENT_LIFE)
+            }
+            flakBursts++
+        }
+        for (i in ground.indices) {
+            val u = ground[i]
+            if (!u.alive) continue
+            val aimWanted = angleTo(u.pos, s.player)
+            val aim = turnTowards(u.aim, aimWanted, TURRET_TURN * dt)
+            var fire = u.fireIn - dt
+            val inRange = u.pos.y in 4f..h * 0.85f && s.player.y > u.pos.y - 4f
+            if (fire <= 0f && inRange && abs(aim - aimWanted).let { minOf(it, 2 * PI.toFloat() - it) } < 0.2f) {
+                val dir = Vec(sin(aim), -cos(aim))
+                val muzzle = Vec(u.pos.x + dir.x * 4f, u.pos.y + dir.y * 4f)
+                when (u.kind) {
+                    GroundKind.Tank -> {
+                        enemyShots += Shot(muzzle, Vec(dir.x * enemyShotSpeed * 0.85f, dir.y * enemyShotSpeed * 0.85f), heavy = true)
+                        shellsFired++
+                    }
+                    GroundKind.Boat -> {
+                        for (side in listOf(-1f, 1f)) enemyShots += Shot(Vec(muzzle.x + dir.y * side, muzzle.y - dir.x * side), Vec(dir.x * enemyShotSpeed, dir.y * enemyShotSpeed))
+                        shellsFired++
+                    }
+                    GroundKind.Flak -> {
+                        // Fused to burst where you are now, a little short of it.
+                        val dist = hypot(s.player.x - muzzle.x, s.player.y - muzzle.y)
+                        flak += FlakShell(muzzle, Vec(dir.x * FLAK_SPEED, dir.y * FLAK_SPEED), fuse = ((dist - 6f) / FLAK_SPEED).coerceIn(0.15f, 2f))
+                        shellsFired++
+                    }
+                    GroundKind.Sam -> newEnemyMissiles += Missile(muzzle, Vec(dir.x * 18f, dir.y * 18f))
+                }
+                fire = groundFireInterval(u.kind, s.level, s.difficulty) * (0.85f + random.nextFloat() * 0.3f)
+            }
+            ground[i] = u.copy(aim = aim, fireIn = fire)
+        }
+
         // Shots hit enemies.
         var score = s.score
         val explosions = s.explosions.map { it.copy(age = it.age + dt) }.filter { it.age < EXPLOSION_SECONDS }.toMutableList()
+        bursts.forEach { explosions += Explosion(it, 3.2f) }
         val powerUps = s.powerUps.map { it.copy(pos = Vec(it.pos.x, it.pos.y + POWER_SPEED * dt)) }.filter { it.pos.y < h + 6f }.toMutableList()
         var hits = s.hits
         var kills = s.kills
@@ -610,10 +862,51 @@ object SkyRules {
                     roll < weaponChance + missileChance && s.missileLevel < MAX_MISSILE -> powerUps += PowerUp(e.pos, PowerKind.Missile)
                     roll >= weaponChance + missileChance && roll < weaponChance + missileChance + wingChance -> powerUps += PowerUp(e.pos, PowerKind.Wingmen)
                     roll < weaponChance + missileChance + wingChance + 0.04f && s.lives < MAX_LIVES -> powerUps += PowerUp(e.pos, PowerKind.Repair)
+                    roll > 1f - (if (e.kind == EnemyKind.Bomber) 0.08f else 0.012f) -> powerUps += PowerUp(e.pos, PowerKind.Bomb)
                 }
                 null
             }
         }
+        // Shots hit vehicles on the ground too.
+        var groundKills = s.groundKills
+        for (i in ground.indices) {
+            val u = ground[i]
+            if (!u.alive || u.pos.y < ENTRY_Y) continue
+            var hp = u.hp
+            val it = liveShots.iterator()
+            while (it.hasNext() && hp > 0) {
+                if (dist(it.next().pos, u.pos) <= u.kind.radius + 1.2f) {
+                    it.remove()
+                    hp--
+                    hits++
+                }
+            }
+            val mi = liveMissiles.iterator()
+            while (mi.hasNext() && hp > 0) {
+                val m = mi.next()
+                if (dist(m.pos, u.pos) <= u.kind.radius + 1.5f) {
+                    mi.remove()
+                    hp -= MISSILE_DAMAGE
+                    hits++
+                    explosions += Explosion(m.pos, 4f)
+                }
+            }
+            if (hp > 0) {
+                ground[i] = u.copy(hp = hp)
+            } else {
+                score += u.kind.points
+                groundKills++
+                explosions += Explosion(u.pos, 7f)
+                popups += Popup(u.pos, u.kind.points)
+                ground[i] = u.copy(hp = 0, wreck = 0.001f)
+                val roll = random.nextFloat()
+                when {
+                    roll < (if (u.kind == GroundKind.Sam) 0.14f else 0.07f) -> powerUps += PowerUp(u.pos, PowerKind.Bomb)
+                    roll < 0.12f -> powerUps += PowerUp(u.pos, PowerKind.Weapon)
+                }
+            }
+        }
+
         // Shots hit the boss once it is on the field.
         var bossKills = s.bossKills
         var level = s.level
@@ -656,6 +949,7 @@ object SkyRules {
                 powerUps += PowerUp(Vec(b.pos.x + 9f, b.pos.y), PowerKind.Repair)
                 enemyShots.clear()
                 enemyMissiles = emptyList()
+                flak.clear()
                 level++
                 levelUp = true
                 null
@@ -669,12 +963,14 @@ object SkyRules {
         var lives = s.lives
         var pickups = s.pickups
         var missileLevel = s.missileLevel
+        var bombs = s.bombs
         powerUps.removeAll { p ->
             val hit = dist(p.pos, s.player) <= POWER_RADIUS + PLAYER_RADIUS + 1f
             if (hit) when (p.kind) {
                 PowerKind.Weapon -> weapon = (weapon + 1).coerceAtMost(MAX_WEAPON)
                 PowerKind.Repair -> lives = (lives + 1).coerceAtMost(MAX_LIVES)
                 PowerKind.Missile -> missileLevel = (missileLevel + 1).coerceAtMost(MAX_MISSILE)
+                PowerKind.Bomb -> bombs = (bombs + 1).coerceAtMost(MAX_BOMBS)
                 PowerKind.Wingmen -> {
                     // No wingmen yet: two fly in. Already flying: they're repaired and their guns doubled.
                     if (wingmen <= 0) wingArrive = WINGMEN_FLY_IN
@@ -725,6 +1021,7 @@ object SkyRules {
                 }
                 lives--
                 weapon = (weapon - 1).coerceAtLeast(1)
+                bombs = bombs.coerceAtLeast(BOMBS_AFTER_HIT)
                 // A hit also costs a missile level. A crash into a big plane shoots the wingmen down;
                 // bullets and missiles wear them down.
                 missileLevel = (missileLevel - 1).coerceAtLeast(0)
@@ -793,6 +1090,15 @@ object SkyRules {
             popups = popups,
             missileLaunches = missileLaunches,
             enemyMissileLaunches = enemyMissileLaunches,
+            ground = ground,
+            flak = flak,
+            groundIn = groundIn,
+            bombs = bombs,
+            bombAge = s.bombAge + dt,
+            bank = s.bank * kotlin.math.exp(-BANK_LEVEL_RATE * dt),
+            groundKills = groundKills,
+            shellsFired = shellsFired,
+            flakBursts = flakBursts,
             level = level,
             wave = wave,
             boss = boss,

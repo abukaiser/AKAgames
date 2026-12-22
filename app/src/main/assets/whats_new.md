@@ -1,3 +1,11 @@
+## 1.1.61
+- Sky Patrol, rebuilt: every plane is now a modern jet fighter, modelled in 3D. Fly one of three American-style fighters, a light single-engined fighter, a stealth fighter or a twin-engined naval fighter, that bank as you turn, with afterburners glowing. The enemy flies interceptors, big twin-tailed fighters and jet bombers.
+- Sky Patrol: new bosses at the end of each level: a stealth flying-wing bomber, a four-engined gunship, a guided-missile destroyer and a tilt-rotor with spinning rotors.
+- Sky Patrol: the enemy fires from the ground. Tanks turn their guns on you and fire heavy shells, flak guns (from level 2) burst their shells into a ring of fragments near you, missile launchers (from level 3) fire homing missiles, and patrol boats fire from the sea. Shoot them for points; they leave burning wrecks.
+- Sky Patrol: a special BOMB button. Each air strike wipes every bullet and missile out of the sky, shoots down every enemy in sight, destroys everything on the ground and takes a tenth off the boss. Start with three, carry up to five, and catch the orange bomb token for more.
+- Sky Patrol: new ground below, made up as you fly so no two rounds are the same: rivers and roads with bridges, fields, forests and villages, desert dunes, mesas and oases, a harbour city on the coast, islands, a red-rock canyon, snow with frozen lakes, and lava fields, with clouds drifting by below you.
+- Sky Patrol: real sounds instead of the old beeps: the roar and whine of your jet engine, a rotary cannon, missile launches, deep explosions, flak bursts, tank guns, a warning klaxon before the boss and a radio call for each wave.
+
 ## 1.1.60
 - Moto Rush: three lives. Touching a vehicle no longer ends the ride: it costs one of the three hearts under your score and slows you down, then your bike flashes for a moment while nothing can hit it. The third knock ends the ride.
 - Highway Dash: three lives too, instead of five.

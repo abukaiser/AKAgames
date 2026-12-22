@@ -3,9 +3,6 @@ package com.akagames.app.games.skypatrol
 import com.akagames.app.theme.stylePanel
 import com.akagames.app.theme.currentLook
 import com.akagames.app.theme.Inter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
-import com.akagames.app.R
 import androidx.compose.foundation.BorderStroke
 import com.akagames.app.theme.LocalReducedMotion
 import androidx.compose.foundation.border
@@ -29,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
@@ -79,6 +78,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.compose.runtime.DisposableEffect
+import com.akagames.app.sound.EngineAudio
+import com.akagames.app.sound.JetVoice
+import kotlin.math.abs
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
@@ -114,12 +119,14 @@ object SkyPatrolGame {
 
     val rules = listOf(
         "Press Start, then drag anywhere on the sky to fly. Your plane fires by itself.",
-        "Shoot down each wave of enemy planes. Scouts are fast, fighters weave and shoot, bombers are tough and fire spreads.",
+        "Shoot down each wave of enemy jets. Interceptors are fast, fighters weave and shoot, bombers are tough and fire spreads.",
+        "The ground fires too. Tanks turn their guns on you and fire heavy shells, from level 2 flak guns fire shells that burst into a ring of fragments near you, and from level 3 missile launchers fire homing missiles. Patrol boats fire from the sea. Shoot them for points; they sometimes leave a bomb or a gun power-up.",
+        "Tap BOMB for an air strike: it wipes every bullet and missile out of the sky, shoots down every enemy in sight, destroys everything on the ground and takes a tenth off the boss. You start with three bombs and can carry five; catch the orange bomb token for another, and losing a life tops you up to two.",
         "Catch the falling W for stronger guns (up to four levels), M for homing missiles (up to three levels), the blue token for wingmen, and + to repair a life.",
         "The blue token brings two wingmen who fly and fire beside you. Bullets and missiles wear them down, and they're shot down at once if you crash into a bomber or boss. Catch another blue token to repair them and double their guns, or to bring them back.",
         "Bombers and bosses fire homing missiles too. Dodge them, or shoot them down for 5 points.",
         "Getting hit or ramming a plane costs a life, a gun level and a missile level; then you're shielded for a moment. Three lives in all.",
-        "Each level has four waves and then a boss: a big plane with a health bar that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new scenery.",
+        "Each level has four waves and then a boss: a stealth bomber, a flying gunship, a destroyer or a tilt-rotor, with a health bar, that changes its attack as it is damaged. Shoot it down for a big bonus and a new level with new country below. The ground is made up as you fly, so every round is different.",
         "Level 1 is gentle; every level after it is harder up to level 8. From level 5 scouts shoot back, and from level 7 bombers chase you and fire wider spreads. Every boss is tougher than the last. Pause any time; leaving the app pauses too.",
         "Tap the gear for settings: difficulty (each keeps its own best), your plane, touch or tilt controls, full screen, sound and vibration.",
     )
@@ -170,6 +177,7 @@ object SkyPatrolGame {
         val tilt = settings.controls == SkyControls.Tilt && tiltAvailable
         TiltSteering(active = tilt && game.status == SkyStatus.Running && !showSettings, speed = settings.tiltSpeed, onMove = vm::moveBy)
         SkySoundEffects(game, sound, haptics)
+        JetEngineSound(game, sound)
 
         val primary = { if (game.status == SkyStatus.Running) vm.pause() else vm.start() }
         val openSettings = {
@@ -244,6 +252,7 @@ object SkyPatrolGame {
                 onMove = vm::moveBy,
                 onFieldHeight = { fullHeight = it },
                 onPrimary = primary,
+                onBomb = vm::bomb,
             )
         }
         controlsRef?.let { settingsDialog(it) }
@@ -258,12 +267,15 @@ internal fun skySounds(before: SkyState, after: SkyState): List<Sfx> = buildList
     if (after.volleys < before.volleys || after.time < before.time) return@buildList
     if (before.status == SkyStatus.Ready && after.status == SkyStatus.Running) add(Sfx.Wave)
     if (after.volleys > before.volleys) add(Sfx.Shoot)
-    if (after.bossKills > before.bossKills) add(Sfx.BossDown)
-    else if (after.kills > before.kills) add(Sfx.Explode)
+    if (after.bombsUsed > before.bombsUsed) add(Sfx.Bomb)
+    else if (after.bossKills > before.bossKills) add(Sfx.BossDown)
+    else if (after.kills > before.kills || after.groundKills > before.groundKills) add(Sfx.Explode)
     else if (after.hits > before.hits) add(Sfx.EnemyHit)
     if (after.bossWarning > 0f && before.bossWarning == 0f) add(Sfx.BossAlarm)
     if (after.pickups > before.pickups) add(Sfx.PowerUp)
     if (after.missileLaunches > before.missileLaunches || after.enemyMissileLaunches > before.enemyMissileLaunches) add(Sfx.Missile)
+    if (after.shellsFired > before.shellsFired) add(Sfx.TankShell)
+    if (after.flakBursts > before.flakBursts) add(Sfx.FlakBurst)
     if (after.playerHits > before.playerHits) add(Sfx.PlayerHit)
     if (after.level > before.level) add(Sfx.LevelUp) else if (after.wave > before.wave) add(Sfx.Wave)
     if (after.isOver && !before.isOver) add(Sfx.GameOver)
@@ -279,6 +291,25 @@ private fun SkySoundEffects(game: SkyState, sound: GameSound, haptics: GameHapti
             skySounds(before, game).forEach(sound::play)
             if (game.playerHits > before.playerHits && game.volleys >= before.volleys) haptics.tick()
         }
+    }
+}
+
+/**
+ * The jet's engine, heard live while the round runs and the app is in front: it opens up as you
+ * throw the plane about and when the afterburner is lit for a bomb run.
+ */
+@Composable
+private fun JetEngineSound(game: SkyState, sound: GameSound) {
+    val voice = remember { JetVoice(EngineAudio.RATE) }
+    val live = remember(sound.on) { if (sound.on) EngineAudio.start(voice) else null }
+    DisposableEffect(live) { onDispose { live?.release() } }
+    val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val running = game.status == SkyStatus.Running && shown
+    SideEffect {
+        if (live == null) return@SideEffect
+        live.active = running
+        voice.thrust = (0.55f + abs(game.bank) * 0.35f + if (game.bombAge < SkyRules.BOMB_SECONDS) 0.3f else 0f).coerceAtMost(1f)
+        voice.gain = sound.level * 0.42f
     }
 }
 
@@ -399,6 +430,7 @@ private fun SkySettingsDialog(
 /** The three planes side by side, drawn as they look in the game. */
 @Composable
 private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) -> Unit) {
+    val sprites = rememberSkySprites()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text("Plane", fontSize = 18.sp, color = Color.White.copy(alpha = 0.92f))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -415,8 +447,8 @@ private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) 
                 ) {
                     Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Canvas(Modifier.size(56.dp)) {
-                            val k = size.width / 22f
-                            drawPlane(plane, Vec(11f, 10.5f), k, accent, 1f, time = 0.3f, shadow = false)
+                            val k = size.height / 21f
+                            drawPlayerJet(sprites, plane, Vec(size.width / k / 2f, 10f), k, 0f, 0.3f, shadow = false)
                         }
                         Text(plane.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) GamePanelColors.Gold else Color.White.copy(alpha = 0.8f))
                     }
@@ -435,9 +467,11 @@ internal fun Sky(
     onMove: (Float, Float) -> Unit,
     onFieldHeight: (Float) -> Unit,
     onPrimary: () -> Unit,
+    onBomb: () -> Unit = {},
 ) {
     val scene = SkyScene.forLevel(game.level)
-    val photo = sceneMap(scene)
+    val sprites = rememberSkySprites()
+    val terrain = remember { TerrainCache() }
     val reduceMotion = LocalReducedMotion.current
     // A new level opens with a bright flash as the scenery changes.
     val flash = remember { Animatable(0f) }
@@ -453,7 +487,7 @@ internal fun Sky(
     val measurer = rememberTextMeasurer()
     val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
         (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
-        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen ${game.wingmen} of ${SkyRules.WINGMEN_STRENGTH}, " else ""}${game.enemies.size} enemy planes." +
+        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen ${game.wingmen} of ${SkyRules.WINGMEN_STRENGTH}, " else ""}${game.enemies.size} enemy planes, ${game.ground.count { it.alive }} on the ground, ${game.bombs} bombs." +
         (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
             SkyStatus.Ready -> " Press Start to begin."
             SkyStatus.Paused -> " Paused."
@@ -489,13 +523,17 @@ internal fun Sky(
             val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
             val ox = (size.width - SkyRules.WIDTH * k) / 2
             val oy = (size.height - game.height * k) / 2
-            drawRect(sceneEdge(scene))
+            drawRect(SkyTerrain.base(scene))
             translate(ox, oy) {
-                // The level's scenery scrolls down to give a sense of flying forward.
-                drawScenery(scene, game.time, game.height, k, photo)
+                // The ground, made up as you fly, scrolls down to give a sense of flying forward;
+                // the vehicles on it, then clouds below you, then everything in the air.
+                drawTerrain(scene, game.terrainSeed, game.time, game.height, k, terrain)
+                game.ground.forEach { u -> drawGroundUnit(sprites, u, k, game.time) }
+                drawClouds(scene, game.terrainSeed, game.time, game.height, k)
+                game.flak.forEach { f -> drawFlakShell(f, k) }
                 game.powerUps.forEach { p -> drawPowerUp(p, k, game.time) }
-                if (boss != null) drawBoss(boss, k, game.time, game.player)
-                game.enemies.forEach { e -> drawEnemy(e, k, game.time) }
+                if (boss != null) drawBossSprite(sprites, boss, k, game.time)
+                game.enemies.forEach { e -> drawEnemyJet(sprites, e, k, game.time) }
                 game.missiles.forEach { m -> drawMissile(m, k, enemy = false) }
                 game.shots.forEach { s -> drawPlayerShot(s, k) }
                 if (!game.isOver && game.wingmenFlying) {
@@ -503,22 +541,24 @@ internal fun Sky(
                     val back = game.wingArrive / SkyRules.WINGMEN_FLY_IN * (game.height - game.player.y + 20f)
                     val worn = game.wingmen <= 4 && (game.time * 6f).toInt() % 2 == 0
                     SkyRules.wingmenAt(game.player).forEach {
-                        drawWingman(plane, Vec(it.x, it.y + back), k, game.time, boosted = game.wingBoost > 0f && (game.wingBoost > 3f || (game.time * 8f).toInt() % 2 == 0), alpha = if (worn) 0.45f else 1f)
+                        drawWingmanJet(sprites, plane, Vec(it.x, it.y + back), k, game.bank, game.time, boosted = game.wingBoost > 0f && (game.wingBoost > 3f || (game.time * 8f).toInt() % 2 == 0), alpha = if (worn) 0.45f else 1f)
                     }
                 }
                 val blink = game.shielded > 0f && ((game.time * 10).toInt() % 2 == 0)
-                if (!game.isOver) drawPlane(plane, game.player, k, accent, alpha = if (blink) 0.4f else 1f, time = game.time)
+                if (!game.isOver) drawPlayerJet(sprites, plane, game.player, k, game.bank, game.time, alpha = if (blink) 0.4f else 1f)
                 if (game.shielded > 0f && !game.isOver) {
                     drawCircle(Color.White.copy(alpha = 0.5f), radius = 9f * k, center = Offset(game.player.x * k, game.player.y * k), style = Stroke(1.2f * k))
                 }
                 game.enemyMissiles.forEach { m -> drawMissile(m, k, enemy = true) }
-                game.enemyShots.forEach { s -> drawEnemyShot(s, k) }
+                game.enemyShots.forEach { s -> if (s.heavy) drawHeavyShot(s, k) else drawEnemyShot(s, k) }
                 game.explosions.forEach { x -> drawExplosion(x, k) }
+                drawBombBlast(sprites, game.bombAge, game.player, game.height, k, game.time)
                 game.popups.forEach { p -> drawPopup(p, k, measurer) }
             }
             if (flash.value > 0f) drawRect(Color.White.copy(alpha = flash.value))
         }
         if (boss != null && game.status != SkyStatus.Ready) BossBar(boss, Modifier.align(Alignment.TopCenter))
+        if (game.status == SkyStatus.Running) BombButton(game.bombs, ready = game.bombAge >= SkyRules.BOMB_COOLDOWN, onBomb = onBomb, modifier = Modifier.align(Alignment.BottomEnd))
         val warning = game.status == SkyStatus.Running && game.bannerKind == SkyBanner.Boss && game.bossWarning > 0f
         val (overlay, subtitle) = when {
             game.status == SkyStatus.Ready -> "Ready?" to "Level ${game.level} · ${scene.title}"
@@ -604,31 +644,31 @@ private fun BossBar(boss: Boss, modifier: Modifier) {
     }
 }
 
-/** The map picture a scene scrolls, or null for the drawn scenes. */
+/** The special bomb's button, with a pip for each bomb left. */
 @Composable
-private fun sceneMap(scene: SkyScene): ImageBitmap? {
-    val id = when (scene) {
-        SkyScene.Valley -> R.drawable.sky_bg_valley
-        SkyScene.Desert -> R.drawable.sky_bg_desert
-        SkyScene.Harbor -> R.drawable.sky_bg_harbor
-        SkyScene.Islands -> R.drawable.sky_bg_islands
-        SkyScene.Canyon -> R.drawable.sky_bg_canyon
-        SkyScene.Arctic -> R.drawable.sky_bg_arctic
-        SkyScene.Volcano, SkyScene.Space -> return null
+private fun BombButton(bombs: Int, ready: Boolean, onBomb: () -> Unit, modifier: Modifier) {
+    val enabled = bombs > 0 && ready
+    Box(
+        modifier
+            .padding(12.dp)
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(if (enabled) Color(0xCCB91C1C) else Color(0x66111827))
+            .border(2.dp, Color.White.copy(alpha = if (enabled) 0.85f else 0.4f), CircleShape)
+            .clickable(enabled = enabled, onClickLabel = "Drop a bomb", onClick = onBomb)
+            .semantics { contentDescription = "Bomb, $bombs left" }
+            .testTag("sky_bomb"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("BOMB", color = Color.White, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(SkyRules.MAX_BOMBS) { i ->
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (i < bombs) Color(0xFFFDE047) else Color.White.copy(alpha = 0.25f)))
+                }
+            }
+        }
     }
-    return ImageBitmap.imageResource(id)
-}
-
-/** The colour outside the field, where the screen's shape leaves a sliver on either side. */
-private fun sceneEdge(scene: SkyScene): Color = when (scene) {
-    SkyScene.Valley -> Color(0xFF2F6B2A)
-    SkyScene.Desert -> Color(0xFF9A5B2A)
-    SkyScene.Harbor -> Color(0xFF1E3A5F)
-    SkyScene.Islands -> Color(0xFF0E7490)
-    SkyScene.Canyon -> Color(0xFF3F4F2A)
-    SkyScene.Arctic -> Color(0xFF8FA3B8)
-    SkyScene.Volcano -> Color(0xFF2A0F0F)
-    SkyScene.Space -> Color(0xFF020617)
 }
 
 @Composable

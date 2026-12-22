@@ -74,6 +74,6 @@ class SoundPlayer(private val context: Context, scope: CoroutineScope) {
 
     private companion object {
         /** Bump when the sounds change, so old cached files are not reused. */
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

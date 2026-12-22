@@ -45,6 +45,11 @@ enum class Sfx(val gain: Float) {
 
     // Highway Dash's engine: a seamless one-second loop, played faster for higher revs.
     Engine(0.5f),
+
+    // Sky Patrol's ground fire and the special bomb
+    FlakBurst(0.5f),
+    TankShell(0.55f),
+    Bomb(1f),
 }
 
 /**
@@ -109,6 +114,68 @@ object SfxSynth {
         return out
     }
 
+    /** Noise through two low-pass poles at [cutoff] Hz (a darker, rounder rumble), shaped by [envelope] of time. */
+    private fun rumble(seconds: Float, cutoff: (Float) -> Float, random: Random, envelope: (Float) -> Float): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        var a = 0f
+        var b = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            val c = (2f * PI.toFloat() * cutoff(t) / RATE).coerceAtMost(0.95f)
+            a += c * ((random.nextFloat() * 2f - 1f) - a)
+            b += c * (a - b)
+            out[i] = b * envelope(t)
+        }
+        // Two poles take the level down a lot: bring it back up to about 1.
+        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return FloatArray(n) { out[it] / peak }
+    }
+
+    /** A struck piece of metal: inharmonic partials [freqs], each dying away at its own rate. */
+    private fun clang(freqs: List<Float>, seconds: Float, decay: Float): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        freqs.forEachIndexed { k, f ->
+            val d = decay * (1f + k * 0.45f)
+            val amp = 1f / (1f + k * 0.6f)
+            for (i in 0 until n) {
+                val t = i.toFloat() / RATE
+                out[i] += sin(2 * PI * f * t).toFloat() * amp * exp(-d * t)
+            }
+        }
+        return out
+    }
+
+    /** Burning debris: sparse sharp clicks over [seconds], thinning out. */
+    private fun crackle(seconds: Float, perSecond: Float, random: Random): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        var i = 0
+        while (i < n) {
+            val t = i.toFloat() / RATE
+            i += (RATE / perSecond * (0.3f + random.nextFloat() * 1.4f) * (1f + t * 2f)).toInt().coerceAtLeast(1)
+            val amp = (0.4f + random.nextFloat() * 0.6f) * (1f - t / seconds).coerceAtLeast(0f)
+            val len = 40 + random.nextInt(80)
+            for (j in 0 until len) if (i + j < n) out[i + j] += (random.nextFloat() * 2f - 1f) * amp * exp(-j / 14f)
+        }
+        return out
+    }
+
+    /**
+     * An explosion: a sharp crack, a body of roaring noise that darkens as it dies, a deep thump
+     * felt more than heard, and debris crackling after. [size] (about 0.5..2) scales it all.
+     */
+    private fun explosion(b: Buffer, at: Float, size: Float, random: Random, volume: Float = 1f) {
+        val len = 0.5f + 0.6f * size
+        b.add(at, noise(0.04f, 0.85f, 60f, random), 0.7f * volume)
+        // Most of it between 150 Hz and 2 kHz, where a phone's speaker can play it.
+        b.add(at, rumble(len, { t -> 2400f * exp(-t * 5f / size) + 420f }, random) { t -> (t / 0.006f).coerceAtMost(1f) * exp(-t * 4.2f / size) }, 1f * volume)
+        b.add(at, rumble(len * 1.3f, { 220f }, random) { t -> (t / 0.01f).coerceAtMost(1f) * exp(-t * 2.6f / size) }, 0.55f * volume)
+        b.add(at, tone(110f * (1.3f - size * 0.15f), 55f, len * 0.8f, decay = 5f / size), 0.3f * volume)
+        b.add(at + 0.08f, crackle(len, 24f, random), 0.25f * volume)
+    }
+
     /** The samples of [sfx], normalised to a peak of 0.9. Seeded, so every build sounds the same. */
     /** The engine's firing rate in the loop, in Hz; whole numbers so the loop joins up seamlessly. */
     const val ENGINE_HZ = 90
@@ -142,38 +209,62 @@ object SfxSynth {
         val b: Buffer
         when (sfx) {
             Sfx.Shoot -> {
-                b = Buffer(0.09f)
-                b.add(0f, tone(1500f, 520f, 0.08f, Wave.Square, decay = 30f))
-                b.add(0f, noise(0.03f, 0.7f, 60f, random), 0.3f)
+                // A short burst from a rotary cannon: four rounds a few milliseconds apart, each a
+                // crack of bright noise over a low punch.
+                b = Buffer(0.11f)
+                repeat(4) { i ->
+                    val at = i * 0.021f
+                    b.add(at, noise(0.02f, 0.75f, 140f, random), 0.8f)
+                    b.add(at, rumble(0.05f, { 900f }, random) { t -> exp(-t * 70f) }, 0.7f)
+                    b.add(at, tone(180f, 100f, 0.04f, decay = 60f), 0.45f)
+                }
             }
             Sfx.EnemyHit -> {
-                b = Buffer(0.06f)
-                b.add(0f, noise(0.05f, 0.6f, 50f, random))
-                b.add(0f, tone(900f, 520f, 0.05f, decay = 40f), 0.5f)
+                // Rounds striking an airframe: a tick and a short metallic ring.
+                b = Buffer(0.1f)
+                b.add(0f, noise(0.012f, 0.9f, 200f, random), 0.8f)
+                b.add(0f, clang(listOf(1840f, 2710f, 3530f, 4380f), 0.09f, 45f), 0.35f)
+                b.add(0f, rumble(0.06f, { 1400f }, random) { t -> exp(-t * 60f) }, 0.4f)
             }
             Sfx.Explode -> {
-                b = Buffer(0.55f)
-                b.add(0f, noise(0.5f, 0.09f, 6f, random))
-                b.add(0f, tone(130f, 40f, 0.4f, decay = 6f), 0.7f)
+                b = Buffer(1.0f)
+                explosion(b, 0f, 0.8f, random)
             }
             Sfx.PowerUp -> {
-                b = Buffer(0.4f)
-                listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.065f, tone(f, f, 0.14f, Wave.Triangle, decay = 14f)) }
+                // A weapon being loaded: two clacks of metal, then a short confirming tone.
+                b = Buffer(0.42f)
+                for (at in listOf(0f, 0.09f)) {
+                    b.add(at, noise(0.008f, 0.95f, 300f, random), 0.9f)
+                    b.add(at, clang(listOf(2200f, 3150f, 4900f), 0.05f, 90f), 0.4f)
+                    b.add(at, tone(240f, 160f, 0.03f, decay = 90f), 0.5f)
+                }
+                b.add(0.19f, tone(1320f, 1320f, 0.07f, decay = 20f), 0.35f)
+                b.add(0.27f, tone(1760f, 1760f, 0.12f, decay = 18f), 0.35f)
             }
             Sfx.PlayerHit -> {
-                b = Buffer(0.4f)
-                b.add(0f, tone(320f, 70f, 0.35f, Wave.Square, decay = 6f), 0.7f)
-                b.add(0f, noise(0.3f, 0.15f, 9f, random))
+                // Your own plane hit: a heavy thud through the airframe, tearing metal and a warning tone.
+                b = Buffer(0.75f)
+                b.add(0f, noise(0.03f, 0.9f, 80f, random), 0.6f)
+                b.add(0f, rumble(0.4f, { t -> 1600f * exp(-t * 9f) + 120f }, random) { t -> exp(-t * 8f) }, 0.9f)
+                b.add(0f, tone(140f, 60f, 0.35f, decay = 8f), 0.45f)
+                b.add(0.01f, clang(listOf(410f, 633f, 892f, 1270f), 0.4f, 9f), 0.35f)
+                repeat(2) { i -> b.add(0.32f + i * 0.17f, tone(980f, 980f, 0.11f, Wave.Square, decay = 4f), 0.12f) }
             }
             Sfx.Wave -> {
-                b = Buffer(0.5f)
-                b.add(0f, tone(440f, 440f, 0.16f, Wave.Triangle, decay = 8f))
-                b.add(0.15f, tone(660f, 660f, 0.32f, Wave.Triangle, decay = 5f))
-                b.add(0.15f, tone(990f, 990f, 0.32f, decay = 7f), 0.35f)
+                // A radio call: a burst of squelch, then the two beeps of a transmission.
+                b = Buffer(0.45f)
+                b.add(0f, rumble(0.12f, { 2600f }, random) { t -> (1f - t / 0.12f) }, 0.35f)
+                b.add(0f, noise(0.12f, 0.95f, 10f, random), 0.12f)
+                b.add(0.14f, tone(1150f, 1150f, 0.09f, decay = 6f), 0.4f)
+                b.add(0.26f, tone(1150f, 1150f, 0.12f, decay = 6f), 0.4f)
             }
             Sfx.GameOver -> {
-                b = Buffer(0.95f)
-                listOf(523f, 415f, 330f, 262f).forEachIndexed { i, f -> b.add(i * 0.18f, tone(f, f * 0.98f, 0.3f, Wave.Triangle, decay = 5f)) }
+                // Shot down: a blast, the engine winding down and a last rumble.
+                b = Buffer(2.2f)
+                explosion(b, 0f, 1.4f, random)
+                b.add(0.1f, tone(3200f, 260f, 1.9f, decay = 1.4f), 0.12f)
+                b.add(0.1f, tone(4700f, 380f, 1.9f, decay = 1.8f), 0.05f)
+                explosion(b, 0.55f, 0.9f, random, 0.5f)
             }
             Sfx.Deal -> {
                 b = Buffer(0.32f)
@@ -222,25 +313,28 @@ object SfxSynth {
                 b.add(0f, tone(1200f, 1000f, 0.04f, decay = 60f))
             }
             Sfx.BossAlarm -> {
-                // A two-tone siren, three times.
-                b = Buffer(1.3f)
+                // A warning klaxon: a harsh, buzzing two-note horn, three times.
+                b = Buffer(1.5f)
                 repeat(3) { i ->
-                    b.add(i * 0.42f, tone(520f, 880f, 0.2f, Wave.Square, decay = 1.5f), 0.55f)
-                    b.add(i * 0.42f + 0.2f, tone(880f, 520f, 0.2f, Wave.Square, decay = 1.5f), 0.55f)
+                    val at = i * 0.48f
+                    for (f in listOf(370f, 466f)) {
+                        b.add(at, tone(f, f, 0.34f, Wave.Square, decay = 0.6f, attack = 0.01f), 0.4f)
+                        b.add(at, tone(f * 2f, f * 2f, 0.34f, Wave.Triangle, decay = 0.6f, attack = 0.01f), 0.2f)
+                    }
                 }
             }
             Sfx.BossDown -> {
-                // A chain of blasts and a long, deep rumble.
-                b = Buffer(1.5f)
-                repeat(4) { i -> b.add(i * 0.16f, noise(0.4f, 0.12f, 7f, random), 0.8f) }
-                b.add(0.1f, noise(1.35f, 0.05f, 2.2f, random))
-                b.add(0f, tone(110f, 30f, 1.2f, decay = 2.5f), 0.8f)
+                // A chain of blasts tearing through it, then a long, deep rumble.
+                b = Buffer(2.6f)
+                listOf(0f to 1f, 0.22f to 0.8f, 0.4f to 1.2f, 0.75f to 1.8f).forEach { (at, size) -> explosion(b, at, size, random, 0.8f) }
+                b.add(0.7f, rumble(1.9f, { 180f }, random) { t -> (t / 0.1f).coerceAtMost(1f) * exp(-t * 1.6f) }, 0.6f)
             }
             Sfx.Missile -> {
-                // A rising whoosh.
-                b = Buffer(0.35f)
-                b.add(0f, noise(0.34f, 0.25f, 5f, random), 0.8f)
-                b.add(0f, tone(180f, 520f, 0.3f, Wave.Triangle, decay = 6f), 0.35f)
+                // A missile launch: the ignition's crack and a rocket's rough roar rushing away.
+                b = Buffer(0.8f)
+                b.add(0f, noise(0.03f, 0.9f, 90f, random), 0.6f)
+                b.add(0f, rumble(0.8f, { t -> 1800f * exp(-t * 2.5f) + 300f }, random) { t -> (t / 0.02f).coerceAtMost(1f) * exp(-t * 4f) * (0.8f + 0.2f * sin(t * 190f)) }, 1f)
+                b.add(0f, noise(0.6f, 0.5f, 6f, random), 0.18f)
             }
             Sfx.Crash -> {
                 // Metal and glass: a heavy thump, a burst of noise and a falling scrape.
@@ -256,6 +350,28 @@ object SfxSynth {
                 b.add(0f, tone(700f, 260f, 0.25f, Wave.Triangle, decay = 10f), 0.4f)
             }
             Sfx.Engine -> b = Buffer(0.1f) // Rendered by engine() above.
+            Sfx.FlakBurst -> {
+                // An anti-aircraft shell bursting nearby: a hard crack and a short, dark boom.
+                b = Buffer(0.6f)
+                b.add(0f, noise(0.025f, 0.95f, 120f, random), 0.9f)
+                b.add(0f, rumble(0.5f, { t -> 1200f * exp(-t * 10f) + 140f }, random) { t -> (t / 0.004f).coerceAtMost(1f) * exp(-t * 9f) }, 0.8f)
+                b.add(0.05f, crackle(0.3f, 40f, random), 0.2f)
+            }
+            Sfx.TankShell -> {
+                // A tank's gun far below: a deep boom with a sharp edge.
+                b = Buffer(0.9f)
+                b.add(0f, noise(0.015f, 0.7f, 150f, random), 0.4f)
+                b.add(0f, rumble(0.85f, { t -> 900f * exp(-t * 6f) + 200f }, random) { t -> (t / 0.005f).coerceAtMost(1f) * exp(-t * 5f) }, 1f)
+                b.add(0f, tone(95f, 50f, 0.5f, decay = 6f), 0.35f)
+            }
+            Sfx.Bomb -> {
+                // The air strike: jets screaming in, then the bombs walking across the ground.
+                b = Buffer(3.0f)
+                b.add(0f, rumble(1.1f, { t -> 600f + 3000f * t }, random) { t -> (t / 0.5f).coerceAtMost(1f) * exp(-(t - 0.4f).coerceAtLeast(0f) * 4f) }, 0.5f)
+                b.add(0f, tone(1800f, 3200f, 0.6f, decay = 2f, attack = 0.3f), 0.05f)
+                listOf(0.3f to 1.4f, 0.48f to 1.1f, 0.62f to 1.8f, 0.85f to 1.3f, 1.05f to 2f).forEach { (at, size) -> explosion(b, at, size, random, 0.75f) }
+                b.add(0.9f, rumble(2f, { 170f }, random) { t -> (t / 0.15f).coerceAtMost(1f) * exp(-t * 1.5f) }, 0.6f)
+            }
             Sfx.Slide -> {
                 // A wooden block knocking into place.
                 b = Buffer(0.12f)
@@ -263,10 +379,11 @@ object SfxSynth {
                 b.add(0f, noise(0.03f, 0.6f, 80f, random), 0.4f)
             }
             Sfx.LevelUp -> {
-                // A short fanfare.
-                b = Buffer(1.2f)
-                listOf(392f, 523f, 659f, 784f).forEachIndexed { i, f -> b.add(i * 0.1f, tone(f, f, 0.16f, Wave.Square, decay = 10f), 0.5f) }
-                listOf(1047f, 784f, 523f).forEach { f -> b.add(0.42f, tone(f, f, 0.75f, Wave.Triangle, decay = 3f), 0.5f) }
+                // Jets roaring overhead: noise swelling and darkening as they pass, with a falling whine.
+                b = Buffer(1.8f)
+                b.add(0f, rumble(1.8f, { t -> 300f + 2600f * exp(-((t - 0.6f) * (t - 0.6f)) * 6f) }, random) { t -> exp(-((t - 0.6f) * (t - 0.6f)) * 5f) }, 0.9f)
+                b.add(0f, rumble(1.8f, { 200f }, random) { t -> exp(-((t - 0.7f) * (t - 0.7f)) * 4f) }, 0.45f)
+                b.add(0.2f, tone(2400f, 900f, 1.2f, decay = 1.5f, attack = 0.3f), 0.06f)
             }
         }
         val peak = b.data.maxOf { abs(it) }.coerceAtLeast(1e-6f)

@@ -75,8 +75,16 @@ class SkySceneryTest {
                 enemyMissiles = listOf(Missile(Vec(80f, 95f), Vec(-8f, 30f), age = 1f, trail = List(12) { Vec(82f + (12 - it) * 0.25f, 95f - (12 - it) * 1.1f) })),
                 explosions = listOf(Explosion(Vec(25f, 95f), 9f, age = 0.12f), Explosion(Vec(62f, 60f), 6f, age = 0.25f)),
                 popups = listOf(Popup(Vec(25f, 95f), 60), Popup(Vec(55f, 45f), 500, age = 0.2f)),
-                powerUps = listOf(PowerUp(Vec(15f, 150f), PowerKind.Missile), PowerUp(Vec(88f, 150f), PowerKind.Weapon)),
-            )
+                powerUps = listOf(PowerUp(Vec(15f, 150f), PowerKind.Missile), PowerUp(Vec(88f, 150f), PowerKind.Weapon), PowerUp(Vec(50f, 135f), PowerKind.Bomb)),
+                ground = listOf(
+                    GroundUnit(10, GroundKind.Tank, Vec(16f, 118f), 6, 6, heading = 3.4f, aim = SkyRules.angleTo(Vec(16f, 118f), p), fireIn = 1f, speed = 2f),
+                    GroundUnit(11, if (level == 3 || level == 4) GroundKind.Boat else GroundKind.Flak, Vec(84f, 104f), 5, 5, heading = 3f, aim = SkyRules.angleTo(Vec(84f, 104f), p), fireIn = 1f),
+                    GroundUnit(12, GroundKind.Sam, Vec(30f, 150f), 3, 5, heading = 3.14f, aim = SkyRules.angleTo(Vec(30f, 150f), p), fireIn = 1f),
+                    GroundUnit(13, GroundKind.Tank, Vec(72f, 146f), 0, 6, heading = 2.8f, aim = 0f, fireIn = 1f, wreck = 1f),
+                ),
+                flak = listOf(FlakShell(Vec(80f, 120f), Vec(-10f, 40f), 0.5f)),
+                bank = (level - 4) / 4f,
+            ).let { it.copy(enemyShots = it.enemyShots + Shot(Vec(24f, 132f), Vec(10f, 30f), heavy = true)) }
             compose.mainClock.advanceTimeBy(1_500)
             compose.waitForIdle()
             compose.onNodeWithTag("sky_boss_bar").assertIsDisplayed()

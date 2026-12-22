@@ -54,7 +54,7 @@ class EngineLayout(
  * Set [rpm], [load] (0..1, how hard it is working), [wind] (0..1) and [gain]; they ease towards
  * new values smoothly. Pure Kotlin: drawn into any buffer, so it can be tested without a speaker.
  */
-class EngineVoice(private val layout: EngineLayout, private val sampleRate: Int, seed: Int = 1) {
+class EngineVoice(private val layout: EngineLayout, private val sampleRate: Int, seed: Int = 1) : LiveVoice {
     @Volatile var rpm = layout.idle
     @Volatile var load = 0f
     @Volatile var wind = 0f
@@ -95,7 +95,7 @@ class EngineVoice(private val layout: EngineLayout, private val sampleRate: Int,
     }
 
     /** Draws the next [n] samples into [out], each -1..1. */
-    fun render(out: FloatArray, n: Int = out.size) {
+    override fun render(out: FloatArray, n: Int) {
         val firing = layout.firing
         val red = layout.redline
         // Each firing's kick lasts about a third of the time to the next, so it keeps its body at any revs.

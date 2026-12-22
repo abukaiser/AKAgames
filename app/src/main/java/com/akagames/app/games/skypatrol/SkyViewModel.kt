@@ -55,10 +55,15 @@ class SkyViewModel(
         _state.update { it.copy(game = SkyRules.moveBy(it.game, dx, dy)) }
     }
 
+    /** Sets off a special bomb, if one is left. */
+    fun bomb() {
+        _state.update { it.copy(game = SkyRules.bomb(it.game)) }
+    }
+
     fun restart() {
         loop?.cancel()
         loop = null
-        _state.value = SkyUiState(SkyRules.newGame(difficulty, height))
+        _state.value = SkyUiState(SkyRules.newGame(difficulty, height, random.nextInt()))
     }
 
     /**
@@ -70,7 +75,7 @@ class SkyViewModel(
         this.height = height
         val game = _state.value.game
         if (game.status == SkyStatus.Ready && (game.difficulty != difficulty || game.height != height.coerceIn(SkyRules.HEIGHT, SkyRules.MAX_HEIGHT))) {
-            _state.value = SkyUiState(SkyRules.newGame(difficulty, height))
+            _state.value = SkyUiState(SkyRules.newGame(difficulty, height, game.terrainSeed))
         }
     }
 
