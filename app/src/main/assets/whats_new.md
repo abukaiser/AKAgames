@@ -1,3 +1,7 @@
+## 1.1.62
+- Highway Dash: a real engine sound. Each car now sounds like its own engine, made live as you drive: the Coupe's wailing flat six, the Muscle car's burbling V8 and the Rally car's rasping turbo four. It changes up through six gears as you speed up and blips down when you brake, with the wind roaring past at speed.
+- City Missions: every car in the garage has its own engine too: an everyday four in the City Hatch, Sedan and Taxi, a clattering diesel in the Courier Van, a V8 in the Pickup and the Phantom, a flat six in the Street GT and the Coupé, a screaming V10 in the Formula and an electric whine in the Volt. You hear it idle while you read the mission.
+
 ## 1.1.61
 - Sky Patrol, rebuilt: every plane is now a modern jet fighter, modelled in 3D. Fly one of three American-style fighters, a light single-engined fighter, a stealth fighter or a twin-engined naval fighter, that bank as you turn, with afterburners glowing. The enemy flies interceptors, big twin-tailed fighters and jet bombers.
 - Sky Patrol: new bosses at the end of each level: a stealth flying-wing bomber, a four-engined gunship, a guided-missile destroyer and a tilt-rotor with spinning rotors.

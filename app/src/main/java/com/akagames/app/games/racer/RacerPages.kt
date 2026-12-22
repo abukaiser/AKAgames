@@ -173,6 +173,17 @@ private fun CitySoundEffects(hud: CityHud, sound: GameSound, haptics: GameHaptic
 /** The engine, revving through a pretend gearbox while you drive. */
 @Composable
 private fun CityEngineSound(city: CityViewModel, hud: CityHud, sound: GameSound) {
+    val sim = city.sim
+    if (sim != null) {
+        val live = liveCarEngine(
+            sim.spec.car.engine(),
+            topKmh = sim.spec.topSpeed * 3.6f,
+            running = hud.status == CityStatus.Running,
+            idling = hud.status == CityStatus.Ready,
+            sound = sound,
+        ) { Pedals(kotlin.math.abs(sim.speed) * 3.6f, throttle = sim.throttle > 0.1f, brake = sim.brake > 0.1f) }
+        if (live) return
+    }
     val stream = remember { intArrayOf(0) }
     val running = hud.status == CityStatus.Running
     SideEffect {

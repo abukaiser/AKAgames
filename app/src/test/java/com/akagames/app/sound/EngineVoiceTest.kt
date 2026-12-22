@@ -3,6 +3,7 @@ package com.akagames.app.sound
 import com.akagames.app.games.moto.Bike
 import com.akagames.app.games.moto.MotoGearbox
 import com.akagames.app.games.moto.engine
+import com.akagames.app.games.racer.engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +16,8 @@ class EngineVoiceTest {
 
     @Test
     fun everyEngineSoundsWithinRangeAndLouderWhenWorking() {
-        for (layout in Bike.entries.map { it.engine() }.distinct()) {
+        val cars = com.akagames.app.games.racer.RacerCar.entries.map { it.engine() } + com.akagames.app.games.racer.city.CityCar.entries.map { it.engine() }
+        for (layout in (Bike.entries.map { it.engine() } + cars).distinct()) {
             val v = EngineVoice(layout, 22050)
             v.gain = 1f
             val buf = FloatArray(22050)
@@ -87,5 +89,32 @@ class EngineVoiceTest {
                 os.write(b.array())
             }
         }
+    }
+
+    /** How bright a sound is: its average change from sample to sample against its average size. */
+    private fun brightness(a: FloatArray): Float {
+        var d = 0.0
+        for (i in 1 until a.size) d += abs(a[i] - a[i - 1])
+        return (d / a.fold(0.0) { s, x -> s + abs(x) }).toFloat()
+    }
+
+    @Test
+    fun eachCarHasItsOwnEngineAndTheyDiffer() {
+        val cars = com.akagames.app.games.racer.RacerCar.entries.map { it.engine() }
+        assertEquals("every Highway Dash car its own engine", cars.size, cars.distinct().size)
+        // At their redlines the racing V10 fires far faster than the V8, and the diesel slowest of all.
+        fun firingHz(layout: EngineLayout) = layout.redline / 120f * layout.firing.size
+        assertTrue(firingHz(EngineLayout.V10) > firingHz(EngineLayout.FlatSix) && firingHz(EngineLayout.FlatSix) > firingHz(EngineLayout.Diesel))
+        // The three highway cars sound clearly different at the same share of their revs.
+        val tone = cars.map { layout ->
+            val v = EngineVoice(layout, 22050)
+            v.gain = 1f; v.rpm = layout.redline * 0.6f; v.load = 1f
+            val buf = FloatArray(22050)
+            v.render(buf); v.render(buf)
+            brightness(buf)
+        }
+        for (i in tone.indices) for (j in i + 1 until tone.size) assertTrue("$tone", abs(tone[i] - tone[j]) / maxOf(tone[i], tone[j]) > 0.05f)
+        assertTrue(EngineLayout.Diesel.redline < EngineLayout.CarFour.redline)
+        assertEquals(EngineLayout.Electric, com.akagames.app.games.racer.city.CityCar.Volt.engine())
     }
 }
