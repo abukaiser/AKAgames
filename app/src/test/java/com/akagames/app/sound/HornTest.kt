@@ -1,0 +1,42 @@
+package com.akagames.app.sound
+
+import com.akagames.app.games.moto.Bike
+import com.akagames.app.games.racer.RacerCar
+import com.akagames.app.games.racer.city.CityCar
+import com.akagames.app.games.racer.horn
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class HornTest {
+    private val horns = listOf(Sfx.Horn, Sfx.HornHigh, Sfx.HornDeep, Sfx.HornBike, Sfx.HornScooter)
+
+    @Test
+    fun everyVehicleHasAHorn() {
+        val used = (RacerCar.entries.map { it.horn() } + CityCar.entries.map { it.horn() } + Bike.entries.map { it.horn() }).toSet()
+        assertEquals(horns.toSet(), used)
+        // Highway Dash's three cars each sound different.
+        assertEquals(3, RacerCar.entries.map { it.horn() }.toSet().size)
+        assertNotEquals(Bike.Breeze.horn(), Bike.Raptor.horn())
+    }
+
+    @Test
+    fun hornsAreLoudAndDifferInPitch() {
+        // Zero crossings a second, a rough measure of the pitch heard.
+        fun crossings(x: FloatArray): Float {
+            var n = 0
+            for (i in 1 until x.size) if ((x[i - 1] < 0f) != (x[i] < 0f)) n++
+            return n.toFloat() / x.size * SfxSynth.RATE
+        }
+        val pitch = horns.associateWith { h ->
+            val x = SfxSynth.render(h)
+            assertTrue("$h is silent", x.maxOf { abs(it) } > 0.5f)
+            crossings(x)
+        }
+        assertTrue(pitch.getValue(Sfx.HornDeep) < pitch.getValue(Sfx.Horn))
+        assertTrue(pitch.getValue(Sfx.Horn) < pitch.getValue(Sfx.HornHigh))
+        assertTrue(pitch.getValue(Sfx.HornBike) < pitch.getValue(Sfx.HornScooter))
+    }
+}

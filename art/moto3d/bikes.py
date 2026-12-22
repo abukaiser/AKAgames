@@ -440,14 +440,14 @@ STYLES = {
 # right-hand mirror (its glass's centre, half width and height, and the foot of its stem, or None
 # where it sits on the fairing). The left mirror is its reflection.
 COCKPITS = {
-    "Naked": (("tft", (0.47, 1.1), 0.16, 0.08, 12, 10.5), ((0.37, 0.3, 1.2), 0.06, 0.034, (0.24, 0.33, 1.05))),
-    "Scooter": (("tft", (0.42, 1.12), 0.16, 0.08, 10, 9), ((0.36, 0.33, 1.18), 0.058, 0.034, (0.23, 0.34, 1.02))),
-    "Cruiser": (("clock", (0.38, 1.12), 0.072, 180), ((0.41, 0.2, 1.28), 0.06, 0.036, (0.33, 0.22, 1.12))),
-    "Sport": (("tft", (0.55, 1.0), 0.16, 0.08, 15, 14.5), ((0.31, 0.64, 1.0), 0.078, 0.042, (0.2, 0.7, 0.9))),
-    "Trail": (("tft", (0.47, 1.23), 0.13, 0.065, 10, 9), ((0.39, 0.29, 1.38), 0.058, 0.034, (0.29, 0.31, 1.22))),
-    "Cafe": (("clock", (0.47, 1.06), 0.07, 200), ((0.35, 0.34, 1.07), 0.058, 0.034, (0.28, 0.32, 0.93))),
-    "Adventure": (("tft", (0.57, 1.24), 0.18, 0.09, 10, 9.5), ((0.4, 0.31, 1.38), 0.064, 0.036, (0.3, 0.33, 1.22))),
-    "Touring": (("tft", (0.6, 1.1), 0.2, 0.1, 10, 9.5), ((0.43, 0.64, 1.07), 0.095, 0.05, (0.36, 0.7, 0.98))),
+    "Naked": (("tft", (0.47, 1.1), 0.2, 0.1, 12, 10.5, "lcd"), ((0.37, 0.3, 1.2), 0.06, 0.034, (0.24, 0.33, 1.05))),
+    "Scooter": (("tft", (0.42, 1.12), 0.19, 0.095, 10, 9), ((0.36, 0.33, 1.18), 0.058, 0.034, (0.23, 0.34, 1.02))),
+    "Cruiser": (("clock", (0.4, 1.13), 0.09, 180), ((0.41, 0.2, 1.28), 0.06, 0.036, (0.33, 0.22, 1.12))),
+    "Sport": (("twin", (0.53, 1.0), 0.3, 15, 13, 300), ((0.31, 0.64, 1.0), 0.078, 0.042, (0.2, 0.7, 0.9))),
+    "Trail": (("tft", (0.47, 1.23), 0.16, 0.08, 10, 9), ((0.39, 0.29, 1.38), 0.058, 0.034, (0.29, 0.31, 1.22))),
+    "Cafe": (("twin", (0.5, 1.13), 0.22, 10, 8, 200, "classic"), ((0.35, 0.34, 1.07), 0.058, 0.034, (0.28, 0.32, 0.93))),
+    "Adventure": (("twin", (0.56, 1.25), 0.26, 10, 9, 240), ((0.4, 0.31, 1.38), 0.064, 0.036, (0.3, 0.33, 1.22))),
+    "Touring": (("twin", (0.6, 1.11), 0.3, 10, 8, 240), ((0.43, 0.64, 1.07), 0.095, 0.05, (0.36, 0.7, 0.98))),
 }
 
 
@@ -479,8 +479,13 @@ def cockpit(style, eye, M, accent):
     """The dashboard and mirrors for [style]: parts for the body, and the objects the game moves."""
     dash, (mc, hw, hh, foot) = COCKPITS[style]
     if dash[0] == "tft":
-        _, (y, z), w, h, revs, red = dash
-        body, live = D.tft(style, (0, y, z), w, h, eye, M, revs, red, (0.15, 0.75, 1.0))
+        _, (y, z), w, h, revs, red = dash[:6]
+        lcd = ((255, 92, 40), (28, 8, 4)) if dash[6:] == ("lcd",) else None
+        body, live = D.tft(style, (0, y, z), w, h, eye, M, revs, red, (0.15, 0.75, 1.0), lcd=lcd)
+    elif dash[0] == "twin":
+        _, (y, z), w, revs, red, top = dash[:6]
+        classic = dash[6:] == ("classic",)
+        body, live = D.twin(style, (0, y, z), w, eye, M, revs, red, top, chrome=classic, cream=classic)
     else:
         _, (y, z), r, top = dash
         body, live = D.clock(style, (0, y, z), r, eye, M, top, (0.95, 0.6, 0.2))
@@ -525,8 +530,9 @@ def build(style):
     body_parts, wheels, rider_spec = fn(M)
     # Where the camera sits for the view over the bars: behind and above the grips.
     gy, gx, gz = rider_spec["grip"]
-    eye_at = (0, gy - rider_spec.get("eye_back", 0.46), gz + rider_spec.get("eye_up", 0.32))
+    eye_at = (0, gy - rider_spec.get("eye_back", 0.42), gz + rider_spec.get("eye_up", 0.32))
     seen, live = cockpit(style, eye_at, M, trim)
+    live.append(D.gloves("Hands", rider_spec["grip"], M, M["trim"], M["paint"]))
     body = C.join("Body", body_parts + seen + indicators(style, M))
     if os.path.exists(os.path.join(C.SRC, "men")):
         rbody, rhead, rarms = R.build(rider_spec, M)

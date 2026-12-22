@@ -51,7 +51,9 @@ rider's own view, from the `Eye` node).
 
 - Blender's +Y is forward and +Z up; the exporter turns that into glTF's -Z forward and +Y up.
 - Each bike has the nodes `Body`, `WheelF`, `WheelR` (origins on the axles), `RiderBody`,
-  `RiderHead`, `RiderArms` and an empty `Eye`. Its paint is the material `Paint`, its second colour
+  `RiderHead`, `RiderArms`, `Hands` (the gloved hands and forearms seen only over the bars) and an empty `Eye`.
+  Its dashboard (`dash.py`) is a colour screen, a round clock, or twin clocks whose needles `Needle`
+  (speed) and `NeedleRev` (revs) the game turns about their own Z. Its paint is the material `Paint`, its second colour
   `Trim`, so the game can recolour every bike.
 - Cars have `Paint` (recoloured per car), `CarHead`, `CarTail` (brightened when braking) and the
   objects `BlinkL` and `BlinkR` (shown while indicating). The taxi's yellow is its own material
@@ -61,7 +63,8 @@ rider's own view, from the `Eye` node).
   the lamps, grille, glass bands, trim and plates are laid on its surface by casting rays at it.
 - The wind turbine's rotor is the node `Rotor`, turned by the game about its own Z in glTF.
 - The player cars also have `Dash`, `Wheel` and the needles `NeedleSpeed` and `NeedleRev`, which
-  the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. Their glass
+  the game turns about their own -Z in glTF, and an empty `Eye` for the cockpit camera. The driver's hands and forearms are part of `Wheel`, so they turn with it; the body's
+  cabin deck (material `Interior`) is taken out so the cockpit shows. Their glass
   (`PlayerGlass`) is one-sided, so from inside you see out through it. The empties `MirrorC` (the
   rear-view mirror), `MirrorL` and `MirrorR` (the door mirrors' glass) mark where the game draws the
   view behind: their X and Y axes span half the glass's width and height, and their Z faces the driver.

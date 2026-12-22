@@ -24,6 +24,7 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import common as C  # noqa: E402
+import dash as D  # noqa: E402
 import modern as MO  # noqa: E402
 
 # Game car, its body style in modern.py, and its paint.
@@ -294,68 +295,193 @@ def steering_wheel(center, radius, tilt, M):
     return wheel
 
 
+def pillar(car, side):
+    """The windscreen's edge on [side]: its bottom and top corners (x, y, z), from the forward-facing glass."""
+    me = car.data
+    glass = [i for i, m in enumerate(me.materials) if "Glass" in m.name]
+    pts = []
+    for p in me.polygons:
+        if p.material_index in glass and p.normal.y > 0.3 and p.normal.z > 0.05:
+            pts += [me.vertices[v].co.copy() for v in p.vertices]
+    zs = sorted(v.z for v in pts)
+    lo, hi = zs[0], zs[-1]
+    low = [v for v in pts if v.z < lo + (hi - lo) * 0.12]
+    top = [v for v in pts if v.z > hi - (hi - lo) * 0.12]
+    b = max(low, key=lambda v: side * v.x)
+    t = max(top, key=lambda v: side * v.x)
+    return (b.x - side * 0.02, b.y, b.z), (t.x - side * 0.04, t.y, t.z)
+
+
+def face(name, center, radius, material, tilt):
+    """A round dial face leaning back by [tilt], its picture mapped flat across it."""
+    ob = C.cylinder(name, (0, 0, 0), radius, 0.004, material, axis="Y", segs=40, smooth=False)
+    me = ob.data
+    uvl = me.uv_layers.new()
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            uvl.data[li].uv = (0.5 + v.x / (2 * radius), 0.5 + v.z / (2 * radius))
+    ob.rotation_euler = (tilt, 0, 0)
+    ob.location = center
+    return ob
+
+
+def classic_wheel(radius, M):
+    """A round three-spoke wheel with a big padded centre, built round local Y facing the driver (-Y), not yet placed."""
+    parts = []
+    pts = [Vector((math.sin(a) * radius, 0, math.cos(a) * radius)) for a in (2 * math.pi * k / 48 for k in range(48))]
+    parts.append(C.tube("Rim", pts + [pts[0]], 0.024, M["rim"], segs=12, cap=False))
+    for a, w in ((math.pi / 2, 0.06), (-math.pi / 2, 0.06), (math.pi, 0.05)):
+        tip = Vector((math.sin(a) * radius * 0.95, 0.01, math.cos(a) * radius * 0.95))
+        mid = tip / 2
+        spoke = C.box(f"Spoke{a:.1f}", (0, 0, 0), (tip.length, 0.03, w), M["dash"], bevel=0.01)
+        spoke.rotation_euler = (0, -math.atan2(tip.z, tip.x), 0)
+        spoke.location = mid
+        parts.append(spoke)
+        if a != math.pi:
+            trim = C.box(f"SpokeTrim{a:.1f}", (0, 0, 0), (tip.length * 0.5, 0.004, 0.008), M["alloy"])
+            trim.rotation_euler = spoke.rotation_euler
+            trim.location = tip * 0.72 + Vector((0, -0.017, -0.022))
+            parts.append(trim)
+            # Buttons on the side spokes.
+            for b in range(2):
+                parts.append(C.box(f"Btn{a:.1f}{b}", tip * (0.55 + b * 0.14) + Vector((0, -0.017, 0.01)), (0.022, 0.008, 0.018), M["button"], bevel=0.004))
+    # The padded centre with the horn, and a silver ring round it.
+    pad = C.sphere("Pad", (0, 0.0, -0.01), radius * 0.42, M["rim"], scale=(1.0, 0.32, 0.82), segs=28, rings=12)
+    parts.append(pad)
+    parts.append(C.box("PadRing", (0, -radius * 0.11, -0.01), (radius * 0.5, 0.004, radius * 0.42), M["alloy"], bevel=0.03))
+    parts.append(C.box("PadFace", (0, -radius * 0.125, -0.01), (radius * 0.46, 0.004, radius * 0.38), M["rim"], bevel=0.03))
+    parts.append(C.cylinder("Badge", (0, -radius * 0.135, -0.005), radius * 0.075, 0.004, M["alloy"], axis="Y", segs=16))
+    return parts
+
+
+def hands_on_wheel(radius, M):
+    """The driver's hands on the rim at ten to two, and their forearms back towards the elbows, in the wheel's own space."""
+    parts = []
+    for sx in (-1, 1):
+        a = sx * math.radians(62)
+        radial = Vector((math.sin(a), 0, math.cos(a)))
+        tangent = Vector((math.cos(a), 0, -math.sin(a)))
+        p = radial * radius
+        # The back of the hand on the driver's side of the rim, the fingers round the far side.
+        hand = C.sphere(f"Hand{sx}", (0, 0, 0), 0.05, M["skin"], scale=(0.75, 0.55, 1.0), segs=18, rings=10)
+        hand.rotation_euler = (0, -a, 0)
+        hand.location = p + Vector((0, -0.03, 0)) + radial * 0.008
+        parts.append(hand)
+        for f in range(4):
+            along = (f - 1.5) * 0.021
+            c = p + tangent * along
+            pts = []
+            for t in (200, 150, 100, 50, 0, -40):
+                tt = math.radians(t)
+                pts.append(c + radial * (0.034 * math.cos(tt)) + Vector((0, 0.034 * math.sin(tt) * -1 + 0.0, 0)))
+            parts.append(C.smooth_tube(f"Finger{sx}{f}", pts, 0.0105, M["skin"], segs=8))
+        # The thumb along the inside of the rim.
+        parts.append(C.smooth_tube(f"Thumb{sx}", [p - radial * 0.02 + Vector((0, -0.035, 0)), p - radial * 0.035 + Vector((0, -0.01, 0)) - tangent * sx * 0.02, p - radial * 0.03 + Vector((0, 0.012, 0)) - tangent * sx * 0.035], 0.012, M["skin"], segs=8))
+        # The forearm, down and back to the elbow, out of sight.
+        wrist = p + Vector((0, -0.07, 0)) + radial * 0.005
+        elbow = Vector((sx * 0.42, -0.5, -0.34))
+        parts.append(C.smooth_tube(f"Wrist{sx}", [p + Vector((0, -0.035, 0)), wrist], 0.027, M["skin"], segs=12))
+        parts.append(C.smooth_tube(f"Forearm{sx}", [wrist, wrist.lerp(elbow, 0.5) + Vector((0, 0, -0.01)), elbow], 0.032, M["skin"], segs=14))
+        parts.append(C.smooth_tube(f"Cuff{sx}", [wrist.lerp(elbow, 0.7), elbow], 0.042, M["sleeve"], segs=14))
+    return parts
+
+
 def cockpit(car, length, width, screen=None):
     """
-    The driver's place: a soft dashboard with an alloy strip and an ambient light along it, a digital
-    cluster under a cowl, a centre touch screen, air vents, a sports steering wheel, and mirrors
-    that work: the rear-view one under the top of the windscreen and the glass of the door mirrors.
+    The driver's place, as in a real car: a soft dashboard, a hooded binnacle with two big round
+    dials (revs and speed) and two small ones (fuel and water) between, a centre console with air
+    vents, a radio and the hazard switch, a round three-spoke wheel with your hands on it at ten to
+    two, and mirrors that work: the rear-view one under the top of the windscreen and the glass of
+    the door mirrors.
     """
     M = dict(
-        dash=C.mat("Dash", (0.03, 0.031, 0.035), rough=0.8),
-        soft=C.mat("DashSoft", (0.055, 0.052, 0.05), rough=0.9),
-        trim=C.mat("DashTrim", (0.12, 0.12, 0.13), metal=0.5, rough=0.35),
-        alloy=C.mat("Alloy", (0.7, 0.72, 0.75), metal=1.0, rough=0.25),
-        glow=C.mat("Ambient", (0.1, 0.5, 0.9), emit=(0.15, 0.6, 1.0), strength=3.0),
-        needle=C.mat("Needle", (0.95, 0.25, 0.05), emit=(1.0, 0.3, 0.06), strength=4.0),
-        rim=C.mat("WheelRim", (0.025, 0.025, 0.027), rough=0.55),
-        marker=C.mat("WheelMarker", (0.75, 0.05, 0.03), rough=0.5),
-        hub=C.mat("WheelHub", (0.05, 0.05, 0.055), metal=0.4, rough=0.3),
+        dash=C.mat("Dash", (0.12, 0.122, 0.13), rough=0.7),
+        soft=C.mat("DashSoft", (0.09, 0.09, 0.095), rough=0.85),
+        trim=C.mat("DashTrim", (0.3, 0.3, 0.32), metal=0.6, rough=0.3),
+        alloy=C.mat("Alloy", (0.72, 0.73, 0.76), metal=1.0, rough=0.22),
+        needle=C.mat("Needle", (0.95, 0.25, 0.05), emit=(1.0, 0.3, 0.06), strength=3.0),
+        rim=C.mat("WheelRim", (0.05, 0.05, 0.055), rough=0.45),
+        button=C.mat("WheelButton", (0.1, 0.1, 0.11), rough=0.4),
         vent=C.mat("Vent", (0.012, 0.012, 0.014), rough=0.7),
         mirror=C.mat("MirrorGlass", (0.05, 0.06, 0.07), metal=1.0, rough=0.05),
-        cluster=screen_mat("Cluster", cluster_picture(), 1.6),
-        map=screen_mat("CentreScreen", map_picture(), 1.2),
+        skin=C.mat("Skin", (0.8, 0.55, 0.4), rough=0.55, emit=(0.8, 0.55, 0.4), strength=0.12),
+        sleeve=C.mat("Sleeve", (0.1, 0.12, 0.16), rough=0.85),
+        hazard=C.mat("Hazard", (0.85, 0.05, 0.04), emit=(0.9, 0.06, 0.04), strength=0.6),
+        radio=screen_mat("Radio", map_picture(), 0.9),
+        speedo=screen_mat("Speedo", D.dial_picture("car_speedo", 300, 20, "km/h", (14, 14, 16), (240, 240, 236), (255, 150, 60), window=False), 1.1),
+        tacho=screen_mat("Tacho", D.dial_picture("car_tacho", 8, 1, "x1000 r/min", (14, 14, 16), (240, 240, 236), (255, 150, 60), red=6.5, window=False), 1.1),
+        small=screen_mat("Gauge", D.dial_picture("car_gauge", 4, 1, "", (14, 14, 16), (240, 240, 236), (255, 150, 60), red=3.5, window=False), 0.9),
     )
     lo, hi = MO.bounds(car)
     (yb, zb), (yt, zt) = screen or windscreen(car)
-    dx = -width * 0.2
+    dx = -width * 0.13
     inner = width - 0.3
     objs = []
+    # Grey trims over the windscreen pillars, as thick as a real car's, from inside.
+    for side in (-1, 1):
+        (bx, by, bz), (tx, ty, tz) = pillar(car, side)
+        objs.append(C.smooth_tube(f"PillarTrim{side}", [Vector((bx, by + 0.02, bz - 0.02)), Vector(((bx + tx) / 2, (by + ty) / 2, (bz + tz) / 2)), Vector((tx, ty - 0.02, tz + 0.01))], 0.07, M["soft"], segs=12))
     # The dashboard: a soft top under the windscreen, the full width of the cabin, over a face with
-    # an alloy strip and a glowing line along it.
+    # a silver strip along it.
     objs.append(C.box("DashTop", (0, yb - 0.3, zb - 0.06), (inner, 0.62, 0.1), M["soft"], bevel=0.045))
-    objs.append(C.box("DashFace", (0, yb - 0.6, zb - 0.22), (inner, 0.08, 0.3), M["dash"], bevel=0.02))
-    objs.append(C.box("DashTrim", (0, yb - 0.645, zb - 0.135), (inner - 0.1, 0.012, 0.028), M["alloy"], bevel=0.004))
-    objs.append(C.box("DashGlow", (0, yb - 0.64, zb - 0.158), (inner - 0.14, 0.01, 0.006), M["glow"]))
-    # Air vents: two at the ends, two either side of the centre screen.
-    for vx in (-inner / 2 + 0.16, inner / 2 - 0.16, -0.17, 0.17):
-        objs.append(C.box(f"VentFrame{vx}", (vx, yb - 0.645, zb - 0.2), (0.15, 0.02, 0.07), M["trim"], bevel=0.008))
-        objs.append(C.box(f"Vent{vx}", (vx, yb - 0.652, zb - 0.2), (0.13, 0.02, 0.055), M["vent"]))
+    objs.append(C.box("DashFace", (0, yb - 0.6, zb - 0.2), (inner, 0.1, 0.3), M["dash"], bevel=0.03))
+    objs.append(C.box("DashTrim", (0, yb - 0.652, zb - 0.12), (inner - 0.1, 0.012, 0.022), M["trim"], bevel=0.004))
+    objs.append(C.box("Knee", (dx, yb - 0.66, zb - 0.36), (0.6, 0.16, 0.2), M["dash"], bevel=0.05))
+    # A round vent at the far end, by the door, and another beyond the console.
+    for vx in (-inner / 2 + 0.11, inner / 2 - 0.11):
+        objs.append(C.cylinder(f"VentRing{vx}", (vx, yb - 0.655, zb - 0.16), 0.055, 0.03, M["alloy"], axis="Y", segs=24))
+        objs.append(C.cylinder(f"Vent{vx}", (vx, yb - 0.668, zb - 0.16), 0.045, 0.012, M["vent"], axis="Y", segs=24))
         for k in range(3):
-            objs.append(C.box(f"Slat{vx}{k}", (vx, yb - 0.66, zb - 0.218 + k * 0.018), (0.13, 0.01, 0.004), M["trim"]))
-    # The cluster: a screen under a cowl, in front of the driver, leant back towards them.
-    tilt = math.radians(14)
-    lift = 0.05 if screen else 0.02
-    cc = Vector((dx, yb - 0.58, zb + lift))
-    r, u = leaning(tilt)
-    objs.append(C.box("Cowl", (dx, yb - 0.47, zb + lift + CLUSTER_H / 2 + 0.025), (CLUSTER_W + 0.06, 0.16, 0.025), M["soft"], bevel=0.01))
-    objs.append(C.box("ClusterBack", (dx, yb - 0.49, zb + lift - 0.01), (CLUSTER_W + 0.05, 0.16, CLUSTER_H + 0.05), M["dash"], bevel=0.02))
-    objs.append(quad("ClusterScreen", cc, r * (CLUSTER_W / 2), u * (CLUSTER_H / 2), M["cluster"]))
+            objs.append(C.box(f"VentVane{vx}{k}", (vx, yb - 0.676, zb - 0.18 + k * 0.02), (0.08, 0.006, 0.004), M["trim"]))
+    # The binnacle: a hood over the dials, in front of the driver.
+    tilt = math.radians(18)
+    cc = Vector((dx, yb - 0.6, zb + 0.02))
+    objs.append(C.box("Binnacle", (dx, yb - 0.52, zb + 0.0), (0.44, 0.16, 0.2), M["dash"], bevel=0.05))
+    objs.append(C.loft("Hood", [(yb - 0.66, dx, zb + 0.1, 0.24, 0.025), (yb - 0.56, dx, zb + 0.125, 0.25, 0.03), (yb - 0.44, dx, zb + 0.1, 0.23, 0.02)], M["soft"], n=16, power=2.6))
     dials = []
-    for k, name in ((-1, "NeedleSpeed"), (1, "NeedleRev")):
-        c = cc + r * (k * GAUGE_DX) - u * (6 / 1024 * CLUSTER_W)  # the dials sit a touch below the middle
-        dials.append(needle(name, c + Vector((0, -0.004, 0)), GAUGE_R * 0.78, M["needle"], tilt, width=0.006))
+    for k, name, mat in ((-1, "NeedleRev", "tacho"), (1, "NeedleSpeed", "speedo")):
+        c = cc + Vector((k * 0.1, 0, 0))
+        objs.append(face(f"Cup{k}", c + Vector((0, 0.03, -0.007)), 0.08, M["dash"], tilt))
+        objs.append(face(f"Bezel{k}", c + Vector((0, 0.006, -0.0015)), 0.077, M["alloy"], tilt))
+        objs.append(face(f"Face{k}", c, 0.07, M[mat], tilt))
+        dials.append(needle(name, c + Vector((0, -0.004, 0)), 0.058, M["needle"], tilt, width=0.006))
         objs.append(disc(f"Cap{k}", c + Vector((0, -0.01, 0)), 0.009, 0.008, M["trim"], tilt, segs=12))
-    # The centre screen, standing on the dash in the middle.
-    st = math.radians(12)
-    r2, u2 = leaning(st)
-    sc = Vector((0, yb - 0.6, zb + 0.02))
-    objs.append(C.box("ScreenBack", (0, yb - 0.58, zb + 0.02), (0.3, 0.03, 0.19), M["dash"], bevel=0.012, rot=(-st, 0, 0)))
-    objs.append(quad("CentreScreen", sc + Vector((0, -0.017, 0)), r2 * 0.135, u2 * 0.084, M["map"]))
-    # The steering wheel, on a column from the dash, up where the driver can see it.
-    wc = Vector((dx, yb - 0.82, zb - 0.14))
-    objs.append(C.tube("Column", [wc + Vector((0, 0.03, -0.01)), Vector((dx, yb - 0.55, zb - 0.25))], 0.04, M["dash"], segs=12))
-    wheel = steering_wheel(wc, 0.19, -0.45, M)
-    eye = Vector((dx, yb - 1.25, min(zb + 0.33, hi.z - 0.12) if screen else min(zb + 0.27, hi.z - 0.12)))
+    # Fuel and water between them, their needles fixed.
+    for k, z in enumerate((0.035, -0.03)):
+        c = cc + Vector((0, 0.004, z))
+        objs.append(face(f"SmallBezel{k}", c + Vector((0, 0.004, 0)), 0.03, M["alloy"], tilt))
+        objs.append(face(f"Small{k}", c, 0.026, M["small"], tilt))
+        nd = needle(f"SmallNeedle{k}", c + Vector((0, -0.004, 0)), 0.02, M["needle"], tilt, width=0.004)
+        nd.rotation_euler = (tilt, math.radians(30 - 70 * k), 0)
+        objs.append(nd)
+    # The centre console: vents over a radio and the hazard switch, in a silver surround.
+    cx = dx + 0.5
+    objs.append(C.box("Console", (cx, yb - 0.62, zb - 0.22), (0.3, 0.12, 0.36), M["dash"], bevel=0.03))
+    objs.append(C.box("ConsoleTrim", (cx, yb - 0.68, zb - 0.2), (0.28, 0.01, 0.32), M["alloy"], bevel=0.02))
+    objs.append(C.box("ConsoleFace", (cx, yb - 0.688, zb - 0.2), (0.24, 0.01, 0.28), M["dash"], bevel=0.015))
+    for vx in (-0.075, 0.075):
+        objs.append(C.box(f"CVent{vx}", (cx + vx, yb - 0.695, zb - 0.1), (0.1, 0.006, 0.06), M["vent"]))
+        for k in range(4):
+            objs.append(C.box(f"CVane{vx}{k}", (cx + vx, yb - 0.7, zb - 0.122 + k * 0.015), (0.09, 0.004, 0.004), M["trim"]))
+    objs.append(C.box("RadioScreen", (cx, yb - 0.695, zb - 0.18), (0.13, 0.004, 0.045), M["radio"]))
+    objs.append(C.box("Hazard", (cx, yb - 0.7, zb - 0.225), (0.025, 0.012, 0.018), M["hazard"], bevel=0.003))
+    for k in range(6):
+        objs.append(C.box(f"RBtn{k}", (cx - 0.09 + k * 0.036, yb - 0.698, zb - 0.255), (0.026, 0.008, 0.014), M["trim"], bevel=0.003))
+    for kx in (-0.07, 0.07):
+        objs.append(C.cylinder(f"Knob{kx}", (cx + kx, yb - 0.7, zb - 0.3), 0.02, 0.02, M["alloy"], axis="Y", segs=16))
+    # The door's armrest and handle, beside you.
+    side = -width / 2 + 0.12
+    objs.append(C.box("DoorRest", (side, yb - 1.25, zb - 0.2), (0.1, 0.6, 0.06), M["dash"], bevel=0.02))
+    objs.append(C.box("DoorHandle", (side + 0.01, yb - 0.95, zb - 0.1), (0.03, 0.12, 0.03), M["alloy"], bevel=0.01))
+    # The wheel on its column, with your hands on it.
+    wc = Vector((dx, yb - 0.9, zb - 0.1))
+    objs.append(C.tube("Column", [wc + Vector((0, 0.03, -0.01)), Vector((dx, yb - 0.55, zb - 0.22))], 0.045, M["dash"], segs=12))
+    wtilt = -0.42
+    wheel = C.join("Wheel", classic_wheel(0.18, M) + hands_on_wheel(0.18, M))
+    wheel.rotation_euler = (wtilt, 0, 0)
+    wheel.location = wc
+    eye = Vector((dx, yb - 1.3, min(zb + 0.18, hi.z - 0.16)))
     # The rear-view mirror under the top of the windscreen, and the door mirrors' glass.
     mc = Vector((0, yt - 0.1, zt - 0.11))
     objs.append(C.box("MirrorArm", (0, yt - 0.06, zt - 0.05), (0.03, 0.03, 0.08), M["dash"]))
@@ -369,10 +495,23 @@ def cockpit(car, length, width, screen=None):
         markers.append(e)
     dash = C.join("Dash", objs)
     e = bpy.data.objects.new("Eye", None)
-    # As in a real car: the wheel half a metre ahead, the dials seen over its top.
     e.location = eye
     bpy.context.scene.collection.objects.link(e)
     return [dash, wheel, e] + dials + markers
+
+
+def open_cabin(car):
+    """The body's deck under the glasshouse, which stands in for a cabin on the traffic, goes: the cockpit sits there."""
+    me = car.data
+    names = [m.name for m in me.materials]
+    if "Interior" not in names:
+        return
+    k = names.index("Interior")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == k], context="FACES")
+    bm.to_mesh(me)
+    bm.free()
 
 
 def one_sided_glass(car):
@@ -420,6 +559,7 @@ def build(name, style, paint):
     length, width = MO.STYLES[style]["L"], MO.STYLES[style]["W"]
     bpy.data.materials["Paint"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*paint, 1)
     one_sided_glass(car)
+    open_cabin(car)
     extra = [rally_kit(car, length, width)] if name == "rally" else []
     return objs + extra + cockpit(car, length, width, screen)
 

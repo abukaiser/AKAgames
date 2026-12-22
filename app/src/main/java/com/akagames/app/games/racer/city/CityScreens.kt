@@ -104,6 +104,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.games.racer.Glass
 import com.akagames.app.games.racer.GlassEdge
 import com.akagames.app.games.racer.GlassIcon
+import com.akagames.app.games.racer.HornButton
 import com.akagames.app.games.racer.Pedal
 import com.akagames.app.games.skypatrol.TiltSpeed
 import com.akagames.app.theme.Inter
@@ -607,6 +608,7 @@ internal fun CityDrive(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
+                        HornButton()
                         GearLever(hud.gear, accent, vm::toggleGear)
                         var braking by remember { mutableStateOf(false) }
                         var gassing by remember { mutableStateOf(false) }

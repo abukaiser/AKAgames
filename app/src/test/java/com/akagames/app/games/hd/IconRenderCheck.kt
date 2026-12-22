@@ -155,7 +155,7 @@ class IconRenderCheck {
             shoot("bike3d_${bike.name.lowercase()}", 400, 220, -1.25f, 0.22f) { kit, _, _ ->
                 val a = kit.load("bike_${bike.style.name.lowercase()}.glb")
                 // Just the bike: the rider stays in the garage.
-                sceneRef.addEntities(a.entities.filter { !(a.getName(it) ?: "").startsWith("Rider") }.toIntArray())
+                sceneRef.addEntities(a.entities.filter { (a.getName(it) ?: "").let { n -> !n.startsWith("Rider") && n != "Hands" } }.toIntArray())
                 val rm = engineRef.renderableManager
                 for (e in a.renderableEntities) {
                     val ri = rm.getInstance(e)

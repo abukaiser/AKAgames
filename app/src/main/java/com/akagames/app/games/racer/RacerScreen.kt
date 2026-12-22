@@ -229,29 +229,32 @@ object HighwayDashGame {
             topBar = { controls -> SideEffect { controlsRef = controls } },
         ) { _ ->
             val controls = controlsRef
-            Stage(
-                game = game,
-                drawn = ui.drawn,
-                live = { vm.state.value.drawn },
-                settings = settings,
-                accent = accent,
-                best = bestShown,
-                newBest = ui.newBest,
-                tilt = tilt,
-                onSteer = vm::steer,
-                onSteering = vm::steering,
-                onGas = vm::gas,
-                onBrake = vm::brake,
-                onStart = vm::start,
-                onPause = vm::pause,
-                onRestart = vm::restart,
-                onBack = { controls?.requestLeave?.invoke() },
-                onAskRestart = { controls?.requestRestart?.invoke() },
-                onHelp = { controls?.showHelp?.invoke() },
-                onSettings = { vm.pause(); showSettings = true },
-                onCamera = { save(RacerSettings.VIEW, (if (settings.view == RacerView.Cockpit) RacerView.Chase else RacerView.Cockpit).name) },
-                onExit = onExit,
-            )
+            // The horn button sounds this car's own horn.
+            CompositionLocalProvider(LocalHorn provides { sound.play(settings.car.horn()) }) {
+                Stage(
+                    game = game,
+                    drawn = ui.drawn,
+                    live = { vm.state.value.drawn },
+                    settings = settings,
+                    accent = accent,
+                    best = bestShown,
+                    newBest = ui.newBest,
+                    tilt = tilt,
+                    onSteer = vm::steer,
+                    onSteering = vm::steering,
+                    onGas = vm::gas,
+                    onBrake = vm::brake,
+                    onStart = vm::start,
+                    onPause = vm::pause,
+                    onRestart = vm::restart,
+                    onBack = { controls?.requestLeave?.invoke() },
+                    onAskRestart = { controls?.requestRestart?.invoke() },
+                    onHelp = { controls?.showHelp?.invoke() },
+                    onSettings = { vm.pause(); showSettings = true },
+                    onCamera = { save(RacerSettings.VIEW, (if (settings.view == RacerView.Cockpit) RacerView.Chase else RacerView.Cockpit).name) },
+                    onExit = onExit,
+                )
+            }
         }
         val controls = controlsRef
         if (showSettings && controls != null) {
@@ -433,6 +436,7 @@ private fun Stage(
 
             if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
                 SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+                HornButton(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 100.dp))
                 PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
             } else if (game.status == RacerStatus.Ready) {
                 // The pedals are shown, but the round starts with Start.

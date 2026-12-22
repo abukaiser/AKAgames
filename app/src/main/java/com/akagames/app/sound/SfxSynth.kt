@@ -50,6 +50,19 @@ enum class Sfx(val gain: Float) {
     FlakBurst(0.5f),
     TankShell(0.55f),
     Bomb(1f),
+
+    // Moto Rush: real road sounds
+    Horn(0.5f),
+    Skid(0.45f),
+    Bump(0.8f),
+    Clunk(0.55f),
+    Chime(0.45f),
+
+    // The horn button: each vehicle sounds its own.
+    HornHigh(0.5f),
+    HornDeep(0.55f),
+    HornBike(0.5f),
+    HornScooter(0.45f),
 }
 
 /**
@@ -130,6 +143,72 @@ object SfxSynth {
         // Two poles take the level down a lot: bring it back up to about 1.
         val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
         return FloatArray(n) { out[it] / peak }
+    }
+
+    /**
+     * Noise through a resonant band-pass at [center] Hz (changing with time) of quality [q]: a
+     * tyre's hiss, a scrape's screech, the rush of a car going by. Shaped by [envelope] of time.
+     */
+    private fun band(seconds: Float, center: (Float) -> Float, q: Float, random: Random, envelope: (Float) -> Float): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        var y1 = 0f
+        var y2 = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            val w = 2f * PI.toFloat() * center(t) / RATE
+            val r = (1f - w / (2f * q)).coerceIn(0.5f, 0.9995f)
+            val a1 = 2f * r * kotlin.math.cos(w)
+            val a2 = -r * r
+            val x = random.nextFloat() * 2f - 1f
+            val y = (1f - r) * x + a1 * y1 + a2 * y2
+            y2 = y1
+            y1 = y
+            out[i] = y * envelope(t)
+        }
+        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return FloatArray(n) { out[it] / peak }
+    }
+
+    /**
+     * A horn: each of [notes] a buzzing reed (a stack of harmonics, the upper ones softer by
+     * [bright]), sounding together from [at] for [seconds], with a quick swell and release.
+     */
+    private fun horn(b: Buffer, at: Float, notes: List<Float>, seconds: Float, bright: Float, volume: Float = 1f) {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        for (f in notes) {
+            for (k in 1..9) {
+                val amp = 1f / k.toFloat().pow(bright)
+                for (i in 0 until n) {
+                    val t = i.toFloat() / RATE
+                    out[i] += sin(2 * PI * f * k * t + k * 0.7f).toFloat() * amp
+                }
+            }
+        }
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            val env = (t / 0.015f).coerceAtMost(1f) * ((seconds - t) / 0.04f).coerceIn(0f, 1f)
+            out[i] = kotlin.math.tanh(out[i] * 0.5f) * env
+        }
+        b.add(at, out, volume)
+    }
+
+    /** Broken glass: a shower of tiny bright pings, thinning out. */
+    private fun glass(seconds: Float, random: Random): FloatArray {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        repeat(70) {
+            val at = (random.nextFloat().pow(2.2f) * seconds * 0.8f * RATE).toInt()
+            val f = 2600f + random.nextFloat() * 4200f
+            val amp = (0.3f + random.nextFloat() * 0.7f) * (1f - at.toFloat() / n)
+            val len = (0.03f + random.nextFloat() * 0.09f) * RATE
+            for (j in 0 until len.toInt()) {
+                if (at + j >= n) break
+                out[at + j] += sin(2 * PI * f * j / RATE).toFloat() * amp * exp(-j / (len * 0.25f))
+            }
+        }
+        return out
     }
 
     /** A struck piece of metal: inharmonic partials [freqs], each dying away at its own rate. */
@@ -337,17 +416,24 @@ object SfxSynth {
                 b.add(0f, noise(0.6f, 0.5f, 6f, random), 0.18f)
             }
             Sfx.Crash -> {
-                // Metal and glass: a heavy thump, a burst of noise and a falling scrape.
-                b = Buffer(0.9f)
-                b.add(0f, tone(90f, 35f, 0.5f, Wave.Square, decay = 7f), 0.8f)
-                b.add(0f, noise(0.8f, 0.05f, 4.5f, random))
-                b.add(0.05f, tone(1400f, 600f, 0.4f, Wave.Triangle, decay = 9f), 0.25f)
+                // A real smash: the heavy hit, bent metal ringing, glass going everywhere, then the
+                // long scrape of metal down the tarmac.
+                b = Buffer(1.8f)
+                b.add(0f, noise(0.03f, 0.9f, 80f, random), 0.8f)
+                b.add(0f, rumble(0.45f, { t -> 900f * exp(-t * 9f) + 120f }, random) { t -> (t / 0.003f).coerceAtMost(1f) * exp(-t * 9f) }, 1f)
+                b.add(0f, tone(85f, 40f, 0.35f, decay = 9f), 0.45f)
+                b.add(0.01f, clang(listOf(410f, 1033f, 1679f, 2417f, 3290f), 0.9f, 5f), 0.32f)
+                b.add(0.03f, glass(1.0f, random), 0.35f)
+                b.add(0.18f, band(1.5f, { t -> 2300f - 900f * t + 260f * sin(t * 37f) }, 6f, random) { t -> (t / 0.08f).coerceAtMost(1f) * exp(-t * 1.9f) * (0.75f + 0.25f * sin(t * 61f)) }, 0.5f)
+                b.add(0.18f, rumble(1.4f, { 380f }, random) { t -> (t / 0.1f).coerceAtMost(1f) * exp(-t * 2.2f) }, 0.4f)
             }
             Sfx.CloseCall -> {
-                // A quick whoosh of a car going past.
-                b = Buffer(0.3f)
-                b.add(0f, noise(0.28f, 0.35f, 9f, random), 0.7f)
-                b.add(0f, tone(700f, 260f, 0.25f, Wave.Triangle, decay = 10f), 0.4f)
+                // A car flashing past: its tyres' roar and wind swelling and falling away, the
+                // engine note dropping as it goes (the Doppler effect).
+                b = Buffer(0.75f)
+                b.add(0f, band(0.75f, { t -> 1500f - 900f * (t / 0.75f) }, 2.2f, random) { t -> exp(-((t - 0.22f) * (t - 0.22f)) * 60f) }, 0.9f)
+                b.add(0f, rumble(0.75f, { t -> 700f - 400f * (t / 0.75f) }, random) { t -> exp(-((t - 0.24f) * (t - 0.24f)) * 45f) }, 0.6f)
+                b.add(0.04f, tone(210f, 150f, 0.5f, Wave.Triangle, decay = 3f, attack = 0.12f), 0.22f)
             }
             Sfx.Engine -> b = Buffer(0.1f) // Rendered by engine() above.
             Sfx.FlakBurst -> {
@@ -377,6 +463,60 @@ object SfxSynth {
                 b = Buffer(0.12f)
                 b.add(0f, tone(420f, 300f, 0.1f, decay = 40f))
                 b.add(0f, noise(0.03f, 0.6f, 80f, random), 0.4f)
+            }
+            Sfx.Horn -> {
+                // An everyday car's horn: two notes a third apart.
+                b = Buffer(0.55f)
+                horn(b, 0f, listOf(415f, 523f), 0.5f, 1.3f)
+            }
+            Sfx.HornHigh -> {
+                // A sports car's bright, high pair.
+                b = Buffer(0.5f)
+                horn(b, 0f, listOf(554f, 698f), 0.45f, 1.0f)
+            }
+            Sfx.HornDeep -> {
+                // A big car's or van's deep, brassy blast.
+                b = Buffer(0.65f)
+                horn(b, 0f, listOf(277f, 349f, 415f), 0.6f, 0.9f)
+            }
+            Sfx.HornBike -> {
+                // A motorbike's single buzzy horn, beeped twice.
+                b = Buffer(0.5f)
+                horn(b, 0f, listOf(440f), 0.17f, 0.8f)
+                horn(b, 0.24f, listOf(440f), 0.22f, 0.8f)
+            }
+            Sfx.HornScooter -> {
+                // A scooter's thin, high meep-meep.
+                b = Buffer(0.45f)
+                horn(b, 0f, listOf(740f), 0.14f, 1.4f)
+                horn(b, 0.2f, listOf(740f), 0.2f, 1.4f)
+            }
+            Sfx.Skid -> {
+                // Tyres squealing under hard braking: a narrow screech that wavers, over a hiss.
+                b = Buffer(0.8f)
+                b.add(0f, band(0.8f, { t -> 1350f + 120f * sin(t * 40f) - 250f * t }, 40f, random) { t -> (t / 0.05f).coerceAtMost(1f) * (1f - t / 0.8f) }, 0.8f)
+                b.add(0f, band(0.8f, { 3200f }, 3f, random) { t -> (t / 0.05f).coerceAtMost(1f) * (1f - t / 0.8f) }, 0.25f)
+            }
+            Sfx.Bump -> {
+                // Clipping a car: a dull body-panel thud, plastic cracking and a short scrape.
+                b = Buffer(0.6f)
+                b.add(0f, rumble(0.3f, { t -> 600f * exp(-t * 15f) + 90f }, random) { t -> (t / 0.002f).coerceAtMost(1f) * exp(-t * 16f) }, 1f)
+                b.add(0f, tone(110f, 60f, 0.2f, decay = 18f), 0.5f)
+                b.add(0.005f, crackle(0.12f, 120f, random), 0.35f)
+                b.add(0.02f, clang(listOf(640f, 1510f, 2390f), 0.3f, 14f), 0.18f)
+                b.add(0.06f, band(0.45f, { t -> 2000f - 1200f * t }, 5f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 7f) }, 0.35f)
+            }
+            Sfx.Clunk -> {
+                // Knocking it into first: the gearbox's solid clunk.
+                b = Buffer(0.2f)
+                b.add(0f, rumble(0.15f, { t -> 500f * exp(-t * 30f) + 120f }, random) { t -> (t / 0.002f).coerceAtMost(1f) * exp(-t * 35f) }, 1f)
+                b.add(0f, clang(listOf(880f, 1960f), 0.12f, 40f), 0.25f)
+            }
+            Sfx.Chime -> {
+                // The dashboard's chime: two clean notes.
+                b = Buffer(0.7f)
+                b.add(0f, bell(988f, 0.4f, decay = 9f), 0.7f)
+                b.add(0.14f, bell(1319f, 0.55f, decay = 7f), 0.7f)
             }
             Sfx.LevelUp -> {
                 // Jets roaring overhead: noise swelling and darkening as they pass, with a falling whine.

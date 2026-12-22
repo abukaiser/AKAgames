@@ -1,6 +1,7 @@
 package com.akagames.app.games.racer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -111,20 +112,23 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
                 },
             )
             RacerPage.Garage -> CityGarageScreen(city, accent, hd = settings.graphics == RacerGraphics.HD, onBack = { onPage(RacerPage.Hub) })
-            RacerPage.Drive -> CityDrive(
-                vm = city,
-                settings = settings,
-                accent = accent,
-                tiltAvailable = tiltAvailable,
-                dialogOpen = showSettings,
-                onBack = { controls?.requestLeave?.invoke() },
-                onAskRestart = { controls?.requestRestart?.invoke() },
-                onHelp = { controls?.showHelp?.invoke() },
-                onSettings = { city.pause(); showSettings = true },
-                onCamera = { save(CitySettings.VIEW, (if (settings.view == CityView.Cockpit) CityView.Chase else CityView.Cockpit).name) },
-                onMissions = { leaveDrive() },
-                onNext = { n -> mission = n; city.load(n) },
-            )
+            // The horn button sounds this car's own horn.
+            RacerPage.Drive -> CompositionLocalProvider(LocalHorn provides { city.sim?.spec?.car?.let { sound.play(it.horn()) } }) {
+                CityDrive(
+                    vm = city,
+                    settings = settings,
+                    accent = accent,
+                    tiltAvailable = tiltAvailable,
+                    dialogOpen = showSettings,
+                    onBack = { controls?.requestLeave?.invoke() },
+                    onAskRestart = { controls?.requestRestart?.invoke() },
+                    onHelp = { controls?.showHelp?.invoke() },
+                    onSettings = { city.pause(); showSettings = true },
+                    onCamera = { save(CitySettings.VIEW, (if (settings.view == CityView.Cockpit) CityView.Chase else CityView.Cockpit).name) },
+                    onMissions = { leaveDrive() },
+                    onNext = { n -> mission = n; city.load(n) },
+                )
+            }
             else -> RacerHub(
                 vm = city,
                 accent = accent,
