@@ -520,8 +520,8 @@ private fun BoxScope.Hud(
         Lives(game, Modifier.padding(start = 6.dp, top = 4.dp).hudPanel(look, RoundedCornerShape(8.dp), Glass, GlassEdge, accent).clip(RoundedCornerShape(8.dp)))
     }
 
-    // Middle: close-pass combos and the oncoming bonus.
-    Column(Modifier.align(Alignment.TopCenter).padding(top = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Middle: close-pass combos and the oncoming bonus, up between the buttons, never over the road ahead.
+    Column(Modifier.align(Alignment.TopCenter).padding(top = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val popup = game.popups.lastOrNull()
         if (game.combo >= 2 && game.status == RacerStatus.Running) {
             Text(
@@ -539,8 +539,8 @@ private fun BoxScope.Hud(
             val left = game.lives
             Text(
                 if (left == 1) "KNOCK! LAST LIFE" else "KNOCK! $left LIVES LEFT",
-                color = Color(0xFFFF6B6B), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp)
+                color = Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 9.dp, vertical = 2.dp)
                     .testTag("racer_knock"),
             )
         }

@@ -105,6 +105,9 @@ class LayoutTest {
                 val minPx = 48 * node.layoutInfo.density.density - 0.5f
                 assertTrue("$id: '$label' touch target ${touch.size} < 48dp", touch.width >= minPx && touch.height >= minPx)
             }
+            // The game's page can take a moment to appear on a busy machine.
+            compose.waitForTag(boardTag)
+            compose.waitForIdle()
             val board = compose.onNodeWithTag(boardTag).assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue("$id board too small: ${board.height}", board.height >= 140.dp)
             assertTrue("$id board inside screen", board.left >= root.left && board.right <= root.right)

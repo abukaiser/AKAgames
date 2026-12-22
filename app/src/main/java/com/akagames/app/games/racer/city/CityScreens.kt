@@ -687,14 +687,14 @@ private fun BoxScope.DriveHud(
         val warn = hud.warning
         if (warn != null && hud.status == CityStatus.Running) {
             Text(
-                warn.uppercase(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCCDC2626)).padding(horizontal = 12.dp, vertical = 4.dp)
+                warn.uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCCDC2626)).padding(horizontal = 12.dp, vertical = 4.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         } else if (hud.holding && hud.status == CityStatus.Running) {
             Text(
                 if (sim.mission.goal == Goal.Park) "PARKED — HOLD STILL" else "STOP HERE", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC16A34A)).padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC16A34A)).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
     }

@@ -619,24 +619,28 @@ private fun BoxScope.RideHud(
         }
         Lives(hud, Modifier.padding(start = 6.dp, top = 4.dp))
     }
-    // Middle: bonuses as they happen.
-    Column(Modifier.align(Alignment.TopCenter).padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Middle: bonuses as they happen, up in the sky between the buttons, never over the road ahead.
+    Column(
+        Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         if (hud.popup != null) {
             Text(
-                hud.popup, color = Color(0xFFFDE047), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp),
+                hud.popup, color = Color(0xFFFDE047), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 9.dp, vertical = 2.dp),
             )
         }
         if (hud.status == MotoStatus.Running && hud.hitAge < 1.4f) {
             val left = hud.lives
             Text(
                 if (left == 1) "KNOCK! LAST LIFE" else "KNOCK! $left LIVES LEFT",
-                color = Color(0xFFFF6B6B), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp)
+                color = Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 9.dp, vertical = 2.dp)
                     .testTag("moto_knock"),
             )
         }
-        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (hud.highSpeed) Badge("HIGH SPEED ×1.5", Color(0xFF38BDF8))
             if (hud.wrongWay) Badge("ONCOMING ×2", Color(0xFFF97316))
         }

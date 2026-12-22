@@ -418,13 +418,13 @@ def cockpit(car, length, width, screen=None):
     dx = -width * 0.13
     inner = width - 0.3
     objs = []
-    # Grey trims over the windscreen pillars, as thick as a real car's, from inside.
+    # Grey trims over the windscreen pillars from inside, slim so they hide little of the road.
     for side in (-1, 1):
         (bx, by, bz), (tx, ty, tz) = pillar(car, side)
-        objs.append(C.smooth_tube(f"PillarTrim{side}", [Vector((bx, by + 0.02, bz - 0.02)), Vector(((bx + tx) / 2, (by + ty) / 2, (bz + tz) / 2)), Vector((tx, ty - 0.02, tz + 0.01))], 0.07, M["soft"], segs=12))
+        objs.append(C.smooth_tube(f"PillarTrim{side}", [Vector((bx, by + 0.02, bz - 0.02)), Vector(((bx + tx) / 2, (by + ty) / 2, (bz + tz) / 2)), Vector((tx, ty - 0.02, tz + 0.01))], 0.042, M["soft"], segs=12))
     # The dashboard: a soft top under the windscreen, the full width of the cabin, over a face with
     # a silver strip along it.
-    objs.append(C.box("DashTop", (0, yb - 0.3, zb - 0.06), (inner, 0.62, 0.1), M["soft"], bevel=0.045))
+    objs.append(C.box("DashTop", (0, yb - 0.3, zb - 0.1), (inner, 0.62, 0.1), M["soft"], bevel=0.045))
     objs.append(C.box("DashFace", (0, yb - 0.6, zb - 0.2), (inner, 0.1, 0.3), M["dash"], bevel=0.03))
     objs.append(C.box("DashTrim", (0, yb - 0.652, zb - 0.12), (inner - 0.1, 0.012, 0.022), M["trim"], bevel=0.004))
     objs.append(C.box("Knee", (dx, yb - 0.66, zb - 0.36), (0.6, 0.16, 0.2), M["dash"], bevel=0.05))
@@ -434,11 +434,13 @@ def cockpit(car, length, width, screen=None):
         objs.append(C.cylinder(f"Vent{vx}", (vx, yb - 0.668, zb - 0.16), 0.045, 0.012, M["vent"], axis="Y", segs=24))
         for k in range(3):
             objs.append(C.box(f"VentVane{vx}{k}", (vx, yb - 0.676, zb - 0.18 + k * 0.02), (0.08, 0.006, 0.004), M["trim"]))
-    # The binnacle: a hood over the dials, in front of the driver.
+    # The binnacle: a hood over the dials, in front of the driver. Set low, so the dials sit
+    # under the road ahead rather than across it.
     tilt = math.radians(18)
-    cc = Vector((dx, yb - 0.6, zb + 0.02))
-    objs.append(C.box("Binnacle", (dx, yb - 0.52, zb + 0.0), (0.44, 0.16, 0.2), M["dash"], bevel=0.05))
-    objs.append(C.loft("Hood", [(yb - 0.66, dx, zb + 0.1, 0.24, 0.025), (yb - 0.56, dx, zb + 0.125, 0.25, 0.03), (yb - 0.44, dx, zb + 0.1, 0.23, 0.02)], M["soft"], n=16, power=2.6))
+    low = 0.09
+    cc = Vector((dx, yb - 0.6, zb + 0.02 - low))
+    objs.append(C.box("Binnacle", (dx, yb - 0.52, zb - low), (0.44, 0.16, 0.2), M["dash"], bevel=0.05))
+    objs.append(C.loft("Hood", [(yb - 0.66, dx, zb + 0.1 - low, 0.24, 0.025), (yb - 0.56, dx, zb + 0.125 - low, 0.25, 0.03), (yb - 0.44, dx, zb + 0.1 - low, 0.23, 0.02)], M["soft"], n=16, power=2.6))
     dials = []
     for k, name, mat in ((-1, "NeedleRev", "tacho"), (1, "NeedleSpeed", "speedo")):
         c = cc + Vector((k * 0.1, 0, 0))
@@ -475,7 +477,7 @@ def cockpit(car, length, width, screen=None):
     objs.append(C.box("DoorRest", (side, yb - 1.25, zb - 0.2), (0.1, 0.6, 0.06), M["dash"], bevel=0.02))
     objs.append(C.box("DoorHandle", (side + 0.01, yb - 0.95, zb - 0.1), (0.03, 0.12, 0.03), M["alloy"], bevel=0.01))
     # The wheel on its column, with your hands on it.
-    wc = Vector((dx, yb - 0.9, zb - 0.1))
+    wc = Vector((dx, yb - 0.9, zb - 0.17))
     objs.append(C.tube("Column", [wc + Vector((0, 0.03, -0.01)), Vector((dx, yb - 0.55, zb - 0.22))], 0.045, M["dash"], segs=12))
     wtilt = -0.42
     wheel = C.join("Wheel", classic_wheel(0.18, M) + hands_on_wheel(0.18, M))
