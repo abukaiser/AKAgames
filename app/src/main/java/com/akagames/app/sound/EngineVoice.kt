@@ -44,6 +44,20 @@ class EngineLayout(
         /** A big touring four: lower and calmer. */
         val BigFour = EngineLayout("bigfour", floatArrayOf(0f, 180f, 360f, 540f), 1000f, 9500f, 150f, 950f, 0.45f)
         val Electric = EngineLayout("electric", floatArrayOf(), 0f, 12000f, 0f, 0f, 0f, electric = true)
+
+        // Cars, for Highway Dash and City Missions.
+        /** A cross-plane V8: the deep, burbling rumble of a muscle car or a big pickup. The firings come a little unevenly into the one exhaust. */
+        val V8 = EngineLayout("v8", floatArrayOf(0f, 82f, 180f, 278f, 360f, 448f, 536f, 630f), 700f, 6600f, 72f, 430f, 1f)
+        /** An everyday four-cylinder: a smooth, quiet hum. */
+        val CarFour = EngineLayout("carfour", floatArrayOf(0f, 180f, 360f, 540f), 800f, 6800f, 118f, 780f, 0.42f)
+        /** A rally car's turbo four: a rough, eager rasp. */
+        val TurboFour = EngineLayout("turbofour", floatArrayOf(0f, 180f, 360f, 540f), 950f, 7600f, 108f, 920f, 0.8f)
+        /** A sports car's flat six: a hard metallic wail. */
+        val FlatSix = EngineLayout("flatsix", floatArrayOf(0f, 120f, 240f, 360f, 480f, 600f), 900f, 8600f, 155f, 1150f, 0.7f)
+        /** A van's diesel four: a low, clattering grumble that runs out of revs early. */
+        val Diesel = EngineLayout("diesel", floatArrayOf(0f, 180f, 360f, 540f), 750f, 4600f, 64f, 520f, 0.95f)
+        /** A racing V10: a high, screaming howl. */
+        val V10 = EngineLayout("v10", FloatArray(10) { it * 72f }, 1300f, 12800f, 250f, 1600f, 0.72f)
     }
 }
 

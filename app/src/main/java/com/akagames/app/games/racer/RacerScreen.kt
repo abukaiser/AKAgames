@@ -210,7 +210,7 @@ object HighwayDashGame {
         val tilt = settings.controls == RacerControls.Tilt && tiltAvailable
         PhoneTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steering)
         RacerSoundEffects(game, sound, haptics)
-        EngineSound(game, sound)
+        EngineSound(game, sound, settings.car)
 
         var controlsRef by remember { mutableStateOf<GameControls?>(null) }
         val running = game.status == RacerStatus.Running || game.status == RacerStatus.Paused
@@ -298,9 +298,21 @@ private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameH
     }
 }
 
-/** The engine, looping while you drive: higher pitch as it revs, louder on the gas. */
+/**
+ * The engine while you drive: your car's own engine, made live and changing gear as you speed up
+ * (the car drives itself up to speed, so it is always on the throttle unless you brake). Where
+ * live sound can't play, a loop whose pitch follows the revs.
+ */
 @Composable
-private fun EngineSound(game: RacerState, sound: GameSound) {
+private fun EngineSound(game: RacerState, sound: GameSound, car: RacerCar) {
+    val live = liveCarEngine(
+        car.engine(),
+        topKmh = RacerRules.BOOST_MAX,
+        running = game.status == RacerStatus.Running,
+        idling = game.status == RacerStatus.Ready,
+        sound = sound,
+    ) { Pedals(game.speed, throttle = !game.braking, brake = game.braking) }
+    if (live) return
     val stream = remember { intArrayOf(0) }
     val running = game.status == RacerStatus.Running
     SideEffect {
