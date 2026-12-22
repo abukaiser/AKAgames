@@ -230,7 +230,7 @@ object HighwayDashGame {
         ) { _ ->
             val controls = controlsRef
             // The horn button sounds this car's own horn.
-            CompositionLocalProvider(LocalHorn provides { sound.play(settings.car.horn()); vm.honk() }) {
+            CompositionLocalProvider(LocalHorn provides rememberHorn(sound, { settings.car.horn() }) { vm.honk() }) {
                 Stage(
                     game = game,
                     drawn = ui.drawn,

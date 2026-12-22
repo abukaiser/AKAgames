@@ -113,7 +113,7 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
             )
             RacerPage.Garage -> CityGarageScreen(city, accent, hd = settings.graphics == RacerGraphics.HD, onBack = { onPage(RacerPage.Hub) })
             // The horn button sounds this car's own horn.
-            RacerPage.Drive -> CompositionLocalProvider(LocalHorn provides { city.sim?.let { sim -> sound.play(sim.spec.car.horn()); sim.honk() } }) {
+            RacerPage.Drive -> CompositionLocalProvider(LocalHorn provides rememberHorn(sound, { city.sim?.spec?.car?.horn() }) { city.sim?.honk() }) {
                 CityDrive(
                     vm = city,
                     settings = settings,

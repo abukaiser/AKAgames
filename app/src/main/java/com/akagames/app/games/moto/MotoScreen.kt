@@ -118,6 +118,7 @@ import com.akagames.app.ui.GameSound
 import com.akagames.app.games.racer.HornButton
 import com.akagames.app.games.racer.LocalHorn
 import com.akagames.app.games.racer.horn
+import com.akagames.app.games.racer.rememberHorn
 import com.akagames.app.ui.ImmersiveMode
 import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.SettingChoiceRow
@@ -242,7 +243,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
         val controls = controlsRef
         if (riding) {
             // The horn button sounds this bike's own horn.
-            CompositionLocalProvider(LocalHorn provides { vm.sim?.let { sim -> sound.play(sim.spec.bike.horn()); sim.honk() } }) {
+            CompositionLocalProvider(LocalHorn provides rememberHorn(sound, { vm.sim?.spec?.bike?.horn() }) { vm.sim?.honk() }) {
                 MotoRide(
                     vm = vm,
                     hud = hud,

@@ -63,6 +63,13 @@ enum class Sfx(val gain: Float) {
     HornDeep(0.55f),
     HornBike(0.5f),
     HornScooter(0.45f),
+
+    // The same horns held down: seamless loops that play for as long as the button is held.
+    HornHold(0.5f),
+    HornHighHold(0.5f),
+    HornDeepHold(0.55f),
+    HornBikeHold(0.5f),
+    HornScooterHold(0.45f),
 }
 
 /**
@@ -194,6 +201,35 @@ object SfxSynth {
         b.add(at, out, volume)
     }
 
+    /**
+     * The notes and brightness of each held horn, matching its tapped horn. Every frequency is a
+     * whole multiple of 5 Hz, so each harmonic fits [HORN_LOOP] exactly and the loop joins up without a click.
+     */
+    private fun hornLoopNotes(sfx: Sfx): Pair<List<Float>, Float>? = when (sfx) {
+        Sfx.HornHold -> listOf(415f, 525f) to 1.3f
+        Sfx.HornHighHold -> listOf(555f, 700f) to 1.0f
+        Sfx.HornDeepHold -> listOf(275f, 350f, 415f) to 0.9f
+        Sfx.HornBikeHold -> listOf(440f) to 0.8f
+        Sfx.HornScooterHold -> listOf(740f) to 1.4f
+        else -> null
+    }
+
+    /** Seconds in a held horn's loop. */
+    private const val HORN_LOOP = 0.2f
+
+    /** A held horn: the same buzzing reeds as [horn], steady, one seamless [HORN_LOOP] long. */
+    private fun hornLoop(notes: List<Float>, bright: Float): FloatArray {
+        val n = (HORN_LOOP * RATE).toInt()
+        val out = FloatArray(n)
+        for (f in notes) for (k in 1..9) {
+            val amp = 1f / k.toFloat().pow(bright)
+            for (i in 0 until n) out[i] += sin(2 * PI * f * k * i / RATE + k * 0.7f).toFloat() * amp
+        }
+        for (i in 0 until n) out[i] = kotlin.math.tanh(out[i] * 0.5f)
+        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        return FloatArray(n) { out[it] / peak * 0.9f }
+    }
+
     /** Broken glass: a shower of tiny bright pings, thinning out. */
     private fun glass(seconds: Float, random: Random): FloatArray {
         val n = (seconds * RATE).toInt()
@@ -285,6 +321,7 @@ object SfxSynth {
     fun render(sfx: Sfx): FloatArray {
         val random = Random(sfx.ordinal + 7)
         if (sfx == Sfx.Engine) return engine(random)
+        hornLoopNotes(sfx)?.let { (notes, bright) -> return hornLoop(notes, bright) }
         val b: Buffer
         when (sfx) {
             Sfx.Shoot -> {
@@ -436,6 +473,7 @@ object SfxSynth {
                 b.add(0.04f, tone(210f, 150f, 0.5f, Wave.Triangle, decay = 3f, attack = 0.12f), 0.22f)
             }
             Sfx.Engine -> b = Buffer(0.1f) // Rendered by engine() above.
+            Sfx.HornHold, Sfx.HornHighHold, Sfx.HornDeepHold, Sfx.HornBikeHold, Sfx.HornScooterHold -> b = Buffer(0.1f) // By hornLoop() above.
             Sfx.FlakBurst -> {
                 // An anti-aircraft shell bursting nearby: a hard crack and a short, dark boom.
                 b = Buffer(0.6f)

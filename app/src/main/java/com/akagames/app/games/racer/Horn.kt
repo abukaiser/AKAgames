@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -31,9 +36,88 @@ import androidx.compose.ui.unit.dp
 import com.akagames.app.games.moto.Bike
 import com.akagames.app.games.racer.city.CityCar
 import com.akagames.app.sound.Sfx
+import com.akagames.app.ui.GameSound
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The horn button's two ends: pressed down and let go. */
+interface HornControl {
+    fun press()
+    fun release()
+}
+
+private object NoHorn : HornControl {
+    override fun press() = Unit
+    override fun release() = Unit
+}
 
 /** What the horn button does: set round each driving game's controls, so the button sounds that vehicle's horn. */
-internal val LocalHorn = staticCompositionLocalOf<() -> Unit> { {} }
+internal val LocalHorn = staticCompositionLocalOf<HornControl> { NoHorn }
+
+/** The held version of each tapped horn: a seamless loop of the same notes. */
+fun Sfx.held(): Sfx = when (this) {
+    Sfx.HornHigh -> Sfx.HornHighHold
+    Sfx.HornDeep -> Sfx.HornDeepHold
+    Sfx.HornBike -> Sfx.HornBikeHold
+    Sfx.HornScooter -> Sfx.HornScooterHold
+    else -> Sfx.HornHold
+}
+
+/**
+ * A horn that sounds for as long as it is held: it swells in on [HornControl.press], keeps going,
+ * and dies away on [HornControl.release], never shorter than a quick toot. [horn] is the vehicle's
+ * horn, or null with no vehicle. [honk] tells the traffic: once on the press, then about once a
+ * second while it is held, so a long blast clears car after car.
+ */
+@Composable
+internal fun rememberHorn(sound: GameSound, horn: () -> Sfx?, honk: () -> Unit): HornControl {
+    val scope = rememberCoroutineScope()
+    val currentHorn by rememberUpdatedState(horn)
+    val currentHonk by rememberUpdatedState(honk)
+    val control = remember(sound) {
+        object : HornControl {
+            var held = false
+            var job: Job? = null
+
+            override fun press() {
+                if (held) return
+                held = true
+                job?.cancel()
+                job = scope.launch {
+                    val sfx = currentHorn()?.held() ?: return@launch
+                    currentHonk()
+                    val stream = sound.loop(sfx, 0f, 1f)
+                    try {
+                        val start = System.nanoTime()
+                        var lastHonk = start
+                        // A quick swell, so it starts without a click.
+                        for (k in 1..FADE_STEPS) { sound.adjustLoop(stream, sfx, k.toFloat() / FADE_STEPS, 1f); delay(FADE_STEP_MS) }
+                        while (held || System.nanoTime() - start < MIN_NANOS) {
+                            delay(20)
+                            if (held && System.nanoTime() - lastHonk > REHONK_NANOS) { currentHonk(); lastHonk = System.nanoTime() }
+                        }
+                        for (k in FADE_STEPS - 1 downTo 0) { sound.adjustLoop(stream, sfx, k.toFloat() / FADE_STEPS, 1f); delay(FADE_STEP_MS) }
+                    } finally {
+                        sound.stopLoop(stream)
+                    }
+                }
+            }
+
+            override fun release() {
+                held = false
+            }
+        }
+    }
+    DisposableEffect(control) { onDispose { control.release() } }
+    return control
+}
+
+private const val FADE_STEPS = 4
+private const val FADE_STEP_MS = 8L
+/** A tap still gives a short toot this long. */
+private const val MIN_NANOS = 280_000_000L
+private const val REHONK_NANOS = 1_000_000_000L
 
 /** Each of Highway Dash's cars has its own horn. */
 fun RacerCar.horn(): Sfx = when (this) {
@@ -55,26 +139,40 @@ fun Bike.horn(): Sfx = when (this) {
     else -> Sfx.HornBike
 }
 
-/** A round glass button with a horn on it: tap to sound the horn. */
+/** A round glass button with a horn on it: the horn sounds for as long as it is held. */
 @Composable
 internal fun HornButton(modifier: Modifier = Modifier) {
     val horn by rememberUpdatedState(LocalHorn.current)
+    var down by remember { mutableStateOf(false) }
+    // If the button goes away while held (a pause, a crash), the horn stops.
+    DisposableEffect(Unit) { onDispose { horn.release() } }
     Box(
         modifier
             .size(56.dp)
             .clip(CircleShape)
-            .background(Color(0x99101722))
+            .background(if (down) Color(0xCC2A3446) else Color(0x99101722))
             .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
             .testTag("horn")
             .semantics {
                 contentDescription = "Horn"
                 role = Role.Button
-                onClick { horn(); true }
+                onClick { horn.press(); horn.release(); true }
             }
             .pointerInput(Unit) {
+                // Sounds until every finger on the button lifts, even if the thumb rolls off its edge.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false).consume()
-                    horn()
+                    down = true
+                    horn.press()
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        down = false
+                        horn.release()
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
