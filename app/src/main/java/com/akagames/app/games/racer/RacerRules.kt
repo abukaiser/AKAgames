@@ -142,7 +142,7 @@ object RacerRules {
     /** How long a vehicle blinks before it changes lane. */
     const val SIGNAL_SECONDS = 1.1f
     /** Knocks a run can take: the last one ends it. */
-    const val LIVES = 5
+    const val LIVES = 3
     /** After a knock nothing can hit you for this long, so you can get clear. */
     const val SAFE_SECONDS = 2.2f
     /** A knock cuts your speed to this share of what it was. */

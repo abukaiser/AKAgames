@@ -61,19 +61,63 @@ class MotoSimTest {
     }
 
     @Test
-    fun hittingAVehicleEndsTheRide() {
+    fun aKnockCostsALifeAndTheLastOneEndsTheRide() {
         val m = riding()
         m.throttle = true
-        val car = m.place(MotoVehicle.Saloon, lane = 2, s = m.s + 25f, speed = 15f)
+        val first = m.place(MotoVehicle.Saloon, lane = 2, s = m.s + 25f, speed = 15f)
+        var t = 0f
+        while (m.knocks == 0 && t < 4f) { m.advance(0.02f); t += 0.02f }
+        // A knock: a life gone, slower, and a moment where nothing can hit you.
+        assertEquals(MotoStatus.Running, m.status)
+        assertEquals(MotoSim.LIVES - 1, m.lives)
+        assertTrue(m.shielded)
+        assertTrue(first.hit)
+        assertTrue(m.speed < 30f)
+        // Riding on into another one straight away costs nothing.
+        m.place(MotoVehicle.Hatch, lane = 2, s = m.s + 2f, speed = 5f)
+        m.run(0.5f)
+        assertEquals(MotoSim.LIVES - 1, m.lives)
+        m.run(3f)
+        assertFalse(m.shielded)
+
+        // On the last life a knock ends the ride.
+        m.setLives(1)
+        m.clearRoad()
+        val car = m.place(MotoVehicle.Saloon, lane = MotoSim.laneOf(m.d), s = m.s + 20f, speed = 5f)
         m.run(4f)
         assertEquals(MotoStatus.Crashed, m.status)
         assertTrue(m.isOver)
+        assertEquals(0, m.lives)
         assertSame(car, m.crashedInto)
         // The bike slides to a stop, and nothing more scores.
         val score = m.score
         m.run(6f)
         assertEquals(0f, m.speed, 1e-3f)
         assertEquals(score, m.score)
+    }
+
+    @Test
+    fun trafficNeverWallsOffTheRoadForLong() {
+        for (mode in listOf(MotoMode.Endless, MotoMode.TwoWay)) for (seed in 1..6) {
+            val m = MotoSim(mode, MotoScene.Countryside, BikeSpec.of(Bike.Storm), seed)
+            m.start()
+            m.throttle = true
+            // Out on the hard shoulder, so the traffic runs on its own.
+            m.teleport(0f, -100f, 0f)
+            var run = 0f
+            var longest = 0f
+            var walled = 0f
+            var t = 0f
+            while (t < 200f) {
+                m.advance(0.05f)
+                t += 0.05f
+                if (m.wall()?.any { it.s < m.s + 200f } == true) { run += 0.05f; walled += 0.05f } else run = 0f
+                longest = maxOf(longest, run)
+                assertTrue(m.cars.all { it.speed in 0f..MotoSim.MAX_TRAFFIC + 0.1f })
+            }
+            assertTrue("$mode seed $seed: a wall lasted ${longest}s", longest < 3f)
+            assertTrue("$mode seed $seed: walled ${walled}s", walled < 20f)
+        }
     }
 
     @Test
@@ -225,7 +269,7 @@ class MotoSimTest {
         for (s in listOf(0f, 400f, 999f)) assertEquals(0f, MotoSim.curvature(s), 0f)
         assertTrue((1000..6000 step 37).any { abs(MotoSim.curvature(it.toFloat() + 1000f)) > 1e-4f })
         assertTrue(MotoSim.rowSpacing(5f) < MotoSim.rowSpacing(0f))
-        assertEquals(26f, MotoSim.rowSpacing(50f), 0f)
+        assertEquals(40f, MotoSim.rowSpacing(50f), 0f)
         assertTrue(MotoSim.checkpointTime(2) < MotoSim.checkpointTime(1))
         assertEquals(26f, MotoSim.checkpointTime(30), 0f)
         assertEquals(125, MotoSim.coinsFor(1000))

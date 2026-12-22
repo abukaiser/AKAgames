@@ -17,6 +17,12 @@ import com.akagames.app.sound.SoundPlayer
 
 /** Sound for one game screen, silent when the player turned it off in the game's settings. */
 class GameSound internal constructor(private val player: SoundPlayer?, private val enabled: Boolean, private val volume: Float) {
+    /** True when sounds are on and can play. */
+    val on: Boolean get() = enabled && player != null
+
+    /** The volume sounds play at, 0..1. */
+    val level: Float get() = volume
+
     fun play(sfx: Sfx) {
         if (enabled) player?.play(sfx, volume)
     }

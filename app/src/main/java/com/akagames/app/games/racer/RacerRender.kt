@@ -1003,7 +1003,12 @@ private fun DrawScope.drawPlayerChase(f: Frame) {
 /** A knock that cost a life: a red glow round the edges of the screen that fades in half a second. */
 internal fun DrawScope.drawKnock(s: RacerState) {
     if (s.isOver || s.status != RacerStatus.Running) return
-    val a = (0.55f - s.hitAge * 1.1f).coerceIn(0f, 0.55f)
+    drawKnock(s.hitAge)
+}
+
+/** A red flash round the edges of the screen, [hitAge] seconds after a knock. */
+internal fun DrawScope.drawKnock(hitAge: Float) {
+    val a = (0.55f - hitAge * 1.1f).coerceIn(0f, 0.55f)
     if (a <= 0f) return
     val red = Color(0xFFDC2626)
     drawRect(

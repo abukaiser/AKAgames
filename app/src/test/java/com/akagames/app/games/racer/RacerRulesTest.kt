@@ -204,7 +204,7 @@ class RacerRulesTest {
         assertEquals(RacerRules.LIVES, RacerRules.step(s.copy(vehicles = listOf(beside)), Random(1)).lives)
     }
 
-    @Test fun `five knocks end a run driven straight ahead`() {
+    @Test fun `every life lost in knocks ends a run driven straight ahead`() {
         var s = running()
         val random = Random(2)
         var lives = s.lives

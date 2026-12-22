@@ -1,3 +1,13 @@
+## 1.1.60
+- Moto Rush: three lives. Touching a vehicle no longer ends the ride: it costs one of the three hearts under your score and slows you down, then your bike flashes for a moment while nothing can hit it. The third knock ends the ride.
+- Highway Dash: three lives too, instead of five.
+- Moto Rush: lighter traffic, and no more walls of traffic. Vehicles come further apart, and they never line up across every lane with no way past.
+- Moto Rush: a real engine sound. Each bike sounds like its engine, made live as you ride: the thump of a single, the lope of the cruiser's V-twin, the café racer's twin, and the howl of the sports bikes' fours, changing up through six gears as you speed up and blipping down as you brake, with the wind roaring past at speed. The scooter hums on its automatic gearbox and the electric bike whines.
+- Moto Rush: working mirrors. Over the bars, both mirrors now show the road and the traffic behind you.
+- Moto Rush: a new dashboard on every bike: a colour screen with your speed, the gear you're in and a rev bar, or a round clock with a needle on the cruiser and the café racer.
+- Moto Rush: a richer roadside, with fenced fields, hay bales, barns, wind turbines, billboards, highway signs and street lights.
+- Moto Rush: sharper sports bikes, with a slim shark-nose fairing, side vents and winglets, and turn signals on every bike.
+
 ## 1.1.59
 - Highway Dash: no more walls of traffic. Vehicles no longer line up side by side across every lane with no way past: new traffic never closes the road, drivers don't change lane into a gap you need, and if a line does form, the vehicles in it spread out again within a moment or two.
 - Highway Dash: working mirrors. From the driver's seat the rear-view mirror and the door mirrors now show the road and the traffic behind you, as real mirrors do. Vehicles you pass stay in view in them for longer.

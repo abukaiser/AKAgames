@@ -3,12 +3,14 @@ package com.akagames.app.games.moto.hd
 import android.content.Context
 import com.akagames.app.games.hd.DynamicMesh
 import com.akagames.app.games.hd.Mat4
+import com.akagames.app.games.hd.Mirror
 import com.akagames.app.games.hd.RoadStage
 import com.akagames.app.games.hd.Scenery
 import com.akagames.app.games.hd.baseColor
 import com.akagames.app.games.hd.emissive
 import com.akagames.app.games.hd.linear
 import com.akagames.app.games.moto.Bike
+import com.akagames.app.games.moto.BikeStyle
 import com.akagames.app.games.moto.MotoCar
 import com.akagames.app.games.moto.MotoCourse
 import com.akagames.app.games.moto.MotoMode
@@ -20,6 +22,7 @@ import com.akagames.app.games.moto.MotoView
 import com.akagames.app.games.racer.city.TRAFFIC_PAINT
 import com.google.android.filament.Camera
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.View
 import com.google.android.filament.gltfio.FilamentAsset
 import kotlin.math.PI
 import kotlin.math.abs
@@ -55,6 +58,7 @@ internal class MotoRideStage(
         if (course == MotoScene.Desert) add("portal" to 2)
         if (course == MotoScene.Countryside || course == MotoScene.Snow) add("bridge" to 1)
         add("gantry" to 1)
+        addAll(RoadStage.HIGHWAY_PROPS)
     }
 
     private lateinit var sim: MotoSim
@@ -68,6 +72,25 @@ internal class MotoRideStage(
     private val headLamps = ArrayList<MaterialInstance>()
     private var wheelSpin = 0f
     private val bikeWorld = FloatArray(16)
+
+    /** The mirrors, each with the node on its glass, and those in sight this frame. */
+    private val mirrors = ArrayList<Pair<Mirror, Int>>()
+    private val shown = ArrayList<View>()
+    override val overlays: List<View> get() = shown
+
+    // Over the bars the mirrors show the road well behind; from behind the bike, no need.
+    override val behind get() = if (viewMode == MotoView.Rider) 160f else RoadStage.BEHIND
+    override val propsBehind get() = if (viewMode == MotoView.Rider) 70f else RoadStage.BEHIND
+
+    /** The dashboard: the rev bar, the speed's digits, the gear and the needle, with their rest places. */
+    private val dashRest = HashMap<Int, FloatArray>()
+    private var rev = 0
+    private var needle = 0
+    private val speedDigits = Array(3) { IntArray(10) }
+    private val gears = HashMap<Char, Int>()
+    private val dashShown = HashSet<Int>()
+    private var shownKmh = -1f
+    private var shownRevs = 0f
 
     override fun readFrame(): Boolean {
         sim = simNow() ?: return false
@@ -94,6 +117,23 @@ internal class MotoRideStage(
             val e = bikeParts[name] ?: continue
             riderRest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
         }
+        // The dashboard's moving parts.
+        fun named(name: String): Int = bikeAsset.getFirstEntityByName(name)
+        rev = named("Rev")
+        needle = named("Needle")
+        for (e in listOf(rev, needle)) if (e != 0) dashRest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
+        for (k in 0 until 3) for (d in 0..9) speedDigits[k][d] = named("Spd$k$d")
+        for (c in "N123456D") named("Gear$c").let { if (it != 0) gears[c] = it }
+        for (k in 0 until 3) for (e in speedDigits[k]) if (e != 0) scene.remove(e)
+        for (e in gears.values) scene.remove(e)
+        // Your own bike is not seen in its mirrors.
+        val rm = engine.renderableManager
+        for (e in bikeAsset.renderableEntities) rm.setLayerMask(rm.getInstance(e), Mirror.LAYERS, Mirror.LAYER_OWN)
+        view.setVisibleLayers(Mirror.LAYERS, Mirror.LAYERS)
+        for (name in listOf("MirrorL", "MirrorR")) {
+            val e = named(name)
+            if (e != 0) mirrors += Mirror(engine, scene, view) to e
+        }
         val paint = linear(bike.paint)
         val accent = linear(bike.accent)
         forEachMaterial(bikeAsset.renderableEntities) { _, _, mi ->
@@ -104,6 +144,17 @@ internal class MotoRideStage(
                 "HeadLamp" -> headLamps += mi
             }
         }
+    }
+
+    override fun skyChanged() {
+        for ((mirror, _) in mirrors) sky.fog(mirror.view)
+    }
+
+    override fun tearDown() {
+        shown.clear()
+        mirrors.forEach { it.first.destroy() }
+        mirrors.clear()
+        super.tearDown()
     }
 
     override fun nightChanged(night: Boolean) {
@@ -127,6 +178,8 @@ internal class MotoRideStage(
     }
 
     override fun extraThings() {
+        // Fences, hay, barns, wind turbines, billboards, signs, street lights and more trees.
+        highwayRoadside()
         if (sim.mode == MotoMode.TimeTrial) {
             val cs = sim.nextCheckpoint.toFloat()
             if (cs in sp - RoadStage.BEHIND..sp + RoadStage.FAR) propPools["gantry"]?.take()?.let { put(it, cs, 0f, 0f) }
@@ -213,6 +266,71 @@ internal class MotoRideStage(
         tailLamp?.let {
             if (crashed) it.emissive(0f, 0f, 0f) else if (sim.brake) it.emissive(6f, 0.3f, 0.2f) else it.emissive(1.2f, 0.05f, 0.04f)
         }
+        // Just after a knock the bike flashes, while nothing can hit it.
+        val flash = sim.shielded && ((sim.hitAge * 8f).toInt() % 2 == 1)
+        val hideBike = flash && viewMode == MotoView.Chase
+        for (e in bikeAsset.renderableEntities) {
+            if (hideBike) scene.remove(e) else if (!scene.hasEntity(e) && e !in dashHidden() && !riderHidden(e)) scene.addEntity(e)
+        }
+        updateDash(dt)
+    }
+
+    private fun dashHidden(): Set<Int> {
+        hiddenDash.clear()
+        for (k in 0 until 3) for (e in speedDigits[k]) if (e != 0 && e !in dashShown) hiddenDash += e
+        for (e in gears.values) if (e !in dashShown) hiddenDash += e
+        return hiddenDash
+    }
+    private val hiddenDash = HashSet<Int>()
+
+    private fun riderHidden(e: Int): Boolean {
+        val rider = viewMode == MotoView.Rider && !crashed
+        return (rider && (e == bikeParts["RiderBody"] || e == bikeParts["RiderHead"] || e == bikeParts["RiderArms"])) ||
+            (crashed && e == bikeParts["RiderArms"])
+    }
+
+    /** The speed and gear in digits, the rev bar stretched to the revs, the needle round to the speed. */
+    private fun updateDash(dt: Float) {
+        val g = sim.gearbox
+        val ease = if (shownKmh < 0f) 1f else min(1f, dt * 12f)
+        if (shownKmh < 0f) shownKmh = 0f
+        shownKmh += (sim.kmh - shownKmh) * ease
+        val top = if (bike.style == BikeStyle.Sport) 15000f else if (bike.style == BikeStyle.Naked) 12000f else 10000f
+        shownRevs += ((if (crashed) 0f else g.rpm) / top - shownRevs) * ease
+        val tm = engine.transformManager
+        dashRest[rev]?.let { rest ->
+            Mat4.spinZ(m2, 0f)
+            m2[0] = shownRevs.coerceIn(0.002f, 1f)
+            Mat4.multiply(m, rest, m2)
+            tm.setTransform(tm.getInstance(rev), m)
+        }
+        dashRest[needle]?.let { rest ->
+            val clockTop = if (bike.style == BikeStyle.Cafe) 200f else 180f
+            val a = -(-135f + 270f * (shownKmh / clockTop).coerceIn(0f, 1.02f)) * (PI.toFloat() / 180f)
+            Mat4.spinZ(m2, a)
+            Mat4.multiply(m, rest, m2)
+            tm.setTransform(tm.getInstance(needle), m)
+        }
+        val want = HashSet<Int>()
+        if (viewMode == MotoView.Rider && !crashed) {
+            val v = sim.kmh.toInt().coerceIn(0, 999)
+            val digits = intArrayOf(v / 100, v / 10 % 10, v % 10)
+            for (k in 0 until 3) {
+                if (k == 0 && v < 100) continue
+                if (k == 1 && v < 10) continue
+                speedDigits[k][digits[k]].let { if (it != 0) want += it }
+            }
+            val c = when {
+                g.neutral -> 'N'
+                bike == Bike.Breeze || bike == Bike.Pulse -> 'D'
+                else -> '0' + g.gear
+            }
+            gears[c]?.let { want += it }
+        }
+        for (e in dashShown) if (e !in want) scene.remove(e)
+        for (e in want) if (!scene.hasEntity(e)) scene.addEntity(e)
+        dashShown.clear()
+        dashShown += want
     }
 
     override fun placeCamera() {
@@ -236,7 +354,14 @@ internal class MotoRideStage(
             Mat4.place(m, ex, ey, ez, h, sim.lean * 0.7f, -0.16f)
             camera.setModelMatrix(m)
             camera.setProjection(50.0 + 9.0 * kick, aspect, 0.05, 3000.0, Camera.Fov.VERTICAL)
+            // The mirrors show the road behind, from where they are.
+            shown.clear()
+            for ((mirror, e) in mirrors) {
+                tm.getWorldTransform(tm.getInstance(e), m3)
+                if (mirror.place(m3, camera, width, height)) shown += mirror.view
+            }
         } else {
+            shown.clear()
             val back = if (crashed) 6.5f + min(sim.crashAge, 2f) * 1.5f else 5.0f + min(sim.kmh, 200f) * 0.004f
             val up = if (crashed) 2.6f + min(sim.crashAge, 2f) * 0.6f else 2.0f
             val h = at(sim.s - back, sim.d * 0.85f)

@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -47,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.games.hd.Filament3D
@@ -102,6 +106,8 @@ import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.NumberStyle
 import com.akagames.app.theme.darkLook
 import com.akagames.app.theme.hudPanel
+import com.akagames.app.games.racer.drawKnock
+import com.akagames.app.sound.EngineAudio
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameHaptics
@@ -135,7 +141,7 @@ object MotoRushGame {
         "Steer with the two arrow buttons, or switch to TILT in the settings and lean the phone like the bike. The bike leans into the turn.",
         "You score all the time you ride, half as much again over 100 km/h. Pass a vehicle very closely above 80 km/h for a NEAR MISS bonus; several in a row build a combo worth up to five times as much.",
         "ENDLESS: one-way traffic, ride as far as you can. TWO-WAY: the left lanes are oncoming; riding there scores double, and near misses with oncoming traffic count double. TIME TRIAL: reach each checkpoint before the clock runs out.",
-        "Hitting a vehicle throws you off and ends the ride. Scraping the rail only slows you down.",
+        "You have three lives, the hearts under your score. Touching a vehicle costs one and slows you down, then the bike flashes for a moment while nothing can hit you. Losing the last life throws you off and ends the ride. Scraping the rail only slows you down.",
         "Every ride pays coins. Spend them in the garage on new bikes and on engine, brake and handling upgrades.",
         "The camera button switches between the view over your handlebars and the view from behind the bike.",
     )
@@ -538,6 +544,14 @@ private fun MotoRide(
                     with(renderer) { render(s, settings.view, System.nanoTime()) }
                 }
             }
+            // A red flash round the edges after a knock.
+            val sim0 = vm.sim
+            if (sim0 != null && hud.status == MotoStatus.Running && hud.hitAge < 0.6f) {
+                Canvas(Modifier.fillMaxSize()) {
+                    vm.frame.longValue
+                    drawKnock(sim0.hitAge)
+                }
+            }
             // The picture fills the screen to its edges; the buttons keep clear of the bars and the cutout.
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
@@ -594,6 +608,7 @@ private fun BoxScope.RideHud(
                 HudNumber("TIME", "${hud.timeLeft}s", if (hud.timeLeft <= 10) Color(0xFFF87171) else Gold)
             }
         }
+        Lives(hud, Modifier.padding(start = 6.dp, top = 4.dp))
     }
     // Middle: bonuses as they happen.
     Column(Modifier.align(Alignment.TopCenter).padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -601,6 +616,15 @@ private fun BoxScope.RideHud(
             Text(
                 hud.popup, color = Color(0xFFFDE047), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+        if (hud.status == MotoStatus.Running && hud.hitAge < 1.4f) {
+            val left = hud.lives
+            Text(
+                if (left == 1) "KNOCK! LAST LIFE" else "KNOCK! $left LIVES LEFT",
+                color = Color(0xFFFF6B6B), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Glass).padding(horizontal = 10.dp, vertical = 3.dp)
+                    .testTag("moto_knock"),
             )
         }
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -621,6 +645,30 @@ private fun BoxScope.RideHud(
             }
         }
         GlassIcon("Game settings", onSettings) { Icon(Icons.Filled.Settings, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+/** The lives left, as hearts: full for each one left, hollow for each lost. The newest loss pulses. */
+@Composable
+private fun Lives(hud: MotoHud, modifier: Modifier) {
+    val left = hud.lives.coerceAtLeast(0)
+    Row(
+        modifier.glass(Color.White.copy(alpha = 0.3f)).padding(horizontal = 10.dp, vertical = 4.dp)
+            .testTag("moto_lives")
+            .semantics { contentDescription = "Lives: $left of ${MotoSim.LIVES}" },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (k in 0 until MotoSim.LIVES) {
+            val full = k < left
+            val justLost = k == left && hud.hitAge < 0.8f && hud.status == MotoStatus.Running
+            val size = if (justLost) (16f + 8f * (1f - hud.hitAge / 0.8f)).dp else 16.dp
+            Icon(
+                if (full) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
+                tint = if (full) Color(0xFFFF4D5E) else Color.White.copy(alpha = if (justLost) 0.9f else 0.45f),
+                modifier = Modifier.size(size),
+            )
+        }
     }
 }
 
@@ -759,19 +807,43 @@ private fun MotoSoundEffects(hud: MotoHud, sound: GameSound, haptics: GameHaptic
         if (before.status == MotoStatus.Ready && hud.status == MotoStatus.Running) sound.play(Sfx.Wave)
         if (hud.popupId > before.popupId && hud.status == MotoStatus.Running) sound.play(if (hud.popup?.startsWith("CHECKPOINT") == true) Sfx.PowerUp else Sfx.CloseCall)
         if (hud.metres / 1000 > before.metres / 1000 && hud.status == MotoStatus.Running && hud.metres > 500) sound.play(Sfx.LevelUp)
+        if (hud.knocks > before.knocks && hud.status == MotoStatus.Running) { sound.play(Sfx.PlayerHit); haptics.tick() }
         if (hud.status == MotoStatus.Crashed && before.status != MotoStatus.Crashed) { sound.play(Sfx.Crash); haptics.tick() }
         if (hud.status == MotoStatus.TimeUp && before.status != MotoStatus.TimeUp) sound.play(Sfx.GameOver)
     }
 }
 
-/** The engine, revving through six gears while you ride. */
+/**
+ * The engine: made live for the bike you ride (a single's thump, a V-twin's lope, a four's howl,
+ * an electric whine), revving through its gears as you ride, with the wind rushing past at speed.
+ * Where the live engine can't play, a recorded loop stands in.
+ */
 @Composable
 private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
+    val sim = vm.sim
+    val bike = sim?.spec?.bike ?: Bike.Rookie
+    val live = remember(bike, sound.on) { if (sound.on) EngineAudio.start(bike.engine()) else null }
+    DisposableEffect(live) { onDispose { live?.release() } }
+    // Only while the app is in front: never idling on in the background.
+    val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val running = hud.status == MotoStatus.Running && shown
+    val idling = hud.status == MotoStatus.Ready && shown
+    if (live != null && sim != null) {
+        LaunchedEffect(sim, live, running, idling) {
+            live.active = running || idling
+            if (!running && !idling) return@LaunchedEffect
+            while (true) {
+                withFrameNanos { it }
+                val g = sim.gearbox
+                val wind = (sim.kmh / 260f).coerceIn(0f, 1f)
+                live.set(g.rpm, g.load, if (running) wind else 0f, sound.level * (if (running) 0.9f else 0.6f))
+            }
+        }
+        return
+    }
     val stream = remember { intArrayOf(0) }
-    val running = hud.status == MotoStatus.Running
     SideEffect {
         if (running) {
-            val sim = vm.sim
             val throttle = sim?.throttle == true
             val rate = MotoViewModel.engineRate(hud.kmh.toFloat(), (sim?.spec?.topSpeed ?: 40f) * 3.6f, throttle)
             val level = if (throttle) 0.85f else 0.5f

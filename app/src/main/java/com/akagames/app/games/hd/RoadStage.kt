@@ -970,7 +970,111 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
 
     // ---------------------------------------------------------------- pools
 
+    // ---------------------------------------------------------------- the highway's roadside
+
+    /** Each wind turbine's rotor and where it rests, found the first time it is placed. */
+    private val rotors = HashMap<Prop, Pair<Int, FloatArray>>()
+
+    /** Takes a copy of [name] and stands it at [s], [d], turned [turn] from the road. */
+    private fun stand(name: String, s: Float, d: Float, turn: Float, scale: Float = 1f): Prop? {
+        val prop = propPools[name]?.take() ?: return null
+        put(prop, s, d, turn, scale)
+        return prop
+    }
+
+    /**
+     * A highway's roadside beyond the shared slots: rows of trees further back, fences and hay in
+     * the fields, barns, wind turbines on the skyline, billboards, highway signs and street lights,
+     * and big red rocks out in the desert. All decided by the place and a hash of where they stand,
+     * so they are the same each time you pass.
+     */
+    protected fun highwayRoadside() {
+        val s0 = sp - propsBehind + 4f
+        val s1 = sp + RoadStage.FAR
+        val pi = PI.toFloat()
+        var k = floor(s0 / ROADSIDE_STEP).toInt()
+        while (k * ROADSIDE_STEP < s1) {
+            val s = k * ROADSIDE_STEP
+            val near = s < sp + ROADSIDE_NEAR
+            val scene = sceneryAt(s).slots
+            for (side in intArrayOf(-1, 1)) {
+                val h = MotoCourse.hash(k, 911 + side)
+                val r = h % 100
+                when (scene) {
+                    MotoScene.Countryside -> {
+                        // Fields fenced off in long runs, with hay bales here and there.
+                        if (near && MotoCourse.hash(k / 6, 313 + side) % 3 != 0) stand("fence", s, side * (rail + 2.3f), 0f)
+                        if (r < 7) stand("hay", s + 5f, side * (rail + 9f + (h shr 7) % 14), (h shr 3) % 628 / 100f)
+                        if (r in 7..8 && k % 3 == 0) stand("barn", s, side * (rail + 30f + (h shr 7) % 20), if (side < 0) pi / 2 else -pi / 2)
+                        if (r in 20..69) tree(s + 8f, side * (rail + 22f + (h shr 7) % 26), h, "pine_0", "tree_0", "pine_1", "tree_2", "bush_0", "bush_1")
+                    }
+                    MotoScene.Snow -> {
+                        if (r < 70) tree(s + 6f, side * (rail + 20f + (h shr 7) % 28), h, "snowpine_0", "snowpine_1")
+                    }
+                    MotoScene.Desert -> {
+                        if (r < 22 && k % 2 == 0) stand(if (h % 2 == 0) "redrock_0" else "redrock_1", s, side * (rail + 45f + (h shr 7) % 70), (h shr 3) % 628 / 100f, 3.5f + (h shr 5) % 30 / 10f)
+                        if (r in 40..47) stand(if (h % 2 == 0) "palm_0" else "palm_1", s + 4f, side * (rail + 6f + (h shr 7) % 6), (h shr 3) % 628 / 100f)
+                    }
+                    MotoScene.City -> Unit
+                }
+                // Street lights along the highway out of town, staggered side to side.
+                if (scene != MotoScene.City && near && (k + (if (side > 0) 0 else 2)) % 4 == 0) {
+                    stand("hlamp", s, side * (rail + 1.1f), if (side > 0) 0f else pi)
+                }
+            }
+            // Wind turbines on the skyline, in the country and the snow.
+            if ((scene == MotoScene.Countryside || scene == MotoScene.Snow) && k % 5 == 0) {
+                val h = MotoCourse.hash(k, 977)
+                if (h % 100 < 55) {
+                    val side = if (h % 2 == 0) -1 else 1
+                    stand("turbine", s, side * (90f + (h shr 7) % 120), 0f)?.let { spin(it, k) }
+                }
+            }
+            // A billboard every so often, angled towards you; signs at each kilometre and half.
+            if (k % 30 == 12) {
+                val h = MotoCourse.hash(k, 733)
+                val side = if (h % 2 == 0) -1 else 1
+                stand("billboard_${(k / 30) % 3}", s, side * (rail + 7f), side * 0.35f)
+            }
+            if (k % 50 == 25) stand("roadsign", s, rail + 2.6f, 0f)
+            if (k % 25 == 0) stand("limit", s, rail + 1.3f, 0f)
+            k++
+        }
+    }
+
+    /** One of [names] (chosen by [h]) at [s], [d], turned and sized by the hash. */
+    private fun tree(s: Float, d: Float, h: Int, vararg names: String) {
+        stand(names[(h shr 9) % names.size], s, d, (h shr 3) % 628 / 100f, 0.9f + (h shr 6) % 50 / 100f)
+    }
+
+    /** Turns a wind turbine's rotor, each at its own angle. */
+    private fun spin(prop: Prop, k: Int) {
+        val (rotor, rest) = rotors.getOrPut(prop) {
+            val inst = prop.shown.instance
+            val e = inst.entities.firstOrNull { inst.asset.getName(it) == "Rotor" } ?: return
+            val tm = engine.transformManager
+            e to tm.getTransform(tm.getInstance(e), FloatArray(16))
+        }
+        Mat4.spinZ(m2, clock * 1.3f + k * 0.7f)
+        Mat4.multiply(m3, rest, m2)
+        val tm = engine.transformManager
+        tm.setTransform(tm.getInstance(rotor), m3)
+    }
+
     companion object {
+        /** The roadside's extra things stand on a grid of this many metres. */
+        const val ROADSIDE_STEP = 20f
+        /** Fences and street lights are only placed this far ahead: beyond, they are lost in the haze. */
+        const val ROADSIDE_NEAR = 300f
+
+        /** The props [highwayRoadside] stands, and how many of each. */
+        val HIGHWAY_PROPS = listOf(
+            "turbine" to 8, "billboard_0" to 2, "billboard_1" to 2, "billboard_2" to 2, "fence" to 30, "hay" to 8,
+            "barn" to 3, "roadsign" to 2, "limit" to 2, "hlamp" to 18,
+            // More of the shared trees and rocks, for the rows further back.
+            "pine_0" to 18, "pine_1" to 18, "tree_0" to 18, "tree_2" to 16, "bush_0" to 16, "bush_1" to 16,
+            "snowpine_0" to 34, "snowpine_1" to 34, "redrock_0" to 16, "redrock_1" to 16, "palm_0" to 8, "palm_1" to 8,
+        )
         private const val MAX_SAMPLES = 260
         const val BEHIND = 30f
         const val FAR = 420f
