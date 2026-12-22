@@ -78,6 +78,10 @@ data class MotoHud(
     val coins: Int = 0,
     val newBest: Boolean = false,
     val overFor: Float = 0f,
+    val lives: Int = MotoSim.LIVES,
+    val knocks: Int = 0,
+    /** Seconds since the last knock, in tenths. */
+    val hitAge: Float = 99f,
 )
 
 /**
@@ -238,6 +242,9 @@ class MotoViewModel(
             coins = if (s.isOver) coinsEarned else 0,
             newBest = newBest,
             overFor = if (s.isOver) (s.crashAge * 4f).toInt() / 4f else 0f,
+            lives = s.lives,
+            knocks = s.knocks,
+            hitAge = if (s.hitAge < 3f) (s.hitAge * 10f).toInt() / 10f else 99f,
         )
     }
 

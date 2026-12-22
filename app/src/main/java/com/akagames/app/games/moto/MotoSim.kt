@@ -49,6 +49,10 @@ class MotoCar(
     var braking = false
     /** Counted once it is behind you. */
     var passed = false
+    /** True once you have knocked into it: it costs a life only once, and you ride through it. */
+    var hit = false
+    /** Added to its cruising speed, m/s: drivers in a line of traffic that closes the road spread out. */
+    var hurry = 0f
 }
 
 /** Points floating up after a near miss. */
@@ -116,6 +120,18 @@ class MotoSim(
         private set
     val nextCheckpoint get() = (checkpoints + 1) * CHECKPOINT_EVERY
 
+    /** Lives left: each knock costs one, and the last ends the ride. */
+    var lives = LIVES
+        private set
+    /** Seconds since the last knock. */
+    var hitAge = 99f
+        private set
+    /** Knocks taken this ride, for the screen's sounds and banner. */
+    var knocks = 0
+        private set
+    /** True for a moment after a knock, while nothing can hit you. */
+    val shielded get() = !isOver && hitAge < SAFE_SECONDS
+
     /** Seconds since the crash, the vehicle you hit, and how far you slid sideways. */
     var crashAge = 0f
         private set
@@ -174,6 +190,7 @@ class MotoSim(
         }
         if (status != MotoStatus.Running) return
         time += dt
+        hitAge += dt
 
         // Speed: the throttle pulls hard at first and fades towards the top speed.
         val top = spec.topSpeed
@@ -228,11 +245,26 @@ class MotoSim(
                 popups += MotoPopup(if (combo > 1) "NEAR MISS +$bonus  x$combo" else "NEAR MISS +$bonus", c.d)
             }
         }
-        val hit = cars.firstOrNull { c ->
-            abs(c.s - s) < c.kind.length / 2 + BIKE_HALF_LENGTH - 0.15f &&
+        // A knock costs a life, slows you and bumps you off the vehicle, then leaves you a moment to
+        // get clear (anything you touch meanwhile you ride through). The last life ends the ride.
+        val touching = cars.filter { c ->
+            !c.hit && abs(c.s - s) < c.kind.length / 2 + BIKE_HALF_LENGTH - 0.15f &&
                 abs(c.d - d) < c.kind.width / 2 + BIKE_HALF_WIDTH - 0.08f
         }
-        if (hit != null) {
+        touching.forEach { it.hit = true }
+        val hit = touching.firstOrNull()?.takeIf { hitAge >= SAFE_SECONDS }
+        if (hit != null && lives > 1) {
+            lives--
+            knocks++
+            hitAge = 0f
+            speed *= KNOCK_SLOWDOWN
+            sideSpeed = if (d >= hit.d) 3f else -3f
+            combo = 0
+            comboTime = 0f
+        } else if (hit != null) {
+            lives = 0
+            knocks++
+            hitAge = 0f
             status = MotoStatus.Crashed
             crashedInto = hit
             throttle = false; brake = false; steer = 0f
@@ -260,7 +292,7 @@ class MotoSim(
         val km = this.km
         for (c in cars) {
             // Keep a gap behind whatever is ahead in the same lane.
-            var want = c.cruise
+            var want = (c.cruise + c.hurry).coerceIn(MIN_TRAFFIC, MAX_TRAFFIC)
             for (o in cars) {
                 if (o === c || o.oncoming != c.oncoming) continue
                 if (o.lane != c.lane && o.targetLane != c.lane) continue
@@ -286,13 +318,24 @@ class MotoSim(
                 }
             }
         }
+        // A line of traffic that has closed the road spreads out again where it is least tight: those
+        // in front of the widest gap speed up a little and those behind it ease off.
+        for (w in walls()) {
+            var split = 1
+            for (k in 2 until w.size) if (w[k - 1].s - w[k].s > w[split - 1].s - w[split].s) split = k
+            for ((k, c) in w.withIndex()) {
+                c.hurry = if (k < split) min(c.hurry + WALL_EASE * dt, WALL_SPREAD) else max(c.hurry - WALL_EASE * dt, -WALL_SPREAD)
+            }
+        }
         // From the second kilometre some drivers change lane, blinking first. Never right beside you.
         if (km > 1f && status == MotoStatus.Running) {
             for (c in cars) {
                 if (c.oncoming || c.targetLane >= 0 || c.s < s + 35f) continue
                 if (random.nextFloat() > dt * 0.18f * (1f + km * 0.25f).coerceAtMost(2.5f)) continue
                 val options = listOf(c.lane - 1, c.lane + 1).filter { l ->
-                    l in sameDirectionLanes() && cars.none { o -> o !== c && (o.lane == l || o.targetLane == l) && abs(o.s - c.s) < 16f }
+                    l in sameDirectionLanes() && cars.none { o -> o !== c && (o.lane == l || o.targetLane == l) && abs(o.s - c.s) < 16f } &&
+                        // Never a move that would close the road.
+                        c.targetLane.let { was -> c.targetLane = l; val closes = wall(c) != null; c.targetLane = was; !closes }
                 }
                 if (options.isNotEmpty()) {
                     c.targetLane = options[random.nextInt(options.size)]
@@ -304,18 +347,54 @@ class MotoSim(
 
     private fun sameDirectionLanes() = if (mode == MotoMode.TwoWay) 2 until LANES else 0 until LANES
 
+    /**
+     * A wall of traffic ahead: vehicles going your way, each too close to one in the next lane to
+     * ride between them comfortably, linked right across every lane you could pass in. Returns its
+     * vehicles, front first, or null. Vehicles you have knocked into, or that are behind you, don't
+     * count. With [through], only a wall that vehicle is part of.
+     */
+    fun wall(through: MotoCar? = null): List<MotoCar>? = walls(through).firstOrNull()
+
+    private fun walls(through: MotoCar? = null): List<List<MotoCar>> {
+        val lanes = sameDirectionLanes()
+        val ahead = cars.filter { !it.oncoming && !it.hit && it.s + it.kind.length / 2 > s - BIKE_HALF_LENGTH }
+        if (ahead.size < lanes.count()) return emptyList()
+        fun touches(a: MotoCar, la: Int, b: MotoCar) =
+            abs(la - b.lane) <= 1 || (b.targetLane >= 0 && abs(la - b.targetLane) <= 1)
+        fun linked(a: MotoCar, b: MotoCar) =
+            abs(a.s - b.s) - (a.kind.length + b.kind.length) / 2 < SLIP_GAP &&
+                (touches(a, a.lane, b) || (a.targetLane >= 0 && touches(a, a.targetLane, b)))
+        val seen = BooleanArray(ahead.size)
+        val found = ArrayList<List<MotoCar>>()
+        for (start in ahead.indices) {
+            if (seen[start] || (through != null && ahead[start] !== through)) continue
+            val group = mutableListOf(start)
+            seen[start] = true
+            var i = 0
+            while (i < group.size) {
+                val a = ahead[group[i++]]
+                for (j in ahead.indices) if (!seen[j] && linked(a, ahead[j])) {
+                    seen[j] = true
+                    group += j
+                }
+            }
+            val covered = HashSet<Int>()
+            for (k in group) ahead[k].let { covered += it.lane; if (it.targetLane >= 0) covered += it.targetLane }
+            // One vehicle alone, even across two lanes, leaves room to ride by.
+            if (group.size > 1 && lanes.all { it in covered }) found += group.map { ahead[it] }.sortedByDescending { it.s }
+        }
+        return found
+    }
+
     /** A row of one or two vehicles, never closing every lane. */
     private fun spawnRow() {
         val km = nextRow / 1000f
-        val count = if (random.nextFloat() < (0.3f + km * 0.06f).coerceAtMost(0.6f)) 2 else 1
+        val count = if (random.nextFloat() < pairChance(km)) 2 else 1
         val row = HashSet<Int>()
         for (lane in (0 until LANES).shuffled(random)) {
             if (row.size >= count) break
             if ((lastRow + row + lane).size >= LANES) continue
             if (cars.any { (it.lane == lane || it.targetLane == lane) && abs(it.s - nextRow) < 18f }) continue
-            row += lane
-        }
-        for (lane in row) {
             val oncoming = mode == MotoMode.TwoWay && lane < 2
             val kind = when (random.nextInt(20)) {
                 in 0..3 -> MotoVehicle.Hatch
@@ -328,7 +407,17 @@ class MotoSim(
             }
             val big = kind == MotoVehicle.Lorry || kind == MotoVehicle.Bus
             val cruise = (if (big) 15f else 17.5f) + random.nextFloat() * (if (big) 5f else 9f)
-            cars += MotoCar(nextId++, kind, lane, nextRow, laneCenter(lane), cruise, cruise, oncoming, random.nextInt(1000))
+            val car = MotoCar(nextId, kind, lane, nextRow, laneCenter(lane), cruise, cruise, oncoming, random.nextInt(1000))
+            // Never one that would close the road with the traffic already there.
+            if (!oncoming) {
+                cars += car
+                val closes = wall(car) != null
+                cars.remove(car)
+                if (closes) continue
+            }
+            nextId++
+            row += lane
+            cars += car
         }
         if (row.isNotEmpty()) lastRow = row
         nextRow += rowSpacing(km) * (0.7f + random.nextFloat() * 0.6f)
@@ -345,6 +434,11 @@ class MotoSim(
     internal fun clearRoad(metres: Float = 100_000f) {
         cars.clear()
         nextRow = s + metres
+    }
+
+    /** For tests: sets the lives left. */
+    internal fun setLives(n: Int) {
+        lives = n
     }
 
     /** For tests: sets the time trial's clock. */
@@ -387,7 +481,25 @@ class MotoSim(
         fun laneOf(d: Float) = floor((d + ROAD_HALF) / LANE).toInt().coerceIn(0, LANES - 1)
 
         /** Metres between rows of traffic: closer together the further you ride. */
-        fun rowSpacing(km: Float) = (62f - km * 6f).coerceAtLeast(26f)
+        fun rowSpacing(km: Float) = (85f - km * 6f).coerceAtLeast(40f)
+
+        /** The chance a row of traffic has two vehicles rather than one, rising slowly with the kilometres. */
+        fun pairChance(km: Float) = (0.15f + km * 0.04f).coerceAtMost(0.4f)
+
+        /** Lives at the start of a ride, and how long after a knock nothing can hit you. */
+        const val LIVES = 3
+        const val SAFE_SECONDS = 2.2f
+        /** A knock leaves you at this share of your speed. */
+        const val KNOCK_SLOWDOWN = 0.6f
+
+        /** The gap, front to back, between vehicles in neighbouring lanes that you can comfortably ride through, metres. */
+        const val SLIP_GAP = 10f
+        /** Traffic in a line that closes the road spreads out by up to this much, m/s, changing by WALL_EASE a second. */
+        const val WALL_SPREAD = 8f
+        const val WALL_EASE = 10f
+        /** The slowest and fastest the traffic goes, m/s. */
+        const val MIN_TRAFFIC = 10f
+        const val MAX_TRAFFIC = 34f
 
         /** Seconds added at each checkpoint: a little less each time. */
         fun checkpointTime(n: Int) = (40f - n * 2f).coerceAtLeast(26f)

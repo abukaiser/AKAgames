@@ -110,6 +110,7 @@ class MotoLookTest {
     fun aCrash() {
         val sim = ride(MotoMode.Endless, MotoScene.Countryside, Bike.Raptor)
         sim.clearRoad()
+        sim.setLives(1)
         sim.place(MotoVehicle.Saloon, 2, sim.s + 3f, 5f)
         sim.advance(0.3f)
         assertTrue(sim.status == MotoStatus.Crashed)

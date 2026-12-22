@@ -146,7 +146,7 @@ object HighwayDashGame {
         "In town, turn the wheel with your finger, hold GAS and BRAKE, and tap the lever for reverse. Missions open one after another; each gives up to three stars.",
         "On the highway: press Start and drive. The game turns your phone sideways: steer with the arrows on the left (or drag on the road), and use the pedals on the right.",
         "The car speeds up by itself. Hold GAS to go even faster for more points, and hold BRAKE to slow right down when the road gets tight.",
-        "Weave through the traffic. You have five lives (the hearts under the score): each knock costs one and slows you down, then the car flashes for a moment while nothing can hit it. Lose the fifth and the run is over.",
+        "Weave through the traffic. You have three lives (the hearts under the score): each knock costs one and slows you down, then the car flashes for a moment while nothing can hit it. Lose the third and the run is over.",
         "You score all the time you drive, and more the faster you go. Pass a vehicle very closely for a close-pass bonus; several in a row build a combo worth up to five times as much.",
         "Your top speed keeps rising, and the traffic gets busier the further you drive. From the second kilometre drivers change lane, blinking first.",
         "On the TWO-WAY road the left lanes are oncoming traffic: driving there and passing oncoming cars scores double.",
