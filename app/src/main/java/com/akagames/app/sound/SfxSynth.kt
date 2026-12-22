@@ -57,6 +57,12 @@ enum class Sfx(val gain: Float) {
     Bump(0.8f),
     Clunk(0.55f),
     Chime(0.45f),
+
+    // The horn button: each vehicle sounds its own.
+    HornHigh(0.5f),
+    HornDeep(0.55f),
+    HornBike(0.5f),
+    HornScooter(0.45f),
 }
 
 /**
@@ -162,6 +168,30 @@ object SfxSynth {
         }
         val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
         return FloatArray(n) { out[it] / peak }
+    }
+
+    /**
+     * A horn: each of [notes] a buzzing reed (a stack of harmonics, the upper ones softer by
+     * [bright]), sounding together from [at] for [seconds], with a quick swell and release.
+     */
+    private fun horn(b: Buffer, at: Float, notes: List<Float>, seconds: Float, bright: Float, volume: Float = 1f) {
+        val n = (seconds * RATE).toInt()
+        val out = FloatArray(n)
+        for (f in notes) {
+            for (k in 1..9) {
+                val amp = 1f / k.toFloat().pow(bright)
+                for (i in 0 until n) {
+                    val t = i.toFloat() / RATE
+                    out[i] += sin(2 * PI * f * k * t + k * 0.7f).toFloat() * amp
+                }
+            }
+        }
+        for (i in 0 until n) {
+            val t = i.toFloat() / RATE
+            val env = (t / 0.015f).coerceAtMost(1f) * ((seconds - t) / 0.04f).coerceIn(0f, 1f)
+            out[i] = kotlin.math.tanh(out[i] * 0.5f) * env
+        }
+        b.add(at, out, volume)
     }
 
     /** Broken glass: a shower of tiny bright pings, thinning out. */
@@ -435,11 +465,31 @@ object SfxSynth {
                 b.add(0f, noise(0.03f, 0.6f, 80f, random), 0.4f)
             }
             Sfx.Horn -> {
-                // A car's horn, two notes a third apart, its buzz softened, blown as you cut by.
+                // An everyday car's horn: two notes a third apart.
                 b = Buffer(0.55f)
-                for (f in listOf(415f, 523f)) {
-                    for (k in 1..6) b.add(0f, tone(f * k, f * k * 0.985f, 0.5f, decay = 0.6f + k * 0.7f, attack = 0.02f), 0.5f / k)
-                }
+                horn(b, 0f, listOf(415f, 523f), 0.5f, 1.3f)
+            }
+            Sfx.HornHigh -> {
+                // A sports car's bright, high pair.
+                b = Buffer(0.5f)
+                horn(b, 0f, listOf(554f, 698f), 0.45f, 1.0f)
+            }
+            Sfx.HornDeep -> {
+                // A big car's or van's deep, brassy blast.
+                b = Buffer(0.65f)
+                horn(b, 0f, listOf(277f, 349f, 415f), 0.6f, 0.9f)
+            }
+            Sfx.HornBike -> {
+                // A motorbike's single buzzy horn, beeped twice.
+                b = Buffer(0.5f)
+                horn(b, 0f, listOf(440f), 0.17f, 0.8f)
+                horn(b, 0.24f, listOf(440f), 0.22f, 0.8f)
+            }
+            Sfx.HornScooter -> {
+                // A scooter's thin, high meep-meep.
+                b = Buffer(0.45f)
+                horn(b, 0f, listOf(740f), 0.14f, 1.4f)
+                horn(b, 0.2f, listOf(740f), 0.2f, 1.4f)
             }
             Sfx.Skid -> {
                 // Tyres squealing under hard braking: a narrow screech that wavers, over a hiss.

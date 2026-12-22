@@ -3,6 +3,7 @@
 - Moto Rush: real sound effects instead of the old game beeps: cars whooshing past, drivers sounding their horns as you cut by, tyres squealing when you brake hard at speed, a body-panel thud when you clip a car, a full crash of metal and glass scraping down the road, the gearbox's clunk as you set off and a dashboard chime at each checkpoint and every kilometre.
 - Highway Dash: a real cockpit. You see your hands on a round three-spoke steering wheel, turning with it, and a hooded binnacle with round rev and speed dials and two small gauges, a centre console with air vents, a radio and the hazard switch, round side vents, thick windscreen pillars and the door and rear-view mirrors.
 - Highway Dash: the crash and the near-miss whoosh sound real too.
+- A horn for every car and bike: tap the round horn button (above the steering arrows, or beside the gear lever in City Missions). Each sounds its own: a sports car's bright pair of notes, an everyday car's two-tone, a deep blast from the Muscle car, the van, the pickup and the Phantom, a motorbike's beep-beep and a scooter's high meep.
 
 ## 1.1.62
 - Highway Dash: a real engine sound. Each car now sounds like its own engine, made live as you drive: the Coupe's wailing flat six, the Muscle car's burbling V8 and the Rally car's rasping turbo four. It changes up through six gears as you speed up and blips down when you brake, with the wind roaring past at speed.

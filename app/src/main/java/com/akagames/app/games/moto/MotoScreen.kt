@@ -115,6 +115,9 @@ import com.akagames.app.ui.GamePanelColors
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.GameSettingsDialog
 import com.akagames.app.ui.GameSound
+import com.akagames.app.games.racer.HornButton
+import com.akagames.app.games.racer.LocalHorn
+import com.akagames.app.games.racer.horn
 import com.akagames.app.ui.ImmersiveMode
 import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.SettingChoiceRow
@@ -238,19 +241,22 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
     ) { _ ->
         val controls = controlsRef
         if (riding) {
-            MotoRide(
-                vm = vm,
-                hud = hud,
-                settings = settings,
-                accent = accent,
-                tilt = tilt,
-                onBack = { controls?.requestLeave?.invoke() },
-                onAskRestart = { controls?.requestRestart?.invoke() },
-                onHelp = { controls?.showHelp?.invoke() },
-                onSettings = { vm.pause(); showSettings = true },
-                onCamera = { save(MotoSettings.VIEW, (if (settings.view == MotoView.Rider) MotoView.Chase else MotoView.Rider).name) },
-                onMenu = { leaveRide() },
-            )
+            // The horn button sounds this bike's own horn.
+            CompositionLocalProvider(LocalHorn provides { vm.sim?.spec?.bike?.let { sound.play(it.horn()) } }) {
+                MotoRide(
+                    vm = vm,
+                    hud = hud,
+                    settings = settings,
+                    accent = accent,
+                    tilt = tilt,
+                    onBack = { controls?.requestLeave?.invoke() },
+                    onAskRestart = { controls?.requestRestart?.invoke() },
+                    onHelp = { controls?.showHelp?.invoke() },
+                    onSettings = { vm.pause(); showSettings = true },
+                    onCamera = { save(MotoSettings.VIEW, (if (settings.view == MotoView.Rider) MotoView.Chase else MotoView.Rider).name) },
+                    onMenu = { leaveRide() },
+                )
+            }
         } else {
             MotoHub(
                 vm = vm,
@@ -557,6 +563,7 @@ private fun MotoRide(
                 RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
                 if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
                     if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+                    HornButton(Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = if (tilt) 14.dp else 104.dp))
                     Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                         var brake by remember { mutableStateOf(false) }
                         var gas by remember { mutableStateOf(false) }
