@@ -21,17 +21,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -65,16 +70,24 @@ object GamePanelColors {
     val Green = listOf(Color(0xFF2FB463), Color(0xFF22924E))
 }
 
+/** Whether the rows are inside a compact [GameSettingsDialog]: smaller text and less space between them. */
+private val LocalCompactRows = staticCompositionLocalOf { false }
+
 /**
  * The in-game settings popup: a gold "Settings" title, the game's rows and a Done button.
- * Opening it should pause timed games.
+ * Opening it should pause timed games. [compact] fits more on the screen, for games with many settings.
  */
 @Composable
-fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", content: @Composable ColumnScope.() -> Unit) {
+fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // Like the game tables, the popup caps very large font sizes so choices stay whole.
         val d = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
+        CompositionLocalProvider(
+            LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(if (compact) 1.15f else 1.3f)),
+            LocalCompactRows provides compact,
+            // The theme's text style has tall lines, which spread out small text.
+            LocalTextStyle provides if (compact) LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified) else LocalTextStyle.current,
+        ) {
         // Flat keeps the original card-room panel; the other interface styles draw it in their own way.
         val look = darkLook()
         val flat = look.style == InterfaceStyle.Flat
@@ -104,14 +117,14 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
                 Text(
                     title,
                     color = Color.White,
-                    fontSize = 22.sp,
+                    fontSize = if (compact) 19.sp else 22.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 10.dp).semantics { heading() },
+                    modifier = (if (compact) Modifier.padding(vertical = 8.dp) else Modifier.padding(top = 14.dp, bottom = 10.dp)).semantics { heading() },
                 )
                 Box(Modifier.fillMaxWidth().height(1.dp).background(GamePanelColors.Edge))
                 Column(
                     Modifier
-                        .padding(12.dp)
+                        .padding(if (compact) 8.dp else 12.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(GamePanelColors.Inset.copy(alpha = 0.7f)),
@@ -137,9 +150,10 @@ fun GameSettingsDialog(onDismiss: () -> Unit, title: String = "Settings", conten
 
 @Composable
 private fun RowLabel(label: String, note: String?, modifier: Modifier = Modifier) {
+    val compact = LocalCompactRows.current
     Column(modifier) {
-        Text(label, fontSize = 16.sp, lineHeight = 21.sp, color = Color.White.copy(alpha = 0.92f))
-        if (note != null) Text(note, fontSize = 12.sp, lineHeight = 16.sp, color = Color.White.copy(alpha = 0.6f))
+        Text(label, fontSize = if (compact) 14.sp else 16.sp, lineHeight = if (compact) 18.sp else 21.sp, color = Color.White.copy(alpha = 0.92f))
+        if (note != null) Text(note, fontSize = if (compact) 11.sp else 12.sp, lineHeight = if (compact) 14.sp else 16.sp, color = Color.White.copy(alpha = 0.6f))
     }
 }
 
@@ -150,6 +164,7 @@ private fun RowLabel(label: String, note: String?, modifier: Modifier = Modifier
 @Composable
 fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, stacked: Boolean = false) {
     val wide = options.size > 2 || stacked
+    val compact = LocalCompactRows.current
     val pill = @Composable { modifier: Modifier ->
         Row(
             modifier
@@ -166,7 +181,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                     Modifier
                         // Three or more choices share the full width equally.
                         .weight(1f, fill = wide)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = if (compact) 34.dp else 40.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             if (on) Brush.verticalGradient(listOf(GamePanelColors.Gold, GamePanelColors.Gold))
@@ -174,15 +189,21 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
                         )
                         .selectable(selected = on, role = Role.RadioButton) { onSelect(i) }
                         .semantics { contentDescription = "$label: $option" }
-                        .padding(horizontal = if (wide) 6.dp else 14.dp, vertical = 8.dp),
+                        .padding(horizontal = if (wide) 4.dp else if (compact) 12.dp else 14.dp, vertical = if (compact) 5.dp else 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    // A name too long for its share of the row gets smaller rather than cut off.
+                    val size = if (compact) 13.sp else 14.sp
+                    BasicText(
                         option,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        style = LocalTextStyle.current.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = size,
+                            color = if (on) GamePanelColors.Ink else Color.White.copy(alpha = 0.8f),
+                        ),
                         maxLines = 1,
-                        color = if (on) GamePanelColors.Ink else Color.White.copy(alpha = 0.8f),
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size, stepSize = 0.5.sp),
                     )
                 }
             }
@@ -196,7 +217,7 @@ fun SettingChoiceRow(label: String, options: List<String>, selected: Int, onSele
             }
         } else {
             RowLabel(label, note)
-            pill(Modifier.padding(top = 8.dp).fillMaxWidth())
+            pill(Modifier.padding(top = if (compact) 4.dp else 8.dp).fillMaxWidth())
         }
     }
 }
@@ -230,12 +251,12 @@ fun SettingLinkRow(label: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (LocalCompactRows.current) 48.dp else 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 16.sp, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
+        Text(label, fontSize = if (LocalCompactRows.current) 14.sp else 16.sp, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
     }
     SettingDivider()
@@ -245,7 +266,7 @@ fun SettingLinkRow(label: String, onClick: () -> Unit) {
 @Composable
 fun SettingSection(title: String) {
     Box(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (LocalCompactRows.current) 10.dp else 14.dp, bottom = 4.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(title.uppercase(), color = Color.White.copy(alpha = 0.55f), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 1.2.sp, modifier = Modifier.semantics { heading() })
@@ -254,7 +275,7 @@ fun SettingSection(title: String) {
 
 @Composable
 private fun SettingRowFrame(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), content = content)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (LocalCompactRows.current) 5.dp else 10.dp), content = content)
     SettingDivider()
 }
 

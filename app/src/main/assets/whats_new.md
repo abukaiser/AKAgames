@@ -1,3 +1,7 @@
+## 1.1.69
+- Hazari: the settings are more compact, so more fits on the screen, above all in Group priority.
+- In every game's settings, choice names that were cut off on phones with large text, such as Normal and Counter-clockwise, now shrink to fit.
+
 ## 1.1.68
 - Hazari: choose which groups beat which. Settings › Group priority puts Troy, Colour Run, Run, Colour, Pair and Indi in any order, from your next new match.
 - Hazari: the order decides who wins each round, and the computer players, Auto and Hint follow it. With friends, everyone plays by the host's order, and every phone needs this version.
