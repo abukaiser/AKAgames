@@ -8,8 +8,12 @@ package com.akagames.app.sound
 object HornDuck {
     @Volatile var sounding = false
 
-    /** What the engine's volume is multiplied by just now. */
+    /** What a bike's engine volume is multiplied by just now. */
     fun engine(): Float = if (sounding) ENGINE_UNDER_HORN else 1f
 
+    /** And a car's: a car engine fills more of the sound a phone can play, so it drops further. */
+    fun carEngine(): Float = if (sounding) CAR_ENGINE_UNDER_HORN else 1f
+
     const val ENGINE_UNDER_HORN = 0.35f
+    const val CAR_ENGINE_UNDER_HORN = 0.22f
 }

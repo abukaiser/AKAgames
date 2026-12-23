@@ -65,4 +65,29 @@ class HornTest {
             HornDuck.sounding = false
         }
     }
+
+    @Test
+    fun carHornsCarryOnAPhoneSpeakerAsWellAsTheBikes() {
+        // A phone's small speaker plays little below about 700 Hz: what's left above it is what is heard.
+        fun heard(sfx: Sfx): Float {
+            var x = SfxSynth.render(sfx)
+            repeat(2) {
+                var low = 0f
+                val k = 1f - kotlin.math.exp(-2f * Math.PI.toFloat() * 700f / SfxSynth.RATE)
+                x = FloatArray(x.size) { i -> low += (x[i] - low) * k; x[i] - low }
+            }
+            return kotlin.math.sqrt(x.map { it * it }.average().toFloat())
+        }
+        val bike = heard(Sfx.HornBikeHold)
+        for (h in listOf(Sfx.HornHold, Sfx.HornHighHold, Sfx.HornDeepHold, Sfx.Horn, Sfx.HornHigh, Sfx.HornDeep)) {
+            assertTrue("$h ${heard(h)} vs bike $bike", heard(h) >= bike)
+        }
+        // And the engine under it drops further in a car than on a bike.
+        HornDuck.sounding = true
+        try {
+            assertTrue(HornDuck.carEngine() < HornDuck.engine())
+        } finally {
+            HornDuck.sounding = false
+        }
+    }
 }

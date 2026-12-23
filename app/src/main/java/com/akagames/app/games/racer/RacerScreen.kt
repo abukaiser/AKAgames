@@ -322,7 +322,7 @@ private fun EngineSound(game: RacerState, sound: GameSound, car: RacerCar) {
     SideEffect {
         if (running) {
             val rate = engineRate(game.speed, game.gas)
-            val level = (if (game.gas) 0.9f else 0.55f) * HornDuck.engine()
+            val level = (if (game.gas) 0.9f else 0.55f) * HornDuck.carEngine()
             if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
             else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
         } else if (stream[0] != 0) {
