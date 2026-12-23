@@ -34,7 +34,7 @@ object HazariSave {
     private fun deal(d: HazariDealResult) =
         "${d.deal}#${SavedGame.ints(d.points)}#${SavedGame.ints(d.roundWinners)}#${SavedGame.ints(d.roundPoints)}#${SavedGame.ints(d.winningCodes)}"
 
-    private fun deal(text: String): HazariDealResult? {
+    private fun deal(text: String, rules: HazariRuleSet): HazariDealResult? {
         val p = text.split('#')
         if (p.size != 5) return null
         return HazariDealResult(
@@ -42,7 +42,7 @@ object HazariSave {
             points = SavedGame.ints(p[1])?.takeIf { it.size == 4 } ?: return null,
             roundWinners = SavedGame.ints(p[2])?.takeIf { it.size == 4 } ?: return null,
             roundPoints = SavedGame.ints(p[3])?.takeIf { it.size == 4 } ?: return null,
-            winningCodes = SavedGame.ints(p[4])?.takeIf { it.size == 4 }?.map(HazariStrength::upgrade) ?: return null,
+            winningCodes = SavedGame.ints(p[4])?.takeIf { it.size == 4 }?.map { HazariStrength.upgrade(it, rules) } ?: return null,
         )
     }
 
@@ -88,7 +88,8 @@ object HazariSave {
                 )
             }
         } ?: return null
-        val deals = v["deals"]?.let { d -> if (d.isEmpty()) emptyList() else d.split('/').map { deal(it) ?: return null } } ?: return null
+        val rules = HazariRuleSet.decode(v["rules"])
+        val deals = v["deals"]?.let { d -> if (d.isEmpty()) emptyList() else d.split('/').map { deal(it, rules) ?: return null } } ?: return null
         val state = HazariState(
             target = v["target"]?.toIntOrNull()?.takeIf { it > 0 } ?: return null,
             phase = HazariPhase.entries.firstOrNull { it.name == v["phase"] } ?: return null,
@@ -108,7 +109,7 @@ object HazariSave {
             deals = deals,
             arrangeSeconds = v["secs"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
             elapsedMs = v["elapsed"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
-            rules = HazariRuleSet.decode(v["rules"]),
+            rules = rules,
             opener = v["opener"]?.toIntOrNull()?.takeIf { it in -1..3 } ?: -1,
         )
         if (full && !consistent(state)) return null

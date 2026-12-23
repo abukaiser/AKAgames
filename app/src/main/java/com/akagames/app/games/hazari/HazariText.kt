@@ -185,9 +185,6 @@ class HazariText(lang: HazariLanguage) {
     val aceRun = t("A-2-3 run", "A-2-3 রান")
     val aceHigh = t("Second highest", "দ্বিতীয় সর্বোচ্চ")
     val aceLow = t("Lowest", "সবচেয়ে নিচে")
-    val pairOrColour = t("Pair or Colour", "পেয়ার না কালার")
-    val colourWins = t("Colour wins", "কালার জেতে")
-    val pairWins = t("Pair wins", "পেয়ার জেতে")
     val groupOrder = t("Group order", "গ্রুপের ক্রম")
     val strongestFirst = t("Strongest first", "শক্তিশালী আগে")
     val anyOrder = t("Any order", "যেকোনো ক্রম")
@@ -198,6 +195,24 @@ class HazariText(lang: HazariLanguage) {
     val counterClockwise = t("Counter-clockwise", "ঘড়ির উল্টো দিকে")
     val clockwise = t("Clockwise", "ঘড়ির দিকে")
     val standardRules = t("Back to standard rules", "সাধারণ নিয়মে ফিরুন")
+    val groupPriority = t("Group priority", "গ্রুপের অগ্রাধিকার")
+    val groupPriorityNote = t(
+        "Number 1 beats all the others. Use the arrows to move a group up or down. Applies from your next new match.",
+        "১ নম্বর বাকি সবাইকে হারায়। তীর চেপে গ্রুপ উপরে বা নিচে নিন। পরের নতুন ম্যাচ থেকে চালু হবে।",
+    )
+    val standardOrder = t("Back to the standard order", "সাধারণ ক্রমে ফিরুন")
+    fun moveUp(combo: String) = t("Move $combo up", "$combo উপরে নিন")
+    fun moveDown(combo: String) = t("Move $combo down", "$combo নিচে নিন")
+
+    /** What each combination is, in a few words. */
+    fun comboNote(c: HazariCombo) = when (c) {
+        HazariCombo.Troy -> t("Three of the same rank", "একই মানের তিনটি")
+        HazariCombo.ColourRun -> t("Three in a row, same suit", "একই রঙের পরপর তিনটি")
+        HazariCombo.Run -> t("Three in a row", "পরপর তিনটি")
+        HazariCombo.Colour -> t("Three of the same suit", "একই রঙের তিনটি")
+        HazariCombo.Pair -> t("Two of the same rank", "একই মানের দুটি")
+        HazariCombo.Indi -> t("Anything else", "অন্য যেকোনো তাস")
+    }
     val standardRulesShort = t("Standard rules", "সাধারণ নিয়ম")
 
     /** The rules that differ from the standard game, for a room's lobby. */
@@ -206,7 +221,7 @@ class HazariText(lang: HazariLanguage) {
         val parts = buildList {
             if (r.firstWinsTie) add("$tieRule: $tieFirst")
             if (r.lowAceRun) add("$aceRun: $aceLow")
-            if (r.pairOverColour) add(pairWins)
+            if (r.order != HazariRuleSet.STANDARD_ORDER) add("$groupPriority: " + r.order.joinToString(" > ") { comboLabel(it) })
             if (r.freeOrder) add("$groupOrder: $anyOrder")
             if (r.randomLeader) add("$firstLeader: $randomPlayer")
             if (r.clockwise) add("$direction: $clockwise")
@@ -326,7 +341,7 @@ class HazariText(lang: HazariLanguage) {
         "চার রাউন্ড শেষে প্রত্যেকে তার নেওয়া তাসের পয়েন্ট পায়; সবার মিলিয়ে ঠিক ৩৬০।",
         "কেউ লক্ষ্যে (১০০০, বা আপনার বেছে নেওয়া পয়েন্ট) পৌঁছালে ম্যাচ শেষ। একাধিক জন পৌঁছালে সর্বোচ্চ পয়েন্টধারী জেতে; সর্বোচ্চ পয়েন্ট সমান হলে তারা যৌথভাবে বিজয়ী।",
         "# কাস্টম খেলার নিয়ম",
-        "সেটিংস › কাস্টম খেলার নিয়ম থেকে বদলানো যায়: জয়ের পয়েন্ট (৩০০, ৫০০, ১০০০ বা ২০০০), টাই হলে আগে না শেষে খেলা গ্রুপ জেতে, A-2-3 দ্বিতীয় সর্বোচ্চ না সবচেয়ে নিচের রান, পেয়ার না কালার বড়, গ্রুপ শক্তিশালী আগে না যেকোনো ক্রমে, রাউন্ড ১ ডিলারের পরের জন না যেকোনো একজন শুরু করবে, আর খেলার দিক। উপরের নিয়মগুলো সাধারণ খেলার।",
+        "সেটিংস › কাস্টম খেলার নিয়ম থেকে বদলানো যায়: জয়ের পয়েন্ট (৩০০, ৫০০, ১০০০ বা ২০০০), টাই হলে আগে না শেষে খেলা গ্রুপ জেতে, A-2-3 দ্বিতীয় সর্বোচ্চ না সবচেয়ে নিচের রান, গ্রুপ শক্তিশালী আগে না যেকোনো ক্রমে, রাউন্ড ১ ডিলারের পরের জন না যেকোনো একজন শুরু করবে, আর খেলার দিক। সেটিংস › গ্রুপের অগ্রাধিকার থেকে ছয়টি কম্বিনেশন যেকোনো ক্রমে সাজানো যায়। উপরের নিয়মগুলো সাধারণ খেলার।",
     ) else listOf(
         "# Cards and points",
         "Card rank, high to low: A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2. No suit ranks above another.",
@@ -352,7 +367,7 @@ class HazariText(lang: HazariLanguage) {
         "After four rounds everyone scores the points of the cards they took; together that is always exactly 360.",
         "The match ends when someone reaches the target (1000, or the score you chose). If several do, the highest total wins; players level on the highest total share the victory.",
         "# Custom Game Rules",
-        "Settings › Custom Game Rules can change: the winning score (300, 500, 1000 or 2000), whether the first or last of equal groups wins, whether A-2-3 is the second highest or the lowest run, whether a Pair or a Colour is stronger, whether groups go strongest first or in any order, whether the player after the dealer or a random player leads round 1, and the direction of play. The rules above are the standard game.",
+        "Settings › Custom Game Rules can change: the winning score (300, 500, 1000 or 2000), whether the first or last of equal groups wins, whether A-2-3 is the second highest or the lowest run, whether groups go strongest first or in any order, whether the player after the dealer or a random player leads round 1, and the direction of play. Settings › Group priority puts the six combinations in any order. The rules above are the standard game.",
     )
 
     /** How to play with friends, step by step. */

@@ -27,10 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -618,11 +622,13 @@ internal fun HazariSettingsDialog(
         })
         SettingChoiceRow(text.tieRule, listOf(text.tieLast, text.tieFirst), if (r.firstWinsTie) 1 else 0, { rule(r.copy(firstWinsTie = it == 1)) }, stacked = true)
         SettingChoiceRow(text.aceRun, listOf(text.aceHigh, text.aceLow), if (r.lowAceRun) 1 else 0, { rule(r.copy(lowAceRun = it == 1)) }, stacked = true)
-        SettingChoiceRow(text.pairOrColour, listOf(text.colourWins, text.pairWins), if (r.pairOverColour) 1 else 0, { rule(r.copy(pairOverColour = it == 1)) }, stacked = true)
         SettingChoiceRow(text.groupOrder, listOf(text.strongestFirst, text.anyOrder), if (r.freeOrder) 1 else 0, { rule(r.copy(freeOrder = it == 1)) }, stacked = true)
         SettingChoiceRow(text.firstLeader, listOf(text.afterDealer, text.randomPlayer), if (r.randomLeader) 1 else 0, { rule(r.copy(randomLeader = it == 1)) }, stacked = true)
         SettingChoiceRow(text.direction, listOf(text.counterClockwise, text.clockwise), if (r.clockwise) 1 else 0, { rule(r.copy(clockwise = it == 1)) }, stacked = true)
         if (!r.standard) SettingLinkRow(text.standardRules, { rule(HazariRuleSet.STANDARD) })
+
+        SettingSection(text.groupPriority)
+        GroupPriorityRows(r, text, ::rule)
 
         SettingSection(text.look)
         SettingChoiceRow(text.tableTheme, TableBackground.entries.map { it.label }, settings.background.ordinal, { onSave(HazariSettings.BACKGROUND, TableBackground.entries[it].name) })
@@ -635,6 +641,47 @@ internal fun HazariSettingsDialog(
         SettingChoiceRow(text.vibration, onOff, if (haptics) 0 else 1, { onHaptics(it == 0) })
     }
 }
+
+/** The six combinations from strongest to weakest, each with arrows to move it up or down the order. */
+@Composable
+private fun GroupPriorityRows(rules: HazariRuleSet, text: HazariText, onChange: (HazariRuleSet) -> Unit) {
+    Text(
+        text.groupPriorityNote,
+        color = Color.White.copy(alpha = 0.7f),
+        fontSize = 12.sp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).testTag("hazari_priority"),
+    )
+    rules.order.forEachIndexed { i, combo ->
+        val label = comboLabel(combo)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("hazari_priority_${i + 1}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text.n(i + 1), color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.width(24.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ComboChip(combo)
+                    Text(text.comboNote(combo), color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+                }
+            }
+            IconButton(onClick = { onChange(rules.moved(combo, -1)) }, enabled = i > 0, colors = priorityArrows(), modifier = Modifier.testTag("hazari_up_${combo.name}")) {
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = text.moveUp(label))
+            }
+            IconButton(onClick = { onChange(rules.moved(combo, 1)) }, enabled = i < rules.order.lastIndex, colors = priorityArrows(), modifier = Modifier.testTag("hazari_down_${combo.name}")) {
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = text.moveDown(label))
+            }
+        }
+    }
+    if (rules.order != HazariRuleSet.STANDARD_ORDER) {
+        SettingLinkRow(text.standardOrder, { onChange(rules.copy(order = HazariRuleSet.STANDARD_ORDER)) })
+    }
+}
+
+@Composable
+private fun priorityArrows() = IconButtonDefaults.iconButtonColors(contentColor = Gold, disabledContentColor = Color.White.copy(alpha = 0.2f))
 
 /** A scrollable sheet of rules: "# " lines are headings, "1. " lines numbered steps. */
 @Composable

@@ -7,10 +7,7 @@ enum class HazariPhase { Arranging, Playing, DealOver, MatchOver }
 
 /** One player's group on the table in a round. */
 data class HazariPlay(val seat: Int, val cards: List<Card>) {
-    /** The group's strength under the standard rules: its combination is the same under any rules. */
-    val strength: HazariStrength get() = HazariEvaluator.strength(cards)
-
-    /** The group's strength under [rules], for deciding who wins. */
+    /** The group's strength under [rules]. They matter even for its name: they pick a four-card group's best three. */
     fun strength(rules: HazariRuleSet): HazariStrength = HazariEvaluator.strength(cards, rules)
 }
 

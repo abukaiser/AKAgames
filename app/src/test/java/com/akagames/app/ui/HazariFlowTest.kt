@@ -3,6 +3,7 @@ package com.akagames.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -114,6 +115,22 @@ class HazariFlowTest {
         compose.waitForTag("hazari_friends_menu")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForTag("hazari_home")
+    }
+
+    @Test fun groupPriorityCanBeRearranged() {
+        fun place(n: Int, label: String) = compose.onNodeWithTag("hazari_priority_$n").assertTextContains(label)
+        compose.onNodeWithTag("hazari_settings").performClick()
+        compose.waitForTag("hazari_priority")
+        listOf("TROY", "COLOUR RUN", "RUN", "COLOUR", "PAIR", "INDI").forEachIndexed { i, label -> place(i + 1, label) }
+        compose.onNodeWithTag("hazari_up_Troy").assertIsNotEnabled()
+        compose.onNodeWithTag("hazari_down_Indi").assertIsNotEnabled()
+
+        compose.onNodeWithTag("hazari_up_Pair").performScrollTo().performClick()
+        until("Pair in fourth place") { runCatching { place(4, "PAIR") }.isSuccess }
+        place(5, "COLOUR")
+
+        compose.onNodeWithText("Back to the standard order").performScrollTo().performClick()
+        until("the standard order") { runCatching { place(4, "COLOUR") }.isSuccess }
     }
 
     @Test fun rulesAndHowToPlayOpen() {

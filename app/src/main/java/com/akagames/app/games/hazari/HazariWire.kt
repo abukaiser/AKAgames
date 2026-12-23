@@ -75,7 +75,7 @@ sealed interface HazariMsg {
 
 object HazariWire {
     /** Raised when the message format changes; phones must match. */
-    const val PROTOCOL = 2
+    const val PROTOCOL = 3
     const val MAX_LINE = 80_000
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

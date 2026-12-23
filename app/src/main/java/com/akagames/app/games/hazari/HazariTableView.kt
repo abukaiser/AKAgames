@@ -134,7 +134,7 @@ internal fun PlayView(
     val description = buildString {
         append("${text.roundOf(game.round)}. ")
         for (seat in 0..3) append("${ui.name(seat)}: ${game.scores[seat]}. ")
-        game.table.forEach { p -> append("${ui.name(p.seat)} ${comboLabel(p.strength.combo)} ${p.cards.joinToString { it.spokenName }}. ") }
+        game.table.forEach { p -> append("${ui.name(p.seat)} ${comboLabel(p.strength(game.rules).combo)} ${p.cards.joinToString { it.spokenName }}. ") }
     }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("hazari_table").semantics { contentDescription = description }) {
         val m = PlayMetrics(maxWidth, maxHeight)
@@ -196,6 +196,7 @@ internal fun PlayView(
             key(roundKey, play.seat) {
                 PlayedGroup(
                     play = play,
+                    rules = game.rules,
                     from = m.seats[play.seat],
                     slot = m.slots[play.seat],
                     to = m.seats[winner ?: play.seat],
@@ -265,6 +266,7 @@ internal fun PlayView(
 @Composable
 private fun PlayedGroup(
     play: HazariPlay,
+    rules: HazariRuleSet,
     from: Spot,
     slot: Spot,
     to: Spot,
@@ -307,7 +309,7 @@ private fun PlayedGroup(
                 alpha = 1f - g * 0.85f
             }
             .semantics(mergeDescendants = true) {
-                contentDescription = comboLabel(play.strength.combo) + ": " + play.cards.joinToString { it.spokenName }
+                contentDescription = comboLabel(play.strength(rules).combo) + ": " + play.cards.joinToString { it.spokenName }
             },
     ) {
         play.cards.forEachIndexed { i, card ->
@@ -325,7 +327,7 @@ private fun PlayedGroup(
         }
         if (faceUp) {
             ComboChip(
-                play.strength,
+                play.strength(rules),
                 Modifier.offset(y = cardH + 2.dp).align(Alignment.TopCenter).let { if (winning) it.border(1.dp, Gold, RoundedCornerShape(50)) else it },
                 size = 10.dp,
             )
@@ -394,6 +396,7 @@ internal fun PlayedRoundsDialog(game: HazariState, ui: HazariUiState, settings: 
                     result = "${if (record.winner == 0) text.youTookIt else text.tookIt(ui.name(record.winner))} +${text.n(record.points)}",
                     plays = record.plays,
                     winner = record.winner,
+                    rules = game.rules,
                     ui = ui,
                     settings = settings,
                     text = text,
@@ -405,6 +408,7 @@ internal fun PlayedRoundsDialog(game: HazariState, ui: HazariUiState, settings: 
                     result = game.roundWinner?.let { w -> if (w == 0) text.youTookIt else text.tookIt(ui.name(w)) } ?: text.inPlay,
                     plays = inPlay,
                     winner = game.roundWinner,
+                    rules = game.rules,
                     ui = ui,
                     settings = settings,
                     text = text,
@@ -420,6 +424,7 @@ private fun PlayedRound(
     result: String,
     plays: List<HazariPlay>,
     winner: Int?,
+    rules: HazariRuleSet,
     ui: HazariUiState,
     settings: HazariSettings,
     text: HazariText,
@@ -432,7 +437,7 @@ private fun PlayedRound(
     }
     for ((i, play) in plays.withIndex()) {
         val won = play.seat == winner
-        val combo = play.strength.combo
+        val combo = play.strength(rules).combo
         val spoken = buildString {
             append(ui.name(play.seat))
             if (i == 0) append(", ${text.led}")
@@ -500,7 +505,7 @@ private fun MyGroups(game: HazariState, settings: HazariSettings, m: PlayMetrics
                     group.forEachIndexed { j, card -> HzCard(card, m.smallW, settings.cardStyle, Modifier.offset(x = minOf(step, m.smallW * 0.6f) * j)) }
                 }
                 Text(
-                    if (played) "✓" else comboLabel(HazariEvaluator.strength(group).combo),
+                    if (played) "✓" else comboLabel(HazariEvaluator.strength(group, game.rules).combo),
                     color = if (now) Gold else Color.White.copy(alpha = 0.7f),
                     fontSize = tableSp(10.dp),
                     lineHeight = tableSp(12.dp),
@@ -663,7 +668,7 @@ internal fun ScoreboardDialog(ui: HazariUiState, text: HazariText, onDismiss: ()
                 for (r in game.history) {
                     val win = r.plays.first { it.seat == r.winner }
                     Text(
-                        "${text.round} ${text.n(r.round + 1)}: ${ui.name(r.winner)} · ${comboLabel(win.strength.combo)} · +${text.n(r.points)}",
+                        "${text.round} ${text.n(r.round + 1)}: ${ui.name(r.winner)} · ${comboLabel(win.strength(game.rules).combo)} · +${text.n(r.points)}",
                         color = Color.White,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(vertical = 2.dp),
