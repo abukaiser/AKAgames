@@ -145,6 +145,11 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
 
     protected val propPools = HashMap<String, Pool>()
     private val carPools = HashMap<String, Pool>()
+    /** How far round every vehicle's wheels are, by its number; your own is [WheelRolls.OWN]. */
+    protected val wheelRolls = WheelRolls()
+    /** Seconds since the last frame. */
+    protected var frameTime = 0f
+        private set
     private val carHeads = HashSet<MaterialInstance>()
     private var headlight = 0
     private val lamps = IntArray(LAMP_LIGHTS)
@@ -436,6 +441,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
         val dt = if (lastNanos == 0L) 0f else ((frameTimeNanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
         lastNanos = frameTimeNanos
         clock += dt
+        frameTime = dt
         follow(sp)
         layRoad(sp)
 
@@ -480,6 +486,7 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
         placeVehicles()
         carPools.values.forEach { it.hideRest() }
         placePlayer(dt)
+        wheelRolls.endFrame()
         placeCamera()
         lights(tunnel)
 
@@ -914,12 +921,15 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
      * If every [model] is already on the road, [fallback] is used instead.
      */
     protected fun vehicle(
-        model: String, s: Float, d: Float, oncoming: Boolean, paint: Color, lighten: Float, braking: Boolean, blink: Int,
-        yaw: Float = 0f, scale: Float = 1f, fallback: String? = null,
+        id: Int, model: String, s: Float, d: Float, oncoming: Boolean, paint: Color, lighten: Float, braking: Boolean, blink: Int,
+        yaw: Float = 0f, scale: Float = 1f, fallback: String? = null, rolled: Float? = null,
     ) {
         if (!drawn(s)) return
         val prop = carPools[model]?.take() ?: fallback?.let { carPools[it]?.take() } ?: return
         put(prop, s, d, (if (oncoming) PI.toFloat() else 0f) + yaw, scale)
+        prop.axles.firstOrNull()?.let {
+            prop.axles.roll(engine, if (rolled != null) wheelRolls.by(id, rolled, it.radius) else wheelRolls.at(id, s, 0f, it.radius))
+        }
         val k = lighten
         prop.paint?.baseColor(
             floatArrayOf(

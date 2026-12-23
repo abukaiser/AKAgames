@@ -14,6 +14,9 @@ internal object RenderCheckKit {
     val out: File get() = File(System.getProperty("moto3d.out")?.takeIf { it.isNotBlank() } ?: "build/moto3d").also { it.mkdirs() }
     val shots: List<String> get() = (System.getProperty("moto3d.shots") ?: "all").split(",")
 
+    /** Frames drawn before each picture is taken: one more or fewer shows what moves, such as the wheels. */
+    val frames: Int get() = System.getProperty("moto3d.frames")?.toIntOrNull() ?: 3
+
     fun wanted(name: String) = "all" in shots || name in shots
 
     fun load() {

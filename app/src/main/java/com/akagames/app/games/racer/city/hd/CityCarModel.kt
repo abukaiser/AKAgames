@@ -7,6 +7,7 @@ import com.akagames.app.games.hd.Prop
 import com.akagames.app.games.hd.StaticMesh
 import com.akagames.app.games.hd.baseColor
 import com.akagames.app.games.hd.carProp
+import com.akagames.app.games.hd.roll
 import com.akagames.app.games.hd.emissive
 import com.akagames.app.games.hd.linear
 import com.akagames.app.games.racer.city.CarMat
@@ -108,6 +109,7 @@ internal class CityCarModel(
         prop?.let { p ->
             Mat4.place(m, x, y, 0f, heading, scale = car.length / modelLength)
             tm.setTransform(tm.getInstance(p.shown.instance.root), m)
+            p.axles.roll(engine, spin)
             // From the driver's seat the body would wall you in: only the bonnet shows.
             if (cockpit) p.hide()
             else if (!p.shown.shown) {
@@ -247,7 +249,7 @@ internal class CityCarModel(
     }
 
     private fun wheel(wm: DynamicMesh, cx: Float, cy: Float, r: Float, width: Float, steer: Float, side: Float, spin: Float) {
-        val segs = 14
+        val segs = 15
         val fx = sin(steer); val fy = cos(steer)
         val ax = cos(steer); val ay = -sin(steer)
         val half = width / 2
@@ -262,11 +264,12 @@ internal class CityCarModel(
             val a0 = p(t0, -half); val a1 = p(t1, -half); val b1 = p(t1, half); val b0 = p(t0, half)
             if (side > 0) wm.quad(a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], b1[0], b1[1], b1[2], b0[0], b0[1], b0[2])
             else wm.quad(b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], a1[0], a1[1], a1[2], a0[0], a0[1], a0[2])
-            // The face: a black tyre wall, a silver rim and a dark hub, on the outer side.
+            // The face: a black tyre wall, a silver rim of five spokes and a dark hub, on the outer side.
+            val rim = if (k % 3 == 0) 0x2A2D32 else 0x9EA4AC
             val ox = cx + ax * side * half
             val oy = cy + ay * side * half
             wm.normal(ax * side, ay * side, 0f)
-            for ((r0, r1, col) in listOf(Triple(r * 0.56f, r, 0x17181B), Triple(r * 0.16f, r * 0.56f, 0x9EA4AC), Triple(0f, r * 0.16f, 0x3A3E44))) {
+            for ((r0, r1, col) in listOf(Triple(r * 0.56f, r, 0x17181B), Triple(r * 0.16f, r * 0.56f, rim), Triple(0f, r * 0.16f, 0x3A3E44))) {
                 wm.color(col)
                 val q0x = ox + fx * r0 * sin(t0); val q0y = oy + fy * r0 * sin(t0); val q0z = r + r0 * cos(t0)
                 val q1x = ox + fx * r1 * sin(t0); val q1y = oy + fy * r1 * sin(t0); val q1z = r + r1 * cos(t0)

@@ -1,3 +1,7 @@
+## 1.1.70
+- Highway Dash and Moto Rush: wheels turn now. The wheels of every car, taxi, van, lorry and bus on the road, and of your own car, were fixed to the body; now they roll with the car's speed and stop when it stops.
+- Fast wheels no longer look still or seem to roll backwards, on your bike too.
+
 ## 1.1.69
 - Hazari: the settings are more compact, so more fits on the screen, above all in Group priority.
 - In every game's settings, choice names that were cut off on phones with large text, such as Normal and Counter-clockwise, now shrink to fit.

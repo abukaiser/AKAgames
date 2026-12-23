@@ -190,7 +190,10 @@ class Surface:
 
 
 def tyre_and_rim(name, center, r, tw, side, M, spokes=5, sport=False):
-    """A tyre with a rounded sidewall, an alloy rim with [spokes] twin spokes, a brake disc and a calliper."""
+    """
+    A tyre with a rounded sidewall, an alloy rim with [spokes] twin spokes, a brake disc and a calliper.
+    Returns the parts that turn, and those that stay with the car (the calliper).
+    """
     parts = []
     s = side
     h = tw / 2
@@ -212,7 +215,6 @@ def tyre_and_rim(name, center, r, tw, side, M, spokes=5, sport=False):
     parts.append(C.cylinder(f"{name}Disc", c + Vector((s * h * 0.35, 0, 0)), 0.5 * r, 0.03, M["disc"], axis="X", segs=24))
     cal = C.box(f"{name}Cal", c + Vector((s * h * 0.45, -0.32 * r, 0.3 * r)), (0.06, 0.16 * r * 2, 0.22 * r), M["caliper" if sport else "dark_alloy"])
     cal.rotation_euler = (math.radians(-45), 0, 0)
-    parts.append(cal)
     # Twin spokes from the hub to the lip, slightly dished.
     twin = spokes <= 6
     for k in range(spokes):
@@ -225,7 +227,26 @@ def tyre_and_rim(name, center, r, tw, side, M, spokes=5, sport=False):
             parts.append(sp)
     parts.append(C.cylinder(f"{name}Hub", c + out + Vector((s * 0.012, 0, 0)), 0.19 * r, 0.04, M["alloy"], axis="X", segs=16))
     parts.append(C.cylinder(f"{name}Cap", c + out + Vector((s * 0.034, 0, 0)), 0.1 * r, 0.01, M["gloss"], axis="X", segs=12))
-    return parts
+    return parts, [cal]
+
+
+def axle_wheels(axles, x, r, tw, M, spokes=5, sport=False):
+    """
+    The wheels, [x] out from the middle on each side of every axle in [axles]. Each axle's pair is one
+    object, Axle0 (the front) and so on, with its origin on the axle, so the game can roll it round.
+    Returns those, and the parts that stay with the car.
+    """
+    pairs, fixed = [], []
+    for k, y in enumerate(axles):
+        turning = []
+        for side in (-1, 1):
+            t, f = tyre_and_rim(f"W{k}{side}", (side * x, y, r), r, tw, side, M, spokes, sport)
+            turning += t
+            fixed += f
+        pair = C.join(f"Axle{k}", turning)
+        C.set_origin(pair, (0, y, r))
+        pairs.append(pair)
+    return pairs, fixed
 
 
 # ---------------------------------------------------------------- cars
@@ -454,14 +475,13 @@ def car(name, s=None):
             parts.append(surf.patch(f"Check{side}", "x", side, (axles[1] + 0.5, axles[0] - 0.5), (belt - 0.25, belt - 0.19), M["gloss"], out=0.008, nu=8, nv=1))
 
     # Wheels.
-    for y in axles:
-        for side in (-1, 1):
-            parts += tyre_and_rim(f"W{y:.1f}{side}", (side * (hw - tw / 2 - 0.03), y, r), r, tw, side, M, s["spokes"], s.get("sport", False))
+    wheels, fixed = axle_wheels(axles, hw - tw / 2 - 0.03, r, tw, M, s["spokes"], s.get("sport", False))
+    parts += fixed
 
     blink = indicators(surf, L, W, hz, tz, M)
     whole = C.join("Car", parts)
     screen = ((yf, belt + 0.05), (yrf, roof - 0.03))
-    return [whole] + blink, screen
+    return [whole] + wheels + blink, screen
 
 
 def headliner(cabin, yf, yr):
@@ -541,11 +561,10 @@ def van():
     parts.append(surf.patch("RearWin", "y", -1, (-hw * 0.7, hw * 0.7), (1.45, 1.95), M["glass"], out=0.01, nu=6, nv=3))
     parts.append(surf.patch("RearSplit", "y", -1, (-0.015, 0.015), (0.5, 2.1), M["gloss"], out=0.014, nu=1, nv=6))
     parts.append(surf.patch("PlateR", "y", -1, (-0.26, 0.26), (0.62, 0.72), M["plate"], out=0.011, nu=3, nv=1))
-    for y in axles:
-        for side in (-1, 1):
-            parts += tyre_and_rim(f"W{y:.1f}{side}", (side * (hw - tw / 2 - 0.04), y, r), r, tw, side, M, 6)
+    wheels, fixed = axle_wheels(axles, hw - tw / 2 - 0.04, r, tw, M, 6)
+    parts += fixed
     blink = indicators(surf, L, W, 0.9, 1.2, M)
-    return [C.join("Car", parts)] + blink
+    return [C.join("Car", parts)] + wheels + blink
 
 
 def lorry():
@@ -608,16 +627,15 @@ def lorry():
         parts.append(C.box(f"Tail{side}", (side * (hw - 0.3), -L / 2 - 0.02, 0.76), (0.34, 0.03, 0.12), M["tail"], bevel=0.015))
         for h in (0.4, 0.8):
             parts.append(C.box(f"Lock{side}{h}", (side * 0.15, -L / 2 - 0.02, 0.6 + h * 2), (0.02, 0.02, 0.5), M["chrome"]))
-    for y in (fa, -L / 2 + 2.2, -L / 2 + 1.1):
-        for side in (-1, 1):
-            parts += tyre_and_rim(f"W{y:.1f}{side}", (side * (hw - tw / 2 - 0.05), y, r), r, tw, side, M, 8)
+    wheels, fixed = axle_wheels((fa, -L / 2 + 2.2, -L / 2 + 1.1), hw - tw / 2 - 0.05, r, tw, M, 8)
+    parts += fixed
     car = C.join("Car", parts)
     blink = []
     for name, side in (("BlinkL", -1), ("BlinkR", 1)):
         f = C.box(f"{name}F", (side * (hw - 0.12), L / 2 + 0.005, 1.0), (0.14, 0.03, 0.1), M["blink"])
         rr = C.box(f"{name}R", (side * (hw - 0.62), -L / 2 - 0.02, 0.76), (0.14, 0.03, 0.12), M["blink"])
         blink.append(C.join(name, [f, rr]))
-    return [car] + blink
+    return [car] + wheels + blink
 
 
 def bus():
@@ -662,12 +680,11 @@ def bus():
     parts.append(surf.patch("Door", "x", 1, (L / 2 - 1.5, L / 2 - 0.4), (0.5, 2.75), M["glass"], out=0.014, nu=4, nv=8))
     parts.append(surf.patch("Door2", "x", 1, (-0.6, 0.5), (0.5, 2.75), M["glass"], out=0.014, nu=4, nv=8))
     parts.append(C.box("RoofUnit", (0, -1.5, 3.2), (W - 0.6, 3.0, 0.22), M["white"], bevel=0.08))
-    for y in axles:
-        for side in (-1, 1):
-            parts += tyre_and_rim(f"W{y:.1f}{side}", (side * (hw - tw / 2 - 0.05), y, r), r, tw, side, M, 8)
+    wheels, fixed = axle_wheels(axles, hw - tw / 2 - 0.05, r, tw, M, 8)
+    parts += fixed
     car = C.join("Car", parts)
     blink = indicators(surf, L, W, 0.83, 1.65, M)
-    return [car] + blink
+    return [car] + wheels + blink
 
 
 TRAFFIC = ["hatch", "saloon", "taxi", "coupe", "coupe2", "suv", "van", "lorry", "bus"]

@@ -89,7 +89,7 @@ class RacerRenderCheck {
             val stage = RacerRideStage(context, { state }, { shot.view }, shot.car)
             val w = 960
             val h = 432
-            val px = stage.renderOffscreen(w, h, 3) {
+            val px = stage.renderOffscreen(w, h, RenderCheckKit.frames) {
                 state = RacerRules.step(if (shot.steer != null) state else drive(state), random)
             }
             RenderCheckKit.save(shot.name, w, h, px)
