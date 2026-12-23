@@ -24,6 +24,9 @@ object HazariView {
 
     private fun plays(list: List<HazariPlay>, seat: Int) = list.map { it.copy(seat = position(it.seat, seat)) }
 
+    private fun rounds(list: List<HazariRoundRecord>, seat: Int) =
+        list.map { it.copy(plays = plays(it.plays, seat), winner = position(it.winner, seat)) }
+
     fun forSeat(s: HazariState, seat: Int): HazariState = s.copy(
         dealer = position(s.dealer, seat),
         hands = List(4) { if (it == 0) s.hands[seat] else emptyList() },
@@ -34,10 +37,10 @@ object HazariView {
         opener = position(s.opener, seat),
         table = plays(s.table, seat),
         roundWinner = s.roundWinner?.let { position(it, seat) },
-        history = s.history.map { it.copy(plays = plays(it.plays, seat), winner = position(it.winner, seat)) },
+        history = rounds(s.history, seat),
         collected = seats(s.collected, seat),
         scores = seats(s.scores, seat),
-        deals = s.deals.map { d -> d.copy(points = seats(d.points, seat), roundWinners = d.roundWinners.map { position(it, seat) }) },
+        deals = s.deals.map { d -> d.copy(points = seats(d.points, seat), roundWinners = d.roundWinners.map { position(it, seat) }, rounds = rounds(d.rounds, seat)) },
     )
 }
 
@@ -75,7 +78,7 @@ sealed interface HazariMsg {
 
 object HazariWire {
     /** Raised when the message format changes; phones must match. */
-    const val PROTOCOL = 2
+    const val PROTOCOL = 3
     const val MAX_LINE = 80_000
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

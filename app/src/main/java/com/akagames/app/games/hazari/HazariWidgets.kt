@@ -86,8 +86,11 @@ internal fun comboColor(c: HazariCombo) = when (c) {
 
 /** A small coloured chip naming a group's combination. */
 @Composable
-internal fun ComboChip(strength: HazariStrength, modifier: Modifier = Modifier, size: Dp = 11.dp) {
-    val color = comboColor(strength.combo)
+internal fun ComboChip(strength: HazariStrength, modifier: Modifier = Modifier, size: Dp = 11.dp) = ComboChip(strength.combo, modifier, size)
+
+@Composable
+internal fun ComboChip(combo: HazariCombo, modifier: Modifier = Modifier, size: Dp = 11.dp) {
+    val color = comboColor(combo)
     Box(
         modifier
             .clip(RoundedCornerShape(50))
@@ -95,7 +98,7 @@ internal fun ComboChip(strength: HazariStrength, modifier: Modifier = Modifier, 
             .border(1.dp, color.copy(alpha = 0.8f), RoundedCornerShape(50))
             .padding(horizontal = 7.dp, vertical = 1.dp),
     ) {
-        Text(comboLabel(strength.combo), color = color, fontWeight = FontWeight.Bold, fontSize = tableSp(size), letterSpacing = 0.6.sp, maxLines = 1)
+        Text(comboLabel(combo), color = color, fontWeight = FontWeight.Bold, fontSize = tableSp(size), letterSpacing = 0.6.sp, maxLines = 1)
     }
 }
 

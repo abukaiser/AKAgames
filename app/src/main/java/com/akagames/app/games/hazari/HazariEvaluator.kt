@@ -2,7 +2,7 @@ package com.akagames.app.games.hazari
 
 import com.akagames.app.games.spades.Card
 
-/** The six Hazari combinations, weakest first, so [ordinal] compares them. */
+/** The six Hazari combinations, weakest first in the standard game. [HazariRuleSet.order] says how they rank in a match. */
 enum class HazariCombo { Indi, Pair, Colour, Run, ColourRun, Troy }
 
 /**
@@ -24,20 +24,15 @@ value class HazariStrength(val code: Int) : Comparable<HazariStrength> {
         const val LEVEL_STEP = COMBO_STEP * 8
         val NONE = HazariStrength(-1)
 
-        fun of(combo: HazariCombo, tieBreak: Int, rules: HazariRuleSet) = HazariStrength(level(combo, rules) * LEVEL_STEP + combo.ordinal * COMBO_STEP + tieBreak)
-
-        /** Where [combo] ranks under [rules]: its own order, except that a Pair can swap with a Colour. */
-        fun level(combo: HazariCombo, rules: HazariRuleSet): Int = when {
-            rules.pairOverColour && combo == HazariCombo.Pair -> HazariCombo.Colour.ordinal
-            rules.pairOverColour && combo == HazariCombo.Colour -> HazariCombo.Pair.ordinal
-            else -> combo.ordinal
-        }
+        fun of(combo: HazariCombo, tieBreak: Int, rules: HazariRuleSet) = HazariStrength(rules.level(combo) * LEVEL_STEP + combo.ordinal * COMBO_STEP + tieBreak)
 
         /**
          * A code saved by an app from before house rules (no place part) in today's form. Codes in
-         * today's form never fall between [COMBO_STEP] and [LEVEL_STEP], so the two can't be confused.
+         * today's form only fall between [COMBO_STEP] and [LEVEL_STEP] when [rules] put another
+         * combination below Indi, which those apps couldn't, so the two can't be confused.
          */
-        fun upgrade(code: Int): Int = if (code in COMBO_STEP until LEVEL_STEP) (code / COMBO_STEP) * LEVEL_STEP + code else code
+        fun upgrade(code: Int, rules: HazariRuleSet = HazariRuleSet.STANDARD): Int =
+            if (rules.level(HazariCombo.Indi) == 0 && code in COMBO_STEP until LEVEL_STEP) (code / COMBO_STEP) * LEVEL_STEP + code else code
     }
 }
 
@@ -51,7 +46,8 @@ value class HazariStrength(val code: Int) : Comparable<HazariStrength> {
  *
  * A four-card group counts as the best three-card group inside it.
  *
- * House rules ([HazariRuleSet]) can make A-2-3 the lowest run, or put a Pair above a Colour.
+ * House rules ([HazariRuleSet]) can make A-2-3 the lowest run, or rank the combinations in any other order.
+ * A group is always named by the first description above that fits it, whatever the order.
  */
 object HazariEvaluator {
     /** The place of a sequence among sequences: A-K-Q 15, A-2-3 14 (or 3 when [lowAce]), K-Q-J 13 … 4-3-2 4. */

@@ -3,6 +3,7 @@ package com.akagames.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -82,8 +83,28 @@ class HazariFlowTest {
             has("hazari_deal_summary")
         }
         assertTrue(compose.hasText("(360)", substring = true))
+        compose.onNodeWithTag("hazari_review").performClick()
+        compose.waitForIdle()
+        assertTrue("the results open the played rounds", has("hazari_played_rounds"))
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("hazari_next_deal").performClick()
         until("the second deal") { has("hazari_arrange") }
+
+        // While arranging the second deal, the menu shows every group of the first.
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithText("Played rounds").performClick()
+        compose.waitForIdle()
+        assertTrue(has("hazari_deal_points"))
+        assertTrue(compose.hasText("Round 4", substring = false))
+        compose.onNodeWithTag("hazari_deal_now").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.hasText("No groups played yet", substring = true))
+        compose.onNodeWithTag("hazari_deal_1").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.hasText("Round 4", substring = false))
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitForIdle()
 
         // Leave from the menu: the match is kept to resume.
         compose.onNodeWithContentDescription("Menu").performClick()
@@ -114,6 +135,22 @@ class HazariFlowTest {
         compose.waitForTag("hazari_friends_menu")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForTag("hazari_home")
+    }
+
+    @Test fun groupPriorityCanBeRearranged() {
+        fun place(n: Int, label: String) = compose.onNodeWithTag("hazari_priority_$n").assertTextContains(label)
+        compose.onNodeWithTag("hazari_settings").performClick()
+        compose.waitForTag("hazari_priority")
+        listOf("TROY", "COLOUR RUN", "RUN", "COLOUR", "PAIR", "INDI").forEachIndexed { i, label -> place(i + 1, label) }
+        compose.onNodeWithTag("hazari_up_Troy").assertIsNotEnabled()
+        compose.onNodeWithTag("hazari_down_Indi").assertIsNotEnabled()
+
+        compose.onNodeWithTag("hazari_up_Pair").performScrollTo().performClick()
+        until("Pair in fourth place") { runCatching { place(4, "PAIR") }.isSuccess }
+        place(5, "COLOUR")
+
+        compose.onNodeWithText("Back to the standard order").performScrollTo().performClick()
+        until("the standard order") { runCatching { place(4, "COLOUR") }.isSuccess }
     }
 
     @Test fun rulesAndHowToPlayOpen() {

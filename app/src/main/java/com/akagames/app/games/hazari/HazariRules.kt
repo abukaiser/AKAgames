@@ -7,10 +7,7 @@ enum class HazariPhase { Arranging, Playing, DealOver, MatchOver }
 
 /** One player's group on the table in a round. */
 data class HazariPlay(val seat: Int, val cards: List<Card>) {
-    /** The group's strength under the standard rules: its combination is the same under any rules. */
-    val strength: HazariStrength get() = HazariEvaluator.strength(cards)
-
-    /** The group's strength under [rules], for deciding who wins. */
+    /** The group's strength under [rules]. They matter even for its name: they pick a four-card group's best three. */
     fun strength(rules: HazariRuleSet): HazariStrength = HazariEvaluator.strength(cards, rules)
 }
 
@@ -23,7 +20,8 @@ data class HazariRoundRecord(val round: Int, val plays: List<HazariPlay>, val wi
 /**
  * The result of one deal. [points] by seat (they add up to 360); for each of the four rounds, its
  * [roundWinners], the [roundPoints] its cards were worth and the [winningCodes] of the winning group
- * (public: every group is shown face up when played).
+ * (public: every group is shown face up when played). [rounds] keeps the groups themselves, to look
+ * back at; it is empty for deals finished in an app from before they were kept.
  */
 data class HazariDealResult(
     val deal: Int,
@@ -31,6 +29,7 @@ data class HazariDealResult(
     val roundWinners: List<Int>,
     val roundPoints: List<Int>,
     val winningCodes: List<Int>,
+    val rounds: List<HazariRoundRecord> = emptyList(),
 ) {
     /** Points [seat] took in [round]. */
     fun pointsIn(seat: Int, round: Int) = if (roundWinners[round] == seat) roundPoints[round] else 0
@@ -247,6 +246,7 @@ object HazariRules {
             roundWinners = state.history.map { it.winner },
             roundPoints = state.history.map { it.points },
             winningCodes = state.history.map { r -> r.plays.first { it.seat == r.winner }.strength(state.rules).code },
+            rounds = state.history,
         )
         val over = scores.any { it >= state.target }
         return state.copy(

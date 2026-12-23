@@ -115,6 +115,35 @@ class HazariWireTest {
         assertTrue(HazariWire.encode(HazariMsg.Table(view, seats, "Abu")).length < HazariWire.MAX_LINE)
     }
 
+    @Test fun finishedDealsKeepEveryGroupPlayed() {
+        val random = Random(5)
+        var g = HazariRules.newMatch(random, target = 2000)
+        while (g.phase != HazariPhase.MatchOver) {
+            if (g.phase == HazariPhase.DealOver) g = HazariRules.nextDeal(g, random)
+            for (seat in 0..3) g = HazariRules.lock(g, seat, HazariAi.greedy(g.hands[seat]))
+            while (g.phase == HazariPhase.Playing) g = if (g.roundWinner != null) HazariRules.collect(g) else HazariRules.play(g, g.turn)
+            assertEquals(g.history, g.deals.last().rounds)
+        }
+        for (d in g.deals) {
+            assertEquals(HazariDeck.full().toSet(), d.rounds.flatMap { it.cards }.toSet())
+            assertEquals(d.roundWinners, d.rounds.map { it.winner })
+        }
+        assertEquals(g, HazariSave.read(HazariSave.write(g)))
+
+        // Another phone sees the same deals turned to its own seat, and a long match still fits in a message.
+        val view = HazariView.forSeat(g, 1)
+        assertEquals(g.deals[0].rounds[0].winner, HazariView.real(view.deals[0].rounds[0].winner, 1))
+        assertEquals(view.deals[0].roundWinners, view.deals[0].rounds.map { it.winner })
+        val line = HazariWire.encode(HazariMsg.Table(view, List(4) { Seat.Empty }, "Abu"))
+        assertTrue("${line.length}", line.length < HazariWire.MAX_LINE / 2)
+        assertEquals(view, (HazariWire.decode(line) as HazariMsg.Table).game)
+
+        // A match saved before the groups were kept still opens, just without them.
+        val saved = HazariSave.write(g)
+        val old = saved + ("deals" to saved.getValue("deals").split('/').joinToString("/") { it.substringBeforeLast('#') })
+        assertEquals(g.copy(deals = g.deals.map { it.copy(rounds = emptyList()) }), HazariSave.read(old))
+    }
+
     @Test fun nonsenseLinesAreIgnored() {
         assertNull(HazariWire.decode(""))
         assertNull(HazariWire.decode("WHAT\tx=1"))

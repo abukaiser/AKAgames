@@ -9,8 +9,10 @@ import kotlin.random.Random
 
 /** Settings › Custom Game Rules: each house rule, and that a match plays through under all of them. */
 class HazariCustomRulesTest {
+    private val pairOverColour = listOf(HazariCombo.Troy, HazariCombo.ColourRun, HazariCombo.Run, HazariCombo.Pair, HazariCombo.Colour, HazariCombo.Indi)
+    private val upsideDown = HazariCombo.entries.toList()
     private val all = HazariRuleSet(
-        firstWinsTie = true, lowAceRun = true, pairOverColour = true,
+        firstWinsTie = true, lowAceRun = true, order = pairOverColour,
         freeOrder = true, randomLeader = true, clockwise = true,
     )
 
@@ -22,6 +24,28 @@ class HazariCustomRulesTest {
         assertEquals(HazariRuleSet(lowAceRun = true, clockwise = true), HazariRuleSet.decode("ac"))
         assertEquals(HazariRuleSet.STANDARD, HazariRuleSet.decode(null))
         assertEquals(HazariRuleSet(freeOrder = true), HazariRuleSet.decode("fz?"))
+        // The older Pair-beats-Colour letter, and orders that don't name each combination once.
+        assertEquals(HazariRuleSet(order = pairOverColour), HazariRuleSet.decode("p"))
+        for (bad in listOf("o", "o54321", "o554321", "o5432109", "o943210")) assertEquals(bad, HazariRuleSet.STANDARD, HazariRuleSet.decode(bad))
+        for (combo in HazariCombo.entries) for (by in listOf(-9, -1, 1, 9)) {
+            val r = HazariRuleSet.STANDARD.moved(combo, by)
+            assertEquals(r, HazariRuleSet.decode(r.encode()))
+        }
+    }
+
+    @Test fun groupsRankInTheChosenOrder() {
+        val std = HazariRuleSet.STANDARD
+        assertEquals(listOf(HazariCombo.Troy, HazariCombo.ColourRun, HazariCombo.Run, HazariCombo.Colour, HazariCombo.Pair, HazariCombo.Indi), std.order)
+        assertEquals(std, std.moved(HazariCombo.Troy, -1))
+        assertEquals(std, std.moved(HazariCombo.Indi, 1))
+        assertEquals(HazariRuleSet(order = pairOverColour), std.moved(HazariCombo.Pair, -1))
+        val samples = listOf("2S 2H 2D", "4S 3S 2S", "4S 3H 2D", "5H 3H 2H", "2S 2H 3D", "5S 3H 2D")
+        for (r in listOf(std, HazariRuleSet(order = pairOverColour), HazariRuleSet(order = upsideDown), std.moved(HazariCombo.Colour, -3))) {
+            assertEquals(r.order, samples.map { s(it, r) }.sortedDescending().map { it.combo })
+        }
+        // Four cards count as the three that rank best under the match's order.
+        assertEquals(HazariCombo.Colour, s("AS KS 9S AH", std).combo)
+        assertEquals(HazariCombo.Pair, s("AS KS 9S AH", HazariRuleSet(order = pairOverColour)).combo)
     }
 
     @Test fun standardRulesRankAsBefore() {
@@ -47,7 +71,7 @@ class HazariCustomRulesTest {
     }
 
     @Test fun pairCanBeatColour() {
-        val r = HazariRuleSet(pairOverColour = true)
+        val r = HazariRuleSet(order = pairOverColour)
         assertTrue(s("2S 2H 3D", r) > s("AH KH 9H", r))
         assertTrue(s("3S 2H 4D", r) > s("2S 2H 3D", r))
         assertTrue(s("AH KH 9H", r) > s("AS KD 9C", r))
@@ -104,7 +128,7 @@ class HazariCustomRulesTest {
     @Test fun computerPlayersFollowTheRules() {
         for (seed in 1..6) {
             val hand = HazariRules.newMatch(Random(seed)).hands[0]
-            for (rules in listOf(HazariRuleSet.STANDARD, all, HazariRuleSet(pairOverColour = true), HazariRuleSet(freeOrder = true))) {
+            for (rules in listOf(HazariRuleSet.STANDARD, all, HazariRuleSet(order = pairOverColour), HazariRuleSet(freeOrder = true), HazariRuleSet(order = upsideDown))) {
                 for (level in HazariLevel.entries) {
                     val arr = HazariAi.arrange(HazariKnowledge(hand, rules = rules), level, Random(seed))
                     assertTrue("$level $rules", HazariArrangements.isValid(hand, arr, rules))
@@ -153,5 +177,9 @@ class HazariCustomRulesTest {
         assertEquals(indi, HazariStrength.upgrade(indi))
         val troy = HazariStrength.of(HazariCombo.Troy, 14, HazariRuleSet.STANDARD).code
         assertEquals(troy, HazariStrength.upgrade(troy))
+        // With another combination at the bottom, low codes are today's own and stay as they are.
+        val weakest = HazariRuleSet(order = upsideDown)
+        val low = HazariStrength.of(HazariCombo.Troy, 9, weakest).code
+        assertEquals(low, HazariStrength.upgrade(low, weakest))
     }
 }
