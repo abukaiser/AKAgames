@@ -70,6 +70,14 @@ enum class Sfx(val gain: Float) {
     HornDeepHold(1.0f),
     HornBikeHold(1.0f),
     HornScooterHold(1.0f),
+
+    // Egg Catcher: the plain beeps of an old handheld
+    EggRoll(0.18f),
+    EggCatch(0.5f),
+    EggBreak(0.7f),
+    EggPress(0.22f),
+    EggMilestone(0.6f),
+    EggOver(0.7f),
 }
 
 /**
@@ -573,6 +581,38 @@ object SfxSynth {
                 b.add(0f, rumble(1.8f, { t -> 300f + 2600f * exp(-((t - 0.6f) * (t - 0.6f)) * 6f) }, random) { t -> exp(-((t - 0.6f) * (t - 0.6f)) * 5f) }, 0.9f)
                 b.add(0f, rumble(1.8f, { 200f }, random) { t -> exp(-((t - 0.7f) * (t - 0.7f)) * 4f) }, 0.45f)
                 b.add(0.2f, tone(2400f, 900f, 1.2f, decay = 1.5f, attack = 0.3f), 0.06f)
+            }
+            Sfx.EggRoll -> {
+                // One dry tick of a piezo beeper as an egg rolls on a step.
+                b = Buffer(0.04f)
+                b.add(0f, tone(1480f, 1480f, 0.03f, Wave.Square, decay = 40f))
+            }
+            Sfx.EggCatch -> {
+                // Two quick rising beeps.
+                b = Buffer(0.16f)
+                b.add(0f, tone(1319f, 1319f, 0.05f, Wave.Square, decay = 14f), 0.8f)
+                b.add(0.05f, tone(1976f, 1976f, 0.1f, Wave.Square, decay = 18f), 0.8f)
+            }
+            Sfx.EggBreak -> {
+                // The shell's crack, a wet splat and a falling beep.
+                b = Buffer(0.5f)
+                b.add(0.02f, crackle(0.09f, 160f, random), 0.7f)
+                b.add(0.03f, rumble(0.2f, { t -> 1500f * exp(-t * 14f) + 200f }, random) { t -> exp(-t * 18f) }, 0.8f)
+                b.add(0.1f, tone(720f, 240f, 0.36f, Wave.Square, decay = 6f), 0.4f)
+            }
+            Sfx.EggPress -> {
+                b = Buffer(0.04f)
+                b.add(0f, tone(880f, 760f, 0.03f, Wave.Triangle, decay = 50f))
+            }
+            Sfx.EggMilestone -> {
+                // A little fanfare.
+                b = Buffer(0.6f)
+                listOf(1047f, 1319f, 1568f, 2093f).forEachIndexed { i, f -> b.add(i * 0.08f, tone(f, f, if (i == 3) 0.3f else 0.08f, Wave.Square, decay = 7f), 0.6f) }
+            }
+            Sfx.EggOver -> {
+                // Four sinking beeps, after the last egg has broken.
+                b = Buffer(1.35f)
+                listOf(784f, 659f, 523f, 392f).forEachIndexed { i, f -> b.add(0.35f + i * 0.2f, tone(f, f * 0.97f, if (i == 3) 0.38f else 0.17f, Wave.Square, decay = 4f), 0.6f) }
             }
         }
         val peak = b.data.maxOf { abs(it) }.coerceAtLeast(1e-6f)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#3B6B4A" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- Ramps -->
+    <path android:fillColor="#C98B4B" android:pathData="M0,26 L38,44 L36,50 L0,33 Z M120,26 L82,44 L84,50 L120,33 Z" />
+    <!-- Eggs on their way down -->
+    <path android:fillColor="#FFFDF5" android:pathData="M22,14 c5,0 8,8 8,12 c0,5 -3.5,8 -8,8 c-4.5,0 -8,-3 -8,-8 c0,-4 3,-12 8,-12 Z M60,24 c5,0 8,8 8,12 c0,5 -3.5,8 -8,8 c-4.5,0 -8,-3 -8,-8 c0,-4 3,-12 8,-12 Z" />
+    <!-- Basket handle and the eggs inside -->
+    <path android:strokeColor="#8F5A2B" android:strokeWidth="5" android:pathData="M34,76 C34,46 86,46 86,76" />
+    <path android:fillColor="#FFFDF5" android:pathData="M46,60 c6,0 10,9 10,14 v6 h-20 v-6 c0,-5 4,-14 10,-14 Z M74,60 c6,0 10,9 10,14 v6 h-20 v-6 c0,-5 4,-14 10,-14 Z" />
+    <path android:fillColor="#F6E9D2" android:pathData="M60,56 c6,0 10,9 10,14 v10 h-20 v-10 c0,-5 4,-14 10,-14 Z" />
+    <!-- Basket -->
+    <path android:fillColor="#F2C84B" android:pathData="M26,76 h68 c-1,18 -8,30 -20,31 h-28 c-12,-1 -19,-13 -20,-31 Z" />
+    <path android:strokeColor="#BF8E1F" android:strokeWidth="3" android:pathData="M29,87 H91 M34,97 H86 M46,78 L50,106 M60,78 V107 M74,78 L70,106" />
+    <path android:fillColor="#BF8E1F" android:pathData="M26,72 h68 a4,4 0 0 1 0,8 h-68 a4,4 0 0 1 0,-8 Z" />
+</vector>

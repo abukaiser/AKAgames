@@ -84,6 +84,7 @@ class LayoutTest {
         Triple("memory", "memory_board", null),
         Triple("racer", "racer_hub", null),
         Triple("moto", "moto_hub", null),
+        Triple("eggcatcher", "egg_menu", null),
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("arrows", "arrows_board", "Hint (3)"),
@@ -98,7 +99,7 @@ class LayoutTest {
             compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
             compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
             // Spades opens on its player selection, which has nothing to restart yet.
-            val buttons = if (id == "spades" || id == "racer" || id == "moto") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
+            val buttons = if (id == "spades" || id == "racer" || id == "moto" || id == "eggcatcher") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
             for (label in buttons) {
                 val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
                 val touch = node.touchBoundsInRoot
@@ -448,6 +449,8 @@ class LayoutTest {
         compose.waitForTag("game_banner_tictactoe")
         shot("dark_home_banners")
         compose.onNodeWithTag("layout_List").performClick()
+        // The layout is saved before it shows, so the banners are still there for a moment.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("game_banner_tictactoe").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("game_row_tictactoe"))
         compose.onNodeWithTag("game_row_tictactoe").performClick()
         compose.waitForTag("game_details")
