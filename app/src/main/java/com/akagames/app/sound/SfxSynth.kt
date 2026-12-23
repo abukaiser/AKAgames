@@ -78,6 +78,18 @@ enum class Sfx(val gain: Float) {
     EggPress(0.22f),
     EggMilestone(0.6f),
     EggOver(0.7f),
+
+    // Carrom: wood, bone and felt-soft pockets
+    CarromStrike(0.8f),
+    CarromHit(0.75f),
+    CarromCushion(0.6f),
+    CarromPocket(0.8f),
+    CarromQueen(0.6f),
+    CarromPlace(0.35f),
+    CarromTurn(0.35f),
+    CarromFoul(0.55f),
+    CarromWin(0.75f),
+    CarromLose(0.6f),
 }
 
 /**
@@ -613,6 +625,65 @@ object SfxSynth {
                 // Four sinking beeps, after the last egg has broken.
                 b = Buffer(1.35f)
                 listOf(784f, 659f, 523f, 392f).forEachIndexed { i, f -> b.add(0.35f + i * 0.2f, tone(f, f * 0.97f, if (i == 3) 0.38f else 0.17f, Wave.Square, decay = 4f), 0.6f) }
+            }
+            Sfx.CarromStrike -> {
+                // A fingernail's flick on the heavy striker: a dull thump with a click on top.
+                b = Buffer(0.16f)
+                b.add(0f, tone(420f, 210f, 0.12f, decay = 26f, attack = 0.001f), 0.8f)
+                b.add(0f, tone(2350f, 1900f, 0.03f, decay = 90f, attack = 0.0005f), 0.45f)
+                b.add(0f, noise(0.02f, 0.4f, 160f, random), 0.35f)
+            }
+            Sfx.CarromHit -> {
+                // Two polished discs: a hard, bright clack that dies at once.
+                b = Buffer(0.1f)
+                b.add(0f, clang(listOf(2780f, 4130f, 5900f), 0.06f, 70f), 0.8f)
+                b.add(0f, tone(1180f, 1050f, 0.05f, decay = 60f, attack = 0.0005f), 0.5f)
+                b.add(0f, noise(0.012f, 0.7f, 260f, random), 0.3f)
+            }
+            Sfx.CarromCushion -> {
+                // A disc against the wooden frame.
+                b = Buffer(0.16f)
+                b.add(0f, tone(310f, 250f, 0.13f, decay = 30f, attack = 0.001f), 0.8f)
+                b.add(0f, tone(860f, 780f, 0.06f, decay = 50f, attack = 0.001f), 0.4f)
+                b.add(0f, noise(0.02f, 0.3f, 140f, random), 0.3f)
+            }
+            Sfx.CarromPocket -> {
+                // Over the edge, then into the net and against the coins already there.
+                b = Buffer(0.42f)
+                b.add(0f, tone(620f, 170f, 0.14f, decay = 16f, attack = 0.002f), 0.8f)
+                b.add(0.1f, clang(listOf(1900f, 2950f), 0.05f, 60f), 0.4f)
+                b.add(0.17f, clang(listOf(1650f, 2600f), 0.05f, 60f), 0.22f)
+                b.add(0.08f, rumble(0.2f, { 500f }, random) { t -> exp(-t * 22f) }, 0.4f)
+            }
+            Sfx.CarromQueen -> {
+                b = Buffer(1.0f)
+                listOf(880f, 1109f, 1319f, 1760f).forEachIndexed { i, f -> b.add(i * 0.07f, bell(f, 0.7f, decay = 6f), 0.5f) }
+            }
+            Sfx.CarromPlace -> {
+                // The striker set down on the board.
+                b = Buffer(0.08f)
+                b.add(0f, tone(540f, 420f, 0.06f, decay = 50f, attack = 0.001f), 0.7f)
+                b.add(0f, noise(0.015f, 0.35f, 180f, random), 0.3f)
+            }
+            Sfx.CarromTurn -> {
+                b = Buffer(0.4f)
+                b.add(0f, bell(784f, 0.25f, decay = 12f), 0.6f)
+                b.add(0.09f, bell(1175f, 0.3f, decay = 11f), 0.6f)
+            }
+            Sfx.CarromFoul -> {
+                b = Buffer(0.5f)
+                b.add(0f, tone(330f, 311f, 0.18f, Wave.Triangle, decay = 7f), 0.7f)
+                b.add(0.17f, tone(247f, 220f, 0.32f, Wave.Triangle, decay = 6f), 0.8f)
+            }
+            Sfx.CarromWin -> {
+                // Up the scale to a ringing chord.
+                b = Buffer(1.9f)
+                listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.12f, bell(f, 0.6f, decay = 6f), 0.6f) }
+                for (f in listOf(1047f, 1319f, 1568f)) b.add(0.5f, bell(f, 1.3f, decay = 3f), 0.45f)
+            }
+            Sfx.CarromLose -> {
+                b = Buffer(1.3f)
+                listOf(440f, 392f, 330f, 262f).forEachIndexed { i, f -> b.add(i * 0.2f, bell(f, 0.6f, decay = 5f), 0.6f) }
             }
         }
         val peak = b.data.maxOf { abs(it) }.coerceAtLeast(1e-6f)

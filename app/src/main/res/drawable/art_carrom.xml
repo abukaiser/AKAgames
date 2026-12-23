@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carrom's icon: a corner of the board with its pocket, the striker and three coins. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#6B2F14" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#F0CE95" android:pathData="M17,11 H120 V100 a20,20 0 0 1 -20,20 H11 V17 a6,6 0 0 1 6,-6 Z" />
+    <path android:fillColor="#2A1108" android:pathData="M12,26 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z" />
+    <path android:strokeColor="#8A4A1E" android:strokeWidth="2.5" android:pathData="M11,26 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 Z" />
+    <path android:strokeColor="#A5522A" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M42,42 L62,62" />
+    <path android:fillColor="#33000000" android:pathData="M72,37 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:fillColor="#D32636" android:strokeColor="#7E0F1C" android:strokeWidth="2" android:pathData="M71,34 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:strokeColor="#FF8A94" android:strokeWidth="2.4" android:pathData="M76.2,34 a7.8,7.8 0 1 0 15.6,0 a7.8,7.8 0 1 0 -15.6,0 Z" />
+    <path android:fillColor="#33000000" android:pathData="M23,79 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:fillColor="#2B2422" android:strokeColor="#120D0C" android:strokeWidth="2" android:pathData="M22,76 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:strokeColor="#8C7F78" android:strokeWidth="2.4" android:pathData="M27.2,76 a7.8,7.8 0 1 0 15.6,0 a7.8,7.8 0 1 0 -15.6,0 Z" />
+    <path android:fillColor="#33000000" android:pathData="M50,59 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:fillColor="#FFF4DC" android:strokeColor="#A9813F" android:strokeWidth="2" android:pathData="M49,56 a13,13 0 1 0 26,0 a13,13 0 1 0 -26,0 Z" />
+    <path android:strokeColor="#C9A35F" android:strokeWidth="2.4" android:pathData="M54.2,56 a7.8,7.8 0 1 0 15.6,0 a7.8,7.8 0 1 0 -15.6,0 Z" />
+    <path android:fillColor="#33000000" android:pathData="M63,88 a21,21 0 1 0 42,0 a21,21 0 1 0 -42,0 Z" />
+    <path android:fillColor="#FFFBF0" android:strokeColor="#B47A1C" android:strokeWidth="2" android:pathData="M62,85 a21,21 0 1 0 42,0 a21,21 0 1 0 -42,0 Z" />
+    <path android:strokeColor="#E0A32E" android:strokeWidth="2.4" android:pathData="M70.4,85 a12.6,12.6 0 1 0 25.2,0 a12.6,12.6 0 1 0 -25.2,0 Z" />
+    <path android:fillColor="#C8372D" android:pathData="M83.0,76.0 L85.4,81.8 L91.6,82.2 L86.8,86.2 L88.3,92.3 L83.0,89.0 L77.7,92.3 L79.2,86.2 L74.4,82.2 L80.6,81.8 Z" />
+</vector>

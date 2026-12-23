@@ -1,3 +1,9 @@
+## 1.1.72
+- A new game: Carrom. Slide the striker along your base line, pull back anywhere on the board like a slingshot and let go. Coins knock into each other, the frame and the pockets as they would on a real board.
+- Three ways to play. Classic: clear your colour, but someone has to pocket and cover the red Queen first. Freestyle: every coin counts, first to 120 points. Disc Pool: no Queen, first to clear their colour.
+- Play the computer on Easy, Medium or Hard, share one phone between 2 or 4 people, or play with 2 or 4 people on their own phones over the same Wi-Fi or a hotspot. With four, partners sit across the board.
+- Ten short lessons with moving examples, strikers, coins and boards to choose from, your own statistics, and house rules in Settings. Leave a match and carry on later.
+
 ## 1.1.71
 - A new game: Egg Catcher. Hens lay eggs in four coops, and you swing Bruno the bear's basket to the end of the right ramp before each egg drops off. Four big buttons, one for each position; it plays upright or sideways. The screen looks like an old LCD handheld's: black ink figures on grey, over printed coops and ramps, with eggs that step down like its segments did.
 - Two ways to play. Game A uses three of the four coops at a gentler pace; Game B uses all four, faster and busier. Each keeps its own high score.
