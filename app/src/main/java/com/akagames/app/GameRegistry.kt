@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import com.akagames.app.data.ScoreDirection
 import com.akagames.app.games.arrows.ArrowOutGame
 import com.akagames.app.games.blocks.BlockEscapeGame
+import com.akagames.app.games.eggcatcher.EggCatcherGame
 import com.akagames.app.games.hazari.HazariGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
@@ -152,6 +153,17 @@ object GameRegistry {
             category = GameCategory.Arcade,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = MotoRushGame::bestSummary) { "Best score: $it" },
             content = { onExit -> MotoRushGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = EggCatcherGame.ID,
+            title = "Egg Catcher",
+            description = "Move the basket fast and catch the eggs rolling from four hen coops, like on an old handheld.",
+            artwork = R.drawable.art_eggcatcher,
+            banner = R.drawable.banner_eggcatcher,
+            accent = Accents.Amber,
+            category = GameCategory.Arcade,
+            record = RecordSpec(ScoreDirection.HigherIsBetter, summary = EggCatcherGame::bestSummary) { "Best score: $it" },
+            content = { onExit -> EggCatcherGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SpadesGame.ID,

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Egg Catcher's icon, drawn like its LCD screen: black ink on grey, with the ramps printed in orange. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#B2B3B1" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <!-- Ramps and grass, each over its soft shadow -->
+    <path android:fillColor="#24000000" android:pathData="M0,35 L36,56 V64 L0,43 Z M120,35 L88,56 V64 L120,43 Z M17,114 L20,103 L27,109 L32,99 L39,108 L46,101 L52,108 L62,98 L70,108 L77,101 L83,108 L91,99 L97,109 L103,103 L107,114 Z" />
+    <path android:fillColor="#B9670F" android:pathData="M0,31 L34,52 V60 L0,39 Z M120,31 L86,52 V60 L120,39 Z" />
+    <!-- Eggs on their way down -->
+    <path android:fillColor="#B2B3B1" android:strokeColor="#19191B" android:strokeWidth="4.5" android:pathData="M16,13 c6,0 9,9 9,13 c0,6 -4,9 -9,9 c-5,0 -9,-3 -9,-9 c0,-4 3,-13 9,-13 Z M102,15 c6,0 9,9 9,13 c0,6 -4,9 -9,9 c-5,0 -9,-3 -9,-9 c0,-4 3,-13 9,-13 Z" />
+    <path android:fillColor="#12912F" android:pathData="M15,111 L18,100 L25,106 L30,96 L37,105 L44,98 L50,105 L60,95 L68,105 L75,98 L81,105 L89,96 L95,106 L101,100 L105,111 Z" />
+    <!-- Handle, the eggs inside, then the basket in solid ink with its weave left blank -->
+    <path android:strokeColor="#19191B" android:strokeWidth="5" android:pathData="M29,68 C29,14 91,14 91,68" />
+    <path android:fillColor="#B2B3B1" android:strokeColor="#19191B" android:strokeWidth="3.5" android:pathData="M43,51 c6,0 9,9 9,14 v10 h-18 v-10 c0,-5 3,-14 9,-14 Z M77,51 c6,0 9,9 9,14 v10 h-18 v-10 c0,-5 3,-14 9,-14 Z M60,44 c7,0 11,10 11,16 v14 h-22 v-14 c0,-6 4,-16 11,-16 Z" />
+    <path android:fillColor="#19191B" android:pathData="M25,66 Q60,73 95,66 C95,89 82,104 60,104 C38,104 25,89 25,66 Z" />
+    <path android:strokeColor="#B2B3B1" android:strokeWidth="2" android:pathData="M30,78 Q60,85 90,78 M37,90 Q60,97 83,90 M43,74 L48,98 M60,76 V100 M77,74 L72,98" />
+</vector>
