@@ -26,6 +26,8 @@ permissions:
 
 env:
   RELEASES_REPO: abukaiser/AKAgames-releases
+  TEST_ANDROID: 15-robolectric-12650502-i7
+  TEST_ANDROID_SHA512: 87bdd0341838f5f630e1ff412ab29cb2f06e0f8cb7751f14679d11b4ee6084873001f8f6a8581ae6e139fa7c9a654b632412827430f984ebecc3c2588674f7e7
 
 concurrency:
   group: release-${{ github.ref }}
@@ -76,6 +78,36 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Signing secrets are not set; publishing the debug APK instead of a signed release build."
           fi
+
+      # The screen tests run on a simulated Android, which Robolectric would download in the middle of
+      # the tests, once and without retrying. Having it ready means a Maven outage can't stop a release.
+      # The version goes with Robolectric's (gradle/libs.versions.toml) and the tests' sdk: when either
+      # changes, update it and the checksum. If they are out of step, Robolectric downloads its own as before.
+      - name: Restore the simulated Android
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-${{ env.TEST_ANDROID }}
+
+      - name: Download the simulated Android if it isn't saved
+        run: |
+          name="android-all-instrumented-$TEST_ANDROID.jar"
+          folder="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$TEST_ANDROID"
+          good() { echo "$TEST_ANDROID_SHA512  $1" | sha512sum --check --status 2>/dev/null; }
+          if good "$folder/$name"; then echo "Using the saved copy."; exit 0; fi
+          mkdir -p "$folder"
+          rm -f "$folder/$name"
+          for server in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl -fsSL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 -o "$folder/$name.part" \
+                 "$server/org/robolectric/android-all-instrumented/$TEST_ANDROID/$name" && good "$folder/$name.part"; then
+              mv "$folder/$name.part" "$folder/$name"
+              echo "Downloaded from $server."
+              exit 0
+            fi
+            echo "::warning::Couldn't get $name from $server."
+          done
+          # Not fatal here: the tests try once more themselves, and fail if they can't have it.
+          rm -f "$folder/$name.part"
 
       - name: Test and build
         env:
