@@ -1,6 +1,7 @@
 ## 1.1.69
 - Hazari: the settings are more compact, so more fits on the screen, above all in Group priority.
 - In every game's settings, choice names that were cut off on phones with large text, such as Normal and Counter-clockwise, now shrink to fit.
+- Moto Rush: the mirrors over the bars sit where you'd expect again. Since the rider sat taller they had sunk into the bottom corners, with the right one hidden under the brake pedal; they're now on taller stems, beside the road ahead and just above the horn and pedals, on every bike.
 
 ## 1.1.68
 - Hazari: choose which groups beat which. Settings › Group priority puts Troy, Colour Run, Run, Colour, Pair and Indi in any order, from your next new match.
