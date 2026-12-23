@@ -90,6 +90,7 @@ class LayoutTest {
         Triple("arrows", "arrows_board", "Hint (3)"),
         Triple("skypatrol", "sky_board", "Start"),
         Triple("spades", "spades_lobby", null),
+        Triple("carrom", "carrom_home", null),
     )
 
     private fun checkAllGames(prefix: String, grid: Boolean) {
@@ -99,7 +100,7 @@ class LayoutTest {
             compose.onNodeWithContentDescription("Back to games").assertIsDisplayed()
             compose.onNodeWithContentDescription("How to play").assertIsDisplayed()
             // Spades opens on its player selection, which has nothing to restart yet.
-            val buttons = if (id == "spades" || id == "racer" || id == "moto" || id == "eggcatcher") listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
+            val buttons = if (id in setOf("spades", "racer", "moto", "eggcatcher", "carrom")) listOf("Back to games", "How to play") else listOf("Back to games", "How to play", "Restart")
             for (label in buttons) {
                 val node = compose.onNodeWithContentDescription(label).fetchSemanticsNode()
                 val touch = node.touchBoundsInRoot
