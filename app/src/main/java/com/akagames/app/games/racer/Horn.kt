@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer
 
+import androidx.compose.foundation.systemGestureExclusion
 import com.akagames.app.sound.HornDuck
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -158,6 +159,7 @@ internal fun HornButton(modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(HORN_TOUCH)
+            .systemGestureExclusion()
             .testTag("horn")
             .semantics {
                 contentDescription = "Horn"

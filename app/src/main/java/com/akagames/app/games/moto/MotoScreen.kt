@@ -1,5 +1,7 @@
 package com.akagames.app.games.moto
 
+import com.akagames.app.games.racer.clearOfHomeSwipe
+import androidx.compose.foundation.systemGestureExclusion
 import com.akagames.app.sound.HornDuck
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -564,9 +566,9 @@ private fun MotoRide(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
                 if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
-                    if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-                    HornButton(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = if (tilt) 6.dp else 96.dp))
-                    Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                    if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).clearOfHomeSwipe().padding(start = 14.dp, bottom = 12.dp))
+                    HornButton(Modifier.align(Alignment.BottomStart).clearOfHomeSwipe().padding(start = 18.dp, bottom = if (tilt) 6.dp else 96.dp))
+                    Row(Modifier.align(Alignment.BottomEnd).clearOfHomeSwipe().padding(end = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
                         var brake by remember { mutableStateOf(false) }
                         var gas by remember { mutableStateOf(false) }
                         Pedal("BRAKE", "moto_brake", "Brake, hold to slow down", 92, 78, brake, Color(0xFFE5484D)) { brake = it; vm.brake(it) }
@@ -711,6 +713,7 @@ private fun SteerButtons(onSteer: (Float) -> Unit, modifier: Modifier) {
             Box(
                 Modifier
                     .size(80.dp)
+                    .systemGestureExclusion()
                     .clip(CircleShape)
                     .background(if (down) Color(0xCC2B3445) else Color(0x80101620))
                     .border(2.dp, Color.White.copy(alpha = if (down) 0.5f else 0.22f), CircleShape)
