@@ -136,13 +136,13 @@ internal fun EggMenu(
 /** A moment of play for the menu: a full basket, an egg on every ramp and Tilly at her window. */
 private fun DrawScope.drawMenuScene() {
     for (lane in Lane.entries) drawHen(lane, 0f, resting = false, time = 0.6f)
-    drawFriend(1f, 0.12f)
+    drawFriend(true, 0f)
     drawEggState(Egg(1, Lane.UpperLeft, EggPhase.Falling, 0.55f))
     drawEggState(Egg(2, Lane.LowerLeft, EggPhase.Falling, 0.2f))
     drawEggState(Egg(3, Lane.UpperRight, EggPhase.Falling, 0.93f))
     drawEggState(Egg(4, Lane.LowerRight, EggPhase.Falling, 0.4f))
-    drawBear(BasketPose.at(Lane.UpperRight), eggsInside = 3)
-    drawLcdNumber(200, 134f, 7f, 13f, 3)
+    drawBear(Lane.UpperRight)
+    drawLcdNumber(200, 127f, 6.4f, 11.4f)
 }
 
 @Composable
@@ -218,10 +218,9 @@ internal fun EggHelp(accent: Color, onBack: () -> Unit) = CappedFont {
                     Canvas(Modifier.fillMaxSize()) {
                         inField {
                             for (l in Lane.entries) drawHen(l, 0f, resting = false, time = 0f)
-                            drawFriend(0f, 0f)
                             drawEgg(EggField.rampPoint(lane, 0.86f))
-                            for (l in Lane.entries) if (l != lane) drawCircle(Color(0xAA2B2A33), 9f, EggField.basket(l) + Offset(0f, 3f), style = Stroke(0.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f, 2f))))
-                            drawBear(BasketPose.at(lane), eggsInside = 1)
+                            for (l in Lane.entries) if (l != lane) drawCircle(Ink, 8f, EggField.basket(l) + Offset(0f, 2f), style = Stroke(0.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f, 2f))))
+                            drawBear(lane)
                         }
                         for (l in Lane.entries) positionNumber(measurer, l, l == lane, accent)
                     }
@@ -247,10 +246,10 @@ internal fun EggHelp(accent: Color, onBack: () -> Unit) = CappedFont {
 
 private fun DrawScope.positionNumber(measurer: TextMeasurer, lane: Lane, on: Boolean, accent: Color) {
     val k = size.width / EggField.WIDTH
-    val at = (EggField.basket(lane) + Offset(0f, if (on) -15f else 3f)) * k
-    val r = 5.2f * k
-    drawCircle(if (on) accent else Color(0xFFF7F4E8), r, at)
-    drawCircle(Color(0xFF2B2A33), r, at, style = Stroke(0.8f * k))
-    val text = measurer.measure((lane.ordinal + 1).toString(), TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (7f * k).toSp(), color = Color(0xFF1B1D25)))
+    val at = (EggField.basket(lane) + Offset(0f, if (on) -14f else 2f)) * k
+    val r = 4.8f * k
+    drawCircle(if (on) accent else Paper, r, at)
+    drawCircle(Ink, r, at, style = Stroke(0.8f * k))
+    val text = measurer.measure((lane.ordinal + 1).toString(), TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (6.4f * k).toSp(), color = Color(0xFF1B1D25)))
     drawText(text, topLeft = at - Offset(text.size.width / 2f, text.size.height / 2f))
 }

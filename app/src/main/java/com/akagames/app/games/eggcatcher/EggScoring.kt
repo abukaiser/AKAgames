@@ -12,7 +12,6 @@ object EggScoring {
     const val NOTICE_SECONDS = 1.6f
 
     const val FIRST_FRIEND_SECONDS = 9f
-    private const val FRIEND_SLIDE_SECONDS = 0.35f
 
     /** Adds [caught] points one at a time, so no milestone is stepped over. */
     fun catchEggs(s: EggState, caught: Int): EggState {
@@ -28,7 +27,6 @@ object EggScoring {
         val eases = score % config.easeEvery == 0
         return s.copy(
             score = score,
-            catchAge = 0f,
             halfMisses = if (recovers) 0 else s.halfMisses,
             recoveries = s.recoveries + if (recovers) 1 else 0,
             milestones = s.milestones + if (eases || recovers) 1 else 0,
@@ -63,11 +61,9 @@ object EggScoring {
         val left = s.friendLeft - dt
         val turn = left <= 0f
         val out = if (turn) !s.friendOut else s.friendOut
-        val towards = dt / FRIEND_SLIDE_SECONDS
         return s.copy(
             friendOut = out,
             friendLeft = if (!turn) left else if (out) 6f + random.nextFloat() * 5f else 8f + random.nextFloat() * 8f,
-            friendShown = (s.friendShown + if (out) towards else -towards).coerceIn(0f, 1f),
         )
     }
 

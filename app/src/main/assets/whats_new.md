@@ -1,5 +1,5 @@
 ## 1.1.71
-- A new game: Egg Catcher. Hens lay eggs in four coops, and you swing Bruno the bear's basket to the end of the right ramp before each egg drops off. Four big buttons, one for each position; it plays upright or sideways.
+- A new game: Egg Catcher. Hens lay eggs in four coops, and you swing Bruno the bear's basket to the end of the right ramp before each egg drops off. Four big buttons, one for each position; it plays upright or sideways. The screen looks like an old LCD handheld's: black ink figures on grey, over printed coops and ramps, with eggs that step down like its segments did.
 - Two ways to play. Game A uses three of the four coops at a gentler pace; Game B uses all four, faster and busier. Each keeps its own high score.
 - Every egg caught is a point, and three misses end the game. While Tilly the kitten waves from her window, a miss counts only half. At 200 and 500 points your misses are cleared, and at every 100 the pace eases for a while.
 

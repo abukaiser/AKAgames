@@ -65,9 +65,6 @@ data class EggState(
     /** Misses so far, counted in halves so that they add up exactly. */
     val halfMisses: Int = 0,
     val basket: Lane = Lane.LowerLeft,
-    /** Where the basket was before, and the seconds since it moved, for drawing its glide. */
-    val basketFrom: Lane = Lane.LowerLeft,
-    val basketAge: Float = 1f,
     val eggs: List<Egg> = emptyList(),
     val nextEggId: Int = 1,
     /** Seconds until the next egg is laid. */
@@ -81,12 +78,9 @@ data class EggState(
     val friendOut: Boolean = false,
     /** Seconds until the friend comes out or goes in. */
     val friendLeft: Float = EggScoring.FIRST_FRIEND_SECONDS,
-    /** How far out of the window the friend is, 0..1, for drawing. */
-    val friendShown: Float = 0f,
     val notice: EggNotice? = null,
     val noticeAge: Float = 0f,
-    /** Seconds since the last catch and since game over, for drawing. */
-    val catchAge: Float = 99f,
+    /** Seconds since game over, for drawing. */
     val overAge: Float = 0f,
     val moves: Int = 0,
     val laid: Int = 0,

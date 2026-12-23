@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -55,6 +56,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -272,65 +274,53 @@ private fun GameScreen(ui: State<EggUiState>, hud: EggHud, onMove: (Lane) -> Uni
             },
     ) {
         Canvas(Modifier.fillMaxSize()) { drawRound(ui.value.game, calm, measurer) }
-        Box(Modifier.fillMaxSize()) {
-            if (hud.status == EggStatus.Ready) {
-                Pill("${hud.mode.label.uppercase()}  ·  GET READY!", "egg_ready", Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
-            } else if (hud.notice != null) {
-                Pill(hud.notice.text, "egg_notice", Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
-            }
-        }
+        if (hud.status == EggStatus.Ready) Message("GET READY!", "egg_ready")
+        else if (hud.notice != null) Message(hud.notice.text, "egg_notice")
     }
 }
 
-/** Seconds the basket takes to glide to a new position. The catch itself counts from the tap. */
-private const val GLIDE_SECONDS = 0.07f
-
 private fun DrawScope.drawRound(g: EggState, calm: Boolean, measurer: TextMeasurer) {
     val resting = EggSpawner.restingLane(g.mode, g.halfMisses)
-    val bump = if (calm) 0f else (1f - g.catchAge / 0.16f).coerceIn(0f, 1f)
     inField {
-        drawFriend(if (calm) (if (g.friendOut) 1f else 0f) else g.friendShown, if (calm) 0f else g.time)
+        drawFriend(g.friendOut, if (calm) 0f else g.time)
         for (lane in Lane.entries) {
             val laying = g.eggs.firstOrNull { it.lane == lane && it.phase == EggPhase.Spawning }
             // A coop with an egg still on its ramp doesn't look asleep yet.
             val asleep = lane == resting && g.eggs.none { it.lane == lane && it.live }
-            drawHen(lane, laying?.let { it.age / EggMovement.SPAWN_SECONDS } ?: 0f, asleep, if (calm) 0.4f else g.time)
+            drawHen(lane, laying?.let { it.age / EggMovement.SPAWN_SECONDS } ?: 0f, asleep, if (calm) 0f else g.time)
         }
-        drawLcdNumber(g.score, 134f, 7f - bump, 13f + bump * 2f, 3)
-        drawMisses(g.halfMisses, Offset(121f, 31f), g.time + g.overAge, steady = calm || g.status != EggStatus.Playing)
-        for (egg in g.eggs) if (egg.phase == EggPhase.Broken) drawEggState(egg, calm)
-        val glide = if (calm) 1f else (g.basketAge / GLIDE_SECONDS).coerceIn(0f, 1f)
-        val pose = BasketPose.between(BasketPose.at(g.basketFrom), BasketPose.at(g.basket), glide)
-        drawBear(pose, bump, eggsInside = minOf(g.score, 3), sad = g.isOver || g.breather > 0f, time = if (calm) 0f else g.time)
-        for (egg in g.eggs) if (egg.phase != EggPhase.Broken) drawEggState(egg, calm)
+        drawLcdNumber(g.score, 127f, 6.4f, 11.4f)
+        drawMisses(g.halfMisses, Offset(120f, 32f), g.time + g.overAge, steady = calm || g.status != EggStatus.Playing)
+        for (egg in g.eggs) if (egg.phase == EggPhase.Broken) drawEggState(egg)
+        drawBear(g.basket, worried = g.isOver || g.breather > 0f)
+        for (egg in g.eggs) if (egg.phase != EggPhase.Broken) drawEggState(egg)
     }
-    val k = size.width / EggField.WIDTH
-    fun label(text: String, at: Offset, units: Float, color: Color = Color(0xFF2B2A33), alpha: Float = 1f) {
-        val t = measurer.measure(text, TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (units * k).toSp()))
-        drawText(t, color, Offset(at.x * k - t.size.width / 2f, at.y * k - t.size.height / 2f), alpha)
-    }
-    label("MISS", Offset(98f, 31f), 5.4f)
-    if (!calm && g.catchAge < 0.5f && !g.isOver) {
-        val t = g.catchAge / 0.5f
-        label("+1", EggField.basket(g.basket) + Offset(0f, -13f - 7f * t), 7f, alpha = 1f - t * t)
-    }
+    drawLcdText(measurer, "MISS", Offset(103f, 22.4f), 5.2f)
+    drawLcdText(measurer, g.mode.label.uppercase(), if (g.mode == EggMode.A) Offset(17f, 96f) else Offset(143f, 96f), 4.6f)
 }
 
+/** Printed capitals [units] of the field high, centred on [at]. */
+internal fun DrawScope.drawLcdText(measurer: TextMeasurer, text: String, at: Offset, units: Float) {
+    val k = size.width / EggField.WIDTH
+    val t = measurer.measure(text, TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (units * k).toSp(), letterSpacing = (units * k * 0.08f).toSp()))
+    drawText(t, Ink, Offset(at.x * k - t.size.width / 2f, at.y * k - t.size.height / 2f))
+}
+
+/** A message in the clear strip above Bruno, between the friend and the misses, in the screen's own ink. */
 @Composable
-private fun Pill(text: String, tag: String, modifier: Modifier) {
+private fun Message(text: String, tag: String) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val k = maxWidth / EggField.WIDTH
+    val size = with(LocalDensity.current) { (k * 4.6f).toSp() }
     Text(
         text,
-        color = Color.White,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
+        color = Ink,
+        fontFamily = Inter,
+        fontSize = size,
+        lineHeight = size * 1.2f,
         fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 1.sp,
-        maxLines = 1,
-        modifier = modifier
-            .background(Color(0xE62B2A33), EggShape)
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .testTag(tag)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        modifier = Modifier.offset(x = k * 53f, y = k * 6f).width(k * 42f).testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

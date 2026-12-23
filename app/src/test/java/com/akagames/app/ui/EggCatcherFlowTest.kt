@@ -208,7 +208,7 @@ class EggCatcherFlowTest {
         shot("egg_playing_light")
     }
 
-    /** The screen keeps its 3:2 shape, and it and every button fit without overlapping. */
+    /** The screen keeps its shape, and it and every button fit without overlapping. */
     private fun checkRound(name: String) {
         compose.onNodeWithTag("egg_play_A").performScrollTo().performClick()
         compose.waitForTag("egg_screen")
@@ -216,7 +216,7 @@ class EggCatcherFlowTest {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val screen = compose.onNodeWithTag("egg_screen").assertIsDisplayed().getUnclippedBoundsInRoot()
         shot("egg_$name")
-        assertEquals("$name shape", 1.5f, (screen.width - 10.dp) / (screen.height - 10.dp), 0.03f)
+        assertEquals("$name shape", 1.6f, (screen.width - 10.dp) / (screen.height - 10.dp), 0.03f)
         assertTrue("$name screen too small: $screen", screen.width >= 240.dp)
         val buttons = Lane.entries.map { compose.onNodeWithTag("egg_button_${it.name}").assertIsDisplayed().getUnclippedBoundsInRoot() }
         for (b in buttons + screen) assertTrue("$name: $b off screen", b.left >= root.left && b.right <= root.right && b.top >= root.top && b.bottom <= root.bottom)

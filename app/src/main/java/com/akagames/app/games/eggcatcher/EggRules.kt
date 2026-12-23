@@ -13,10 +13,10 @@ object EggRules {
 
     fun newGame(mode: EggMode) = EggState(mode = mode)
 
-    /** Moves the basket. It is there at once; only the drawing takes a moment. Ignored unless a round is on. */
+    /** Moves the basket. It is there at once. Ignored unless a round is on. */
     fun move(s: EggState, lane: Lane): EggState =
         if (s.status != EggStatus.Playing && s.status != EggStatus.Ready || s.basket == lane) s
-        else s.copy(basket = lane, basketFrom = s.basket, basketAge = 0f, moves = s.moves + 1)
+        else s.copy(basket = lane, moves = s.moves + 1)
 
     fun pause(s: EggState): EggState =
         if (s.status == EggStatus.Playing || s.status == EggStatus.Ready) s.copy(status = EggStatus.Paused) else s
@@ -28,13 +28,13 @@ object EggRules {
         EggStatus.Paused -> s
         EggStatus.Ready -> {
             val left = s.readyLeft - STEP
-            val counted = s.copy(readyLeft = left.coerceAtLeast(0f), basketAge = s.basketAge + STEP)
+            val counted = s.copy(readyLeft = left.coerceAtLeast(0f))
             if (left > 0f) counted else counted.copy(status = EggStatus.Playing)
         }
         EggStatus.GameOver -> {
             // Only the last egg's fall is still shown.
             val moved = EggMovement.step(s.eggs, s.basket, 1f, STEP)
-            s.copy(eggs = moved.eggs, basketAge = s.basketAge + STEP, overAge = s.overAge + STEP)
+            s.copy(eggs = moved.eggs, overAge = s.overAge + STEP)
         }
         EggStatus.Playing -> play(s, random)
     }
@@ -46,8 +46,6 @@ object EggRules {
             time = s.time + STEP,
             eggs = moved.eggs,
             rolls = s.rolls + moved.rolls,
-            catchAge = s.catchAge + STEP,
-            basketAge = s.basketAge + STEP,
             notice = s.notice.takeIf { noticeAge < EggScoring.NOTICE_SECONDS },
             noticeAge = noticeAge,
             breather = (s.breather - STEP).coerceAtLeast(0f),

@@ -45,7 +45,7 @@ object EggCatcherGame {
         "Each button moves the basket straight to its own position: upper left, lower left, upper right or lower right. You can also tap that quarter of the screen.",
         "Every egg you catch is a point.",
         "An egg you miss breaks and costs a miss. Three misses end the game. The ramps are cleared for a moment after each one.",
-        "When Tilly the kitten waves from her window, a missed egg costs only half a miss, shown as half an egg.",
+        "When Tilly the kitten waves from her window, a missed egg costs only half a miss, and the last chick beside MISS blinks.",
         "At 200 and 500 points all your misses are cleared.",
         "The eggs come faster and faster, but at every 100 points the game slows down a little before it speeds up again.",
         "Game A uses three coops at a time. The fourth hen sleeps, and which one it is changes with your misses.",

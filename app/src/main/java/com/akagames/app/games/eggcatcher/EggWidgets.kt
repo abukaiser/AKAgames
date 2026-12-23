@@ -68,7 +68,7 @@ internal inline fun DrawScope.inField(crossinline block: DrawScope.() -> Unit) {
     scale(k, k, Offset.Zero) { block() }
 }
 
-/** The handheld's screen: the farmyard behind, [content] (drawn or composed) in front, in a dark frame. */
+/** The handheld's screen: the printed scenery behind, [content] (drawn or composed) in front, in a dark frame. */
 @Composable
 internal fun EggScreenFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
