@@ -55,6 +55,8 @@ rider's own view, from the `Eye` node).
   Its dashboard (`dash.py`) is a colour screen, a round clock, or twin clocks whose needles `Needle`
   (speed) and `NeedleRev` (revs) the game turns about their own Z. Its paint is the material `Paint`, its second colour
   `Trim`, so the game can recolour every bike.
+- Each car's wheels are the nodes `Axle0` (the front pair), `Axle1` and, on the lorry, `Axle2`, with their
+  origins on the axles, so the game can roll them about X (`Axle` in `Props.kt`). The callipers stay on `Car`.
 - Cars have `Paint` (recoloured per car), `CarHead`, `CarTail` (brightened when braking) and the
   objects `BlinkL` and `BlinkR` (shown while indicating). The taxi's yellow is its own material
   (`TaxiYellow`), so it keeps it.
@@ -112,7 +114,8 @@ crops them and saves them as `car3d_*.webp` and `bike3d_*.webp`.
 
 The pictures are PPM files (`city_rider.ppm`, `garage_raptor.ppm` and so on). Pass
 `-Pmoto3d.shots=countryside_chase,desert_rider` to draw only some, and `-Pmoto3d.metres=` to ride
-further before drawing (Moto Rush only). Highway Run's pictures are `country_cockpit.ppm`,
+further before drawing (Moto Rush only), and `-Pmoto3d.frames=` to draw more frames first than three:
+a picture at 3 and another at 4 show the wheels turn. (Many more, and the software renderer shrinks the view.) Highway Run's pictures are `country_cockpit.ppm`,
 `into_desert.ppm` (just before the desert begins), `crash_chase.ppm` and so on; City Missions'
 are `day_chase.ppm`, `night_cockpit.ppm`, `park_chase.ppm`, `tour_chase.ppm`, `showcase.ppm`, `garage_gt.ppm` and so on.
 

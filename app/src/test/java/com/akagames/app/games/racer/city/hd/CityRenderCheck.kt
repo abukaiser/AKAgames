@@ -79,7 +79,7 @@ class CityRenderCheck {
             val stage = CityDriveStage(context, { sim }, { shot.view }, mission.time, shot.car, skins)
             val w = 960
             val h = 432
-            val px = stage.renderOffscreen(w, h, 3) { sim.advance(1f / 30f) }
+            val px = stage.renderOffscreen(w, h, RenderCheckKit.frames) { sim.advance(1f / 30f) }
             RenderCheckKit.save(shot.name, w, h, px)
             stage.destroy()
         }
@@ -96,7 +96,7 @@ class CityRenderCheck {
         val stage = CityDriveStage(context, { sim }, { CityView.Chase }, TimeOfDay.Dusk, CityCar.Gt, null, showcase = true)
         val w = 960
         val h = 432
-        val px = stage.renderOffscreen(w, h, 3) { sim.advance(1f / 30f) }
+        val px = stage.renderOffscreen(w, h, RenderCheckKit.frames) { sim.advance(1f / 30f) }
         RenderCheckKit.save("showcase", w, h, px)
         stage.destroy()
     }

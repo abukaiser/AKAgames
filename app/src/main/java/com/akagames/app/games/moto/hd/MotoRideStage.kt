@@ -6,6 +6,7 @@ import com.akagames.app.games.hd.Mat4
 import com.akagames.app.games.hd.Mirror
 import com.akagames.app.games.hd.RoadStage
 import com.akagames.app.games.hd.Scenery
+import com.akagames.app.games.hd.WheelRolls
 import com.akagames.app.games.hd.baseColor
 import com.akagames.app.games.hd.emissive
 import com.akagames.app.games.hd.linear
@@ -70,7 +71,6 @@ internal class MotoRideStage(
     private val riderRest = HashMap<Int, FloatArray>()
     private var tailLamp: MaterialInstance? = null
     private val headLamps = ArrayList<MaterialInstance>()
-    private var wheelSpin = 0f
     private val bikeWorld = FloatArray(16)
 
     /** The mirrors, each with the node on its glass, and those in sight this frame. */
@@ -194,7 +194,7 @@ internal class MotoRideStage(
         for (c in sim.cars) {
             val side = if (c.targetLane < 0) 0 else if (c.targetLane > c.lane) 1 else -1
             vehicle(
-                model(c), c.s, c.d, c.oncoming, TRAFFIC_PAINT[c.color % TRAFFIC_PAINT.size],
+                c.id, model(c), c.s, c.d, c.oncoming, TRAFFIC_PAINT[c.color % TRAFFIC_PAINT.size],
                 if (c.kind == MotoVehicle.Van) 0.5f else 0f, c.braking, side,
             )
         }
@@ -219,7 +219,7 @@ internal class MotoRideStage(
     // ---------------------------------------------------------------- the bike, the rider and the camera
 
     override fun placePlayer(dt: Float) {
-        wheelSpin = (wheelSpin + sim.speed * dt / 0.31f) % (2 * PI.toFloat())
+        val wheelSpin = wheelRolls.at(WheelRolls.OWN, sp, 0f, 0.31f)
         val bikeYaw = atan2(sim.sideSpeed, max(sim.speed, 3f))
         val h = at(sim.s, sim.d) + bikeYaw
         val roll: Float

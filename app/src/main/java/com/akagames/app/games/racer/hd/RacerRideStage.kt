@@ -1,6 +1,7 @@
 package com.akagames.app.games.racer.hd
 
 import android.content.Context
+import com.akagames.app.games.hd.Axle
 import com.akagames.app.games.hd.Mat4
 import com.akagames.app.games.hd.Mirror
 import com.akagames.app.games.hd.Prop
@@ -8,7 +9,10 @@ import com.akagames.app.games.moto.MotoCourse
 import com.akagames.app.games.moto.MotoScene
 import com.akagames.app.games.hd.RoadStage
 import com.akagames.app.games.hd.Scenery
+import com.akagames.app.games.hd.WheelRolls
+import com.akagames.app.games.hd.axlesOf
 import com.akagames.app.games.hd.emissive
+import com.akagames.app.games.hd.roll
 import com.akagames.app.games.racer.DZ
 import com.akagames.app.games.racer.LAT
 import com.akagames.app.games.racer.ROAD_SCROLL
@@ -68,6 +72,7 @@ internal class RacerRideStage(
     private lateinit var carAsset: FilamentAsset
     private val parts = HashMap<String, Int>()
     private val rest = HashMap<Int, FloatArray>()
+    private var axles = emptyList<Axle>()
     private var tailLamp: MaterialInstance? = null
     private val headLamps = ArrayList<MaterialInstance>()
     private val carWorld = FloatArray(16)
@@ -116,6 +121,7 @@ internal class RacerRideStage(
             val e = parts[name] ?: continue
             rest[e] = tm.getTransform(tm.getInstance(e), FloatArray(16))
         }
+        axles = axlesOf(engine, carAsset, carAsset.entities)
         // Your own indicators stay off.
         for (name in listOf("BlinkL", "BlinkR")) parts[name]?.let { scene.remove(it) }
         carBody = carAsset.renderableEntities.filter { carAsset.getName(it) !in setOf("BlinkL", "BlinkR") }.toIntArray()
@@ -170,9 +176,11 @@ internal class RacerRideStage(
             // New traffic appears about 160 m ahead: it grows in over a few metres rather than popping up.
             val grow = ((APPEAR - ahead) / 12f).coerceIn(0.02f, 1f)
             vehicle(
-                model(v), s, d, v.oncoming, TrafficPaints[v.color % TrafficPaints.size],
+                v.id, model(v), s, d, v.oncoming, TrafficPaints[v.color % TrafficPaints.size],
                 if (v.kind == VehicleKind.Van) 0.45f else 0f, braking = false, blink = blink,
                 scale = grow, fallback = if (v.kind == VehicleKind.Car) "saloon" else null,
+                // By its own speed: its place on the road is drawn on a squeezed scale, relative to yours.
+                rolled = if (state.status == RacerStatus.Running) v.speed / 3.6f * frameTime else 0f,
             )
         }
     }
@@ -201,6 +209,7 @@ internal class RacerRideStage(
         Mat4.place(carWorld, px, py, 0f, h, state.lean * 0.035f)
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(carAsset.root), carWorld)
+        axles.firstOrNull()?.let { axles.roll(engine, wheelRolls.at(WheelRolls.OWN, sp, 0f, it.radius)) }
         // Just after a knock the car flashes (from behind) while nothing can hit it.
         val flashOff = viewMode != RacerView.Cockpit && state.shielded && state.status == RacerStatus.Running &&
             ((state.hitAge * 9f).toInt() % 2 == 1)

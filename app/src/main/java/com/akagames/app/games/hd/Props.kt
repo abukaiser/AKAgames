@@ -3,15 +3,43 @@ package com.akagames.app.games.hd
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Scene
+import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 
-/** One copy of a model, and for cars their own paint, tail lights and indicators. */
+/** One pair of a car's wheels: the entity, and where it sits on the car. */
+internal class Axle(val entity: Int, val rest: FloatArray) {
+    /** The axle's height above the road is the wheel's radius. */
+    val radius get() = rest[13]
+}
+
+/** The wheels that turn among a car model's [entities]: its nodes named Axle0 (the front), Axle1 and so on. */
+internal fun axlesOf(engine: Engine, asset: FilamentAsset, entities: IntArray): List<Axle> {
+    val tm = engine.transformManager
+    return entities.filter { asset.getName(it)?.startsWith("Axle") == true }
+        .map { Axle(it, tm.getTransform(tm.getInstance(it), FloatArray(16))) }
+}
+
+/** Turns the wheels to [angle] radians, rolling forwards as it grows. */
+internal fun List<Axle>.roll(engine: Engine, angle: Float) {
+    if (isEmpty()) return
+    val tm = engine.transformManager
+    val turn = FloatArray(16)
+    val out = FloatArray(16)
+    Mat4.spinX(turn, -angle)
+    for (a in this) {
+        Mat4.multiply(out, a.rest, turn)
+        tm.setTransform(tm.getInstance(a.entity), out)
+    }
+}
+
+/** One copy of a model, and for cars their own paint, tail lights, indicators and wheels. */
 internal class Prop(
     val shown: Shown,
     val paint: MaterialInstance? = null,
     val tail: MaterialInstance? = null,
     private val left: IntArray = IntArray(0),
     private val right: IntArray = IntArray(0),
+    val axles: List<Axle> = emptyList(),
 ) {
     private var blinking = 2
 
@@ -69,5 +97,5 @@ internal fun carProp(engine: Engine, kit: GltfKit, scene: Scene, inst: FilamentI
     val asset = inst.asset
     val left = inst.entities.filter { asset.getName(it) == "BlinkL" }.toIntArray()
     val right = inst.entities.filter { asset.getName(it) == "BlinkR" }.toIntArray()
-    return Prop(Shown(scene, inst), paint, tail, left, right)
+    return Prop(Shown(scene, inst), paint, tail, left, right, axlesOf(engine, asset, inst.entities))
 }

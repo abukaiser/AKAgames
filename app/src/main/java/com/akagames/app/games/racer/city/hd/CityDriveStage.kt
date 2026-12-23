@@ -11,9 +11,11 @@ import com.akagames.app.games.hd.SceneLook
 import com.akagames.app.games.hd.Scenery
 import com.akagames.app.games.hd.SkyRig
 import com.akagames.app.games.hd.StaticMesh
+import com.akagames.app.games.hd.WheelRolls
 import com.akagames.app.games.hd.baseColor
 import com.akagames.app.games.hd.carProp
 import com.akagames.app.games.hd.emissive
+import com.akagames.app.games.hd.roll
 import com.akagames.app.games.hd.srgbToLinear
 import com.akagames.app.games.racer.city.BUILDING_PAINT
 import com.akagames.app.games.racer.city.CarMat
@@ -110,6 +112,7 @@ internal class CityDriveStage(
     private var lastNanos = 0L
     private var clock = 0f
     private var wheelSpin = 0f
+    private val wheelRolls = WheelRolls()
     private var chaseYaw = Float.NaN
     private var shownSpeed = -1f
 
@@ -544,7 +547,7 @@ internal class CityDriveStage(
         val dt = if (lastNanos == 0L) 0f else ((frameTimeNanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
         lastNanos = frameTimeNanos
         clock += dt
-        wheelSpin = (wheelSpin + sim.speed * dt / 0.34f) % (2 * PI.toFloat())
+        wheelSpin = wheelRolls.at(WheelRolls.OWN, sim.x, sim.y, 0.34f, back = sim.speed < 0f)
 
         if (showcase) {
             orbit()
@@ -557,6 +560,7 @@ internal class CityDriveStage(
             drawSignals()
             drawMarker()
         }
+        wheelRolls.endFrame()
         lights()
         // The sky stays round the camera.
         Mat4.place(m, camX, camY, 0f, 0f)
@@ -637,6 +641,7 @@ internal class CityDriveStage(
             val tm = engine.transformManager
             tm.setTransform(tm.getInstance(prop.shown.instance.root), m)
             prop.shown.show(true)
+            prop.axles.firstOrNull()?.let { prop.axles.roll(engine, wheelRolls.at(t.id, t.x, t.y, it.radius * t.length / len)) }
             val paint = TRAFFIC_PAINT[t.color % TRAFFIC_PAINT.size]
             prop.paint?.baseColor(lin(if (t.kind == 1) lighten(paint, 0.35f) else paint))
             val braking = t.braking || t.speed < 0.2f

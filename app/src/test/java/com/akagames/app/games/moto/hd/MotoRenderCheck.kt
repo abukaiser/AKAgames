@@ -84,7 +84,7 @@ class MotoRenderCheck {
             val stage = MotoRideStage(context, { sim }, { view }, scene, bike)
             val w = 960
             val h = 432
-            val px = stage.renderOffscreen(w, h, 3) { sim.advance(1 / 60f) }
+            val px = stage.renderOffscreen(w, h, RenderCheckKit.frames) { sim.advance(1 / 60f) }
             save(name, w, h, px)
             stage.destroy()
         }
