@@ -18,8 +18,8 @@ from PIL import Image, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "../../app/src/main/res/drawable-nodpi")
 
-SIZE, FRAME, COIN_R, STRIKER_R = 740.0, 46.0, 19.0, 25.0
-POCKET_R, POCKET_IN, BASE, REACH, CENTRE_R = 33.0, 31.0, 119.0, 206.0, 98.0
+SIZE, FRAME, COIN_R, STRIKER_R = 740.0, 46.0, 21.5, 28.0
+POCKET_R, POCKET_IN, BASE, REACH, CENTRE_R = 33.0, 31.0, 119.0, 206.0, 111.0
 C = SIZE / 2
 FULL = SIZE + 2 * FRAME
 
@@ -146,6 +146,10 @@ def board(name, spec, px=1080, ss=2):
     stroke(r - CENTRE_R + 7, 1.4, line)
     th = np.arctan2(y - C, x - C)
     middle = spec.get("centre", "star")
+    # The patterns are laid out for a circle of 98 and stretched to fit.
+    kept = x, y, r
+    grow = CENTRE_R / 98
+    x, y, r = C + (x - C) / grow, C + (y - C) / grow, r / grow
     if middle == "lotus":
         # Three rings of rounded petals, the way they are painted on floors for festivals.
         for n_, inner_, outer_, colour, a_ in ((16, 60, 86, star, 0.30), (12, 40, 68, line, 0.26), (8, 24, 50, star, 0.55)):
@@ -184,6 +188,7 @@ def board(name, spec, px=1080, ss=2):
         edge = inner + (outer - inner) * (f ** 1.7)
         fill((r - edge) * 0.7, colour, 0.30 if k8 == 0 else 0.22)
         stroke((r - edge) * 0.7, 1.3, colour, 0.8)
+    x, y, r = kept
     fill(r - COIN_R - 1, dot, 0.9)
     stroke(r - COIN_R - 1, 2.2, line)
 

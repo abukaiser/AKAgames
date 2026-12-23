@@ -1,3 +1,7 @@
+## 1.1.74
+- Carrom's strikers and coins (guti) are a little bigger, so they are easier to see and aim at. The centre circle and base lines have grown to match.
+- To play Carrom with friends on Wi-Fi, every phone needs this version. Matches you saved earlier carry on with the bigger pieces.
+
 ## 1.1.73
 - Carrom has more to choose from: four new boards (Alpona, Emerald, Rose and Midnight), six new strikers (Shapla, Rickshaw art, Tiger, Wheel, Snowflake and Galaxy) and four new sets of coins (Lemon, Sky star, Blossom and Marble). Six of them are open from the start; the rest open as you win.
 - Pick your board, striker and coins by their pictures in Carrom's Settings, even in the middle of a match.

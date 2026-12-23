@@ -18,8 +18,8 @@ object CarromBoard {
 
     /** The wooden frame around the playing surface, for drawing only. */
     const val FRAME = 46.0
-    const val COIN_R = 19.0
-    const val STRIKER_R = 25.0
+    const val COIN_R = 21.5
+    const val STRIKER_R = 28.0
     const val POCKET_R = 33.0
 
     /** How far the middle of a pocket is from the two cushions beside it. */
@@ -28,7 +28,7 @@ object CarromBoard {
     /** The line the striker is shot from: its distance from the cushion and the reach to either side of the middle. */
     const val BASE = 119.0
     const val BASE_REACH = 206.0
-    const val CENTRE_R = 98.0
+    const val CENTRE_R = 111.0
 
     val pocketX = doubleArrayOf(POCKET_IN, SIZE - POCKET_IN, SIZE - POCKET_IN, POCKET_IN)
     val pocketY = doubleArrayOf(POCKET_IN, POCKET_IN, SIZE - POCKET_IN, SIZE - POCKET_IN)
@@ -263,6 +263,12 @@ class CarromWorld private constructor(
 
     private fun pairTime(i: Int, j: Int, limit: Double) =
         approach(x[j] - x[i], y[j] - y[i], vx[j] - vx[i], vy[j] - vy[i], Pieces.radius(i) + Pieces.radius(j), limit, inside = false)
+
+    /** Makes room between pieces that overlap, as in a match saved when the pieces were smaller. */
+    fun makeRoom() {
+        var rounds = 0
+        while (rounds++ < 500 && on.indices.any { on[it] && !isFree(x[it], y[it], Pieces.radius(it), except = it) }) separate()
+    }
 
     /** Pushes apart pieces that rounding, or more contacts than a step allows, has left overlapping. */
     private fun separate() {

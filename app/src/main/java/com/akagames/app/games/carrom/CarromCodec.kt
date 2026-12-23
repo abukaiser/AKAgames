@@ -62,7 +62,7 @@ object CarromCodec {
 
     fun load(values: Map<String, String>, you: Player): CarromTable.Snapshot? {
         val match = match(values["match"])?.takeIf { !it.isOver } ?: return null
-        val world = world(values["world"]) ?: return null
+        val world = world(values["world"])?.apply { makeRoom() } ?: return null
         // What the match says must be on the board has to be there.
         if (match.rules.mode.hasColours && (world.count(Pieces.of(0)) != match.left[0] || world.count(Pieces.of(1)) != match.left[1])) return null
         val seats = values["seats"]?.split(',')?.mapIndexed { i, s ->

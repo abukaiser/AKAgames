@@ -264,6 +264,21 @@ class CarromTableTest {
         assertEquals(StrikerLook.Mandala, CarromSettings.from(mapOf("striker" to "Mandala", "stats" to CarromStats(won = 12).format())).striker)
     }
 
+    @Test fun `a match saved when the pieces were smaller opens with room for the bigger ones`() {
+        // Nineteen coins packed as tightly as the old size allowed, and one against the cushion.
+        val w = CarromWorld.rack(true, Random(1))
+        for (i in 1 until Pieces.COUNT) w.put(i, 370 + (w.x[i] - 370) * 19 / 21.5, 370 + (w.y[i] - 370) * 19 / 21.5)
+        w.put(1, 19.0, 370.0)
+        val you = CarromSeat.guest(0)
+        val seats = listOf(CarromSeat(you, SeatKind.Here), CarromSeat(CarromSeat.guest(1), SeatKind.Here))
+        val saved = CarromCodec.save(CarromTable.Snapshot(CarromMatch(CarromRules()), w, seats, 0, CarromLevel.Easy))
+        val back = CarromCodec.load(saved, you)!!.world
+        for (i in 1 until Pieces.COUNT) {
+            assertTrue("$i has room", back.on[i] && back.isFree(back.x[i], back.y[i], CarromBoard.COIN_R, except = i))
+            assertTrue("$i is on the board", back.x[i] >= CarromBoard.COIN_R && back.x[i] <= CarromBoard.SIZE - CarromBoard.COIN_R)
+        }
+    }
+
     @Test fun `the tutorial's examples do what they say`() {
         fun fell(title: String) = DemoPlayer(CarromLessons.all.first { it.title == title }.demo).sunk
         assertEquals(10, CarromLessons.all.size)
