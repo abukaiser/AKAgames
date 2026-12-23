@@ -437,7 +437,7 @@ private fun Stage(
 
             if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
                 SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-                HornButton(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 100.dp))
+                HornButton(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 92.dp))
                 PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
             } else if (game.status == RacerStatus.Ready) {
                 // The pedals are shown, but the round starts with Start.

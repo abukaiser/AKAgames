@@ -565,7 +565,7 @@ private fun MotoRide(
                 RideHud(hud, settings.view, accent, onBack, onAskRestart, onHelp, onSettings, onCamera, vm)
                 if (hud.status == MotoStatus.Running || hud.status == MotoStatus.Ready || hud.status == MotoStatus.Paused) {
                     if (!tilt) SteerButtons(vm::steerButton, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-                    HornButton(Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = if (tilt) 14.dp else 104.dp))
+                    HornButton(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = if (tilt) 6.dp else 96.dp))
                     Row(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                         var brake by remember { mutableStateOf(false) }
                         var gas by remember { mutableStateOf(false) }

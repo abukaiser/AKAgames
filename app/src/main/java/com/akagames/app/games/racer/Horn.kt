@@ -144,7 +144,11 @@ fun Bike.horn(): Sfx = when (this) {
     else -> Sfx.HornBike
 }
 
-/** A round glass button with a horn on it: the horn sounds for as long as it is held. */
+/**
+ * A round glass button with a horn on it: the horn sounds for as long as it is held. The round is
+ * [HORN_SIZE] across, and it answers a touch anywhere in a square [HORN_TOUCH] across round it, so
+ * a thumb that lands a little off still sounds it.
+ */
 @Composable
 internal fun HornButton(modifier: Modifier = Modifier) {
     val horn by rememberUpdatedState(LocalHorn.current)
@@ -153,10 +157,7 @@ internal fun HornButton(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { horn.release() } }
     Box(
         modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .background(if (down) Color(0xCC2A3446) else Color(0x99101722))
-            .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+            .size(HORN_TOUCH)
             .testTag("horn")
             .semantics {
                 contentDescription = "Horn"
@@ -182,24 +183,37 @@ internal fun HornButton(modifier: Modifier = Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(30.dp)) {
-            val w = size.width
-            val white = Color.White.copy(alpha = 0.92f)
-            // A trumpet horn: a narrow tube flaring to a bell, with sound waves coming out.
-            val p = Path().apply {
-                moveTo(w * 0.08f, w * 0.44f)
-                lineTo(w * 0.36f, w * 0.44f)
-                lineTo(w * 0.62f, w * 0.2f)
-                lineTo(w * 0.62f, w * 0.8f)
-                lineTo(w * 0.36f, w * 0.56f)
-                lineTo(w * 0.08f, w * 0.56f)
-                close()
-            }
-            drawPath(p, white)
-            for (k in 0..1) {
-                val r = w * (0.14f + k * 0.12f)
-                drawArc(white, -40f, 80f, false, Offset(w * 0.66f - r, w * 0.5f - r), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(w * 0.06f, cap = StrokeCap.Round))
+        Box(
+            Modifier
+                .size(HORN_SIZE)
+                .clip(CircleShape)
+                .background(if (down) Color(0xCC2A3446) else Color(0x99101722))
+                .border(2.dp, Color.White.copy(alpha = if (down) 0.9f else 0.6f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(42.dp)) {
+                val w = size.width
+                val white = Color.White.copy(alpha = 0.92f)
+                // A trumpet horn: a narrow tube flaring to a bell, with sound waves coming out.
+                val p = Path().apply {
+                    moveTo(w * 0.08f, w * 0.44f)
+                    lineTo(w * 0.36f, w * 0.44f)
+                    lineTo(w * 0.62f, w * 0.2f)
+                    lineTo(w * 0.62f, w * 0.8f)
+                    lineTo(w * 0.36f, w * 0.56f)
+                    lineTo(w * 0.08f, w * 0.56f)
+                    close()
+                }
+                drawPath(p, white)
+                for (k in 0..1) {
+                    val r = w * (0.14f + k * 0.12f)
+                    drawArc(white, -40f, 80f, false, Offset(w * 0.66f - r, w * 0.5f - r), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(w * 0.06f, cap = StrokeCap.Round))
+                }
             }
         }
     }
 }
+
+/** The horn button's round, and the square round it that a touch sounds it in. */
+internal val HORN_SIZE = 72.dp
+internal val HORN_TOUCH = 88.dp
