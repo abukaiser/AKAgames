@@ -181,7 +181,7 @@ object SfxSynth {
      * A horn: each of [notes] a buzzing reed (a stack of harmonics, the upper ones softer by
      * [bright]), sounding together from [at] for [seconds], with a quick swell and release.
      */
-    private fun horn(b: Buffer, at: Float, notes: List<Float>, seconds: Float, bright: Float, volume: Float = 1f) {
+    private fun horn(b: Buffer, at: Float, notes: List<Float>, seconds: Float, bright: Float, volume: Float = 1f, drive: Float = 0.5f) {
         val n = (seconds * RATE).toInt()
         val out = FloatArray(n)
         for (f in notes) {
@@ -196,7 +196,7 @@ object SfxSynth {
         for (i in 0 until n) {
             val t = i.toFloat() / RATE
             val env = (t / 0.015f).coerceAtMost(1f) * ((seconds - t) / 0.04f).coerceIn(0f, 1f)
-            out[i] = kotlin.math.tanh(out[i] * 0.5f) * env
+            out[i] = kotlin.math.tanh(out[i] * drive) * env
         }
         b.add(at, out, volume)
     }
@@ -205,27 +205,38 @@ object SfxSynth {
      * The notes and brightness of each held horn, matching its tapped horn. Every frequency is a
      * whole multiple of 5 Hz, so each harmonic fits [HORN_LOOP] exactly and the loop joins up without a click.
      */
-    private fun hornLoopNotes(sfx: Sfx): Pair<List<Float>, Float>? = when (sfx) {
-        Sfx.HornHold -> listOf(415f, 525f) to 1.3f
-        Sfx.HornHighHold -> listOf(555f, 700f) to 1.0f
-        Sfx.HornDeepHold -> listOf(275f, 350f, 415f) to 0.9f
-        Sfx.HornBikeHold -> listOf(440f) to 0.8f
-        Sfx.HornScooterHold -> listOf(740f) to 1.4f
+    private fun hornLoopNotes(sfx: Sfx): HornVoice? = when (sfx) {
+        Sfx.HornHold -> CAR_HORN.copy(notes = listOf(415f, 525f))
+        Sfx.HornHighHold -> SPORTS_HORN.copy(notes = listOf(555f, 700f))
+        Sfx.HornDeepHold -> DEEP_HORN.copy(notes = listOf(275f, 350f, 415f))
+        Sfx.HornBikeHold -> HornVoice(listOf(440f), 0.8f)
+        Sfx.HornScooterHold -> HornVoice(listOf(740f), 1.4f)
         else -> null
     }
+
+    /**
+     * A horn's notes, how fast its harmonics fade ([bright]: lower is buzzier) and how hard it is
+     * driven. The cars' horns are buzzy and driven hard: a phone's small speaker hardly plays their
+     * low notes, so it is the bright upper harmonics that carry them over the engine.
+     */
+    private data class HornVoice(val notes: List<Float>, val bright: Float, val drive: Float = 0.5f)
+
+    private val CAR_HORN = HornVoice(listOf(415f, 523f), 0.7f, 1.0f)
+    private val SPORTS_HORN = HornVoice(listOf(554f, 698f), 0.6f, 1.0f)
+    private val DEEP_HORN = HornVoice(listOf(277f, 349f, 415f), 0.55f, 1.1f)
 
     /** Seconds in a held horn's loop. */
     private const val HORN_LOOP = 0.2f
 
     /** A held horn: the same buzzing reeds as [horn], steady, one seamless [HORN_LOOP] long. */
-    private fun hornLoop(notes: List<Float>, bright: Float): FloatArray {
+    private fun hornLoop(notes: List<Float>, bright: Float, drive: Float): FloatArray {
         val n = (HORN_LOOP * RATE).toInt()
         val out = FloatArray(n)
         for (f in notes) for (k in 1..9) {
             val amp = 1f / k.toFloat().pow(bright)
             for (i in 0 until n) out[i] += sin(2 * PI * f * k * i / RATE + k * 0.7f).toFloat() * amp
         }
-        for (i in 0 until n) out[i] = kotlin.math.tanh(out[i] * 0.5f)
+        for (i in 0 until n) out[i] = kotlin.math.tanh(out[i] * drive)
         val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
         return FloatArray(n) { out[it] / peak * 0.9f }
     }
@@ -321,7 +332,7 @@ object SfxSynth {
     fun render(sfx: Sfx): FloatArray {
         val random = Random(sfx.ordinal + 7)
         if (sfx == Sfx.Engine) return engine(random)
-        hornLoopNotes(sfx)?.let { (notes, bright) -> return hornLoop(notes, bright) }
+        hornLoopNotes(sfx)?.let { return hornLoop(it.notes, it.bright, it.drive) }
         val b: Buffer
         when (sfx) {
             Sfx.Shoot -> {
@@ -505,17 +516,17 @@ object SfxSynth {
             Sfx.Horn -> {
                 // An everyday car's horn: two notes a third apart.
                 b = Buffer(0.55f)
-                horn(b, 0f, listOf(415f, 523f), 0.5f, 1.3f)
+                horn(b, 0f, CAR_HORN.notes, 0.5f, CAR_HORN.bright, drive = CAR_HORN.drive)
             }
             Sfx.HornHigh -> {
                 // A sports car's bright, high pair.
                 b = Buffer(0.5f)
-                horn(b, 0f, listOf(554f, 698f), 0.45f, 1.0f)
+                horn(b, 0f, SPORTS_HORN.notes, 0.45f, SPORTS_HORN.bright, drive = SPORTS_HORN.drive)
             }
             Sfx.HornDeep -> {
                 // A big car's or van's deep, brassy blast.
                 b = Buffer(0.65f)
-                horn(b, 0f, listOf(277f, 349f, 415f), 0.6f, 0.9f)
+                horn(b, 0f, DEEP_HORN.notes, 0.6f, DEEP_HORN.bright, drive = DEEP_HORN.drive)
             }
             Sfx.HornBike -> {
                 // A motorbike's single buzzy horn, beeped twice.

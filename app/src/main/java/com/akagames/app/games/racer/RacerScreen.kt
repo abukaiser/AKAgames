@@ -1,5 +1,9 @@
 package com.akagames.app.games.racer
 
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.systemGestureExclusion
 import com.akagames.app.sound.HornDuck
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -322,7 +326,7 @@ private fun EngineSound(game: RacerState, sound: GameSound, car: RacerCar) {
     SideEffect {
         if (running) {
             val rate = engineRate(game.speed, game.gas)
-            val level = (if (game.gas) 0.9f else 0.55f) * HornDuck.engine()
+            val level = (if (game.gas) 0.9f else 0.55f) * HornDuck.carEngine()
             if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
             else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
         } else if (stream[0] != 0) {
@@ -436,12 +440,12 @@ private fun Stage(
             }
 
             if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
-                SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
-                HornButton(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 100.dp))
-                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+                SteerArrows(onSteering, Modifier.align(Alignment.BottomStart).clearOfHomeSwipe().padding(start = 14.dp, bottom = 12.dp))
+                HornButton(Modifier.align(Alignment.BottomStart).clearOfHomeSwipe().padding(start = 16.dp, bottom = 92.dp))
+                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).clearOfHomeSwipe().padding(end = 6.dp, bottom = 2.dp))
             } else if (game.status == RacerStatus.Ready) {
                 // The pedals are shown, but the round starts with Start.
-                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
+                PedalPair(game, onGas, onBrake, Modifier.align(Alignment.BottomEnd).clearOfHomeSwipe().padding(end = 6.dp, bottom = 2.dp))
             }
 
             when (game.status) {
@@ -615,6 +619,7 @@ private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
             Box(
                 Modifier
                     .size(76.dp)
+                    .systemGestureExclusion()
                     .clip(CircleShape)
                     .background(if (down) Color(0xCC2B3445) else Color(0x80101620))
                     .border(2.dp, Color.White.copy(alpha = if (down) 0.5f else 0.22f), CircleShape)
@@ -649,18 +654,23 @@ private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
 /** The brake and gas pedals, each working while held down. */
 @Composable
 private fun PedalPair(game: RacerState, onGas: (Boolean) -> Unit, onBrake: (Boolean) -> Unit, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-        Pedal("BRAKE", "racer_brake", "Brake, hold to slow down", 86, 72, game.braking, Color(0xFFE5484D), onBrake)
-        Pedal("GAS", "racer_gas", "Gas, hold to speed up", 66, 104, game.gas, Color(0xFF34D399), onGas)
+    // Their touch areas meet in the middle, so a thumb between them still finds one.
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        Pedal("BRAKE", "racer_brake", "Brake, hold to slow down", 92, 78, game.braking, Color(0xFFE5484D), onBrake)
+        Pedal("GAS", "racer_gas", "Gas, hold to speed up", 84, 116, game.gas, Color(0xFF34D399), onGas)
     }
 }
 
 @Composable
 internal fun Pedal(label: String, tag: String, description: String, w: Int, h: Int, on: Boolean, glow: Color, onPress: (Boolean) -> Unit) {
     val press by rememberUpdatedState(onPress)
+    // The pedal answers a touch [PEDAL_REACH] beyond its drawn edge all round, so a thumb that lands
+    // a little off still works, and Android is told not to read a touch on it as its swipe-back
+    // gesture (which otherwise holds the first touch near the screen's edge until it's sure).
     Box(
         Modifier
-            .size(w.dp, h.dp)
+            .size(w.dp + PEDAL_REACH * 2, h.dp + PEDAL_REACH * 2)
+            .systemGestureExclusion()
             .testTag(tag)
             .semantics { contentDescription = description; role = Role.Button }
             .pointerInput(Unit) {
@@ -679,28 +689,30 @@ internal fun Pedal(label: String, tag: String, description: String, w: Int, h: I
                     }
                 }
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val inset = if (on) 3f else 0f
-            val r = CornerRadius(size.width * 0.18f)
-            drawRoundRect(Color(0x99000000), Offset(0f, 4f), Size(size.width, size.height - 4f), r)
-            drawRoundRect(
-                Brush.verticalGradient(listOf(Color(0xFF6B717C), Color(0xFF2F333A))),
-                Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r,
-            )
-            // Rubber ridges.
-            val rows = (size.height / 14f).toInt().coerceAtLeast(3)
-            for (i in 1 until rows - 1) {
-                val y = inset + (size.height - 6f) * i / rows
-                drawRoundRect(Color(0xFF1B1E23), Offset(size.width * 0.16f, y), Size(size.width * 0.68f, 5f), CornerRadius(2.5f))
+        Box(Modifier.size(w.dp, h.dp), contentAlignment = Alignment.BottomCenter) {
+            Canvas(Modifier.matchParentSize()) {
+                val inset = if (on) 3f else 0f
+                val r = CornerRadius(size.width * 0.18f)
+                drawRoundRect(Color(0x99000000), Offset(0f, 4f), Size(size.width, size.height - 4f), r)
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(Color(0xFF6B717C), Color(0xFF2F333A))),
+                    Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r,
+                )
+                // Rubber ridges.
+                val rows = (size.height / 14f).toInt().coerceAtLeast(3)
+                for (i in 1 until rows - 1) {
+                    val y = inset + (size.height - 6f) * i / rows
+                    drawRoundRect(Color(0xFF1B1E23), Offset(size.width * 0.16f, y), Size(size.width * 0.68f, 5f), CornerRadius(2.5f))
+                }
+                drawRoundRect(if (on) glow else Color.White.copy(alpha = 0.18f), Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r, style = androidx.compose.ui.graphics.drawscope.Stroke(if (on) 5f else 2f))
             }
-            drawRoundRect(if (on) glow else Color.White.copy(alpha = 0.18f), Offset(inset, inset), Size(size.width - inset * 2, size.height - 6f - inset * 2), r, style = androidx.compose.ui.graphics.drawscope.Stroke(if (on) 5f else 2f))
+            Text(
+                label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp,
+                modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
         }
-        Text(
-            label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp,
-            modifier = Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.dp),
-        )
     }
 }
 
@@ -871,3 +883,13 @@ private fun CarChoice(selected: RacerCar, onSelect: (RacerCar) -> Unit) {
         }
     }
 }
+
+/** How far beyond its drawn edge a pedal answers a touch. */
+internal val PEDAL_REACH = 8.dp
+
+/**
+ * Keeps a control above the strip at the bottom of the screen where Android watches for its swipe
+ * home: a touch that starts there can be held back while the phone decides if it is a swipe.
+ */
+@Composable
+internal fun Modifier.clearOfHomeSwipe(): Modifier = windowInsetsPadding(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom))

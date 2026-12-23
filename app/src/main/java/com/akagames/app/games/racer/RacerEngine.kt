@@ -65,7 +65,7 @@ fun liveCarEngine(layout: EngineLayout, topKmh: Float, running: Boolean, idling:
             val p = if (on) read() else Pedals(0f, false, false)
             box.update(dt, p.kmh, p.throttle, p.brake)
             val wind = (p.kmh / 260f).coerceIn(0f, 1f)
-            live.set(box.rpm, box.load, wind, sound.level * (if (on) 0.9f else 0.6f) * HornDuck.engine())
+            live.set(box.rpm, box.load, wind, sound.level * (if (on) 0.9f else 0.6f) * HornDuck.carEngine())
         }
     }
     return true

@@ -1,5 +1,7 @@
 package com.akagames.app.games.racer.city
 
+import com.akagames.app.games.racer.clearOfHomeSwipe
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.imageResource
@@ -596,7 +598,7 @@ internal fun CityDrive(
 
                 val driving = hud.status == CityStatus.Running
                 if (hud.status == CityStatus.Running || hud.status == CityStatus.Ready || hud.status == CityStatus.Paused) {
-                    Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp)) {
+                    Box(Modifier.align(Alignment.BottomStart).clearOfHomeSwipe().padding(start = 12.dp, bottom = 8.dp).systemGestureExclusion()) {
                         when {
                             settings.steering == CitySteering.Buttons -> SteerButtons(vm)
                             tilt -> TiltBadge()
@@ -604,8 +606,8 @@ internal fun CityDrive(
                         }
                     }
                     Row(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.align(Alignment.BottomEnd).clearOfHomeSwipe().padding(end = 4.dp, bottom = 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         HornButton()
@@ -860,6 +862,7 @@ private fun SteerButtons(vm: CityViewModel) {
             Box(
                 Modifier
                     .size(76.dp)
+                    .systemGestureExclusion()
                     .clip(CircleShape)
                     .background(if (down) Color(0xCC2B3445) else Color(0x80101620))
                     .border(2.dp, Color.White.copy(alpha = if (down) 0.5f else 0.22f), CircleShape)

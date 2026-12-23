@@ -195,7 +195,7 @@ private fun CityEngineSound(city: CityViewModel, hud: CityHud, sound: GameSound)
         if (running) {
             val throttle = city.sim?.throttle ?: 0f
             val rate = CityViewModel.engineRate(hud.speed, throttle)
-            val level = (0.45f + throttle * 0.45f) * HornDuck.engine()
+            val level = (0.45f + throttle * 0.45f) * HornDuck.carEngine()
             if (stream[0] == 0) stream[0] = sound.loop(Sfx.Engine, level, rate)
             else sound.adjustLoop(stream[0], Sfx.Engine, level, rate)
         } else if (stream[0] != 0) {
