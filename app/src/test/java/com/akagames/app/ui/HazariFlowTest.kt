@@ -83,8 +83,28 @@ class HazariFlowTest {
             has("hazari_deal_summary")
         }
         assertTrue(compose.hasText("(360)", substring = true))
+        compose.onNodeWithTag("hazari_review").performClick()
+        compose.waitForIdle()
+        assertTrue("the results open the played rounds", has("hazari_played_rounds"))
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("hazari_next_deal").performClick()
         until("the second deal") { has("hazari_arrange") }
+
+        // While arranging the second deal, the menu shows every group of the first.
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithText("Played rounds").performClick()
+        compose.waitForIdle()
+        assertTrue(has("hazari_deal_points"))
+        assertTrue(compose.hasText("Round 4", substring = false))
+        compose.onNodeWithTag("hazari_deal_now").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.hasText("No groups played yet", substring = true))
+        compose.onNodeWithTag("hazari_deal_1").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.hasText("Round 4", substring = false))
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.waitForIdle()
 
         // Leave from the menu: the match is kept to resume.
         compose.onNodeWithContentDescription("Menu").performClick()

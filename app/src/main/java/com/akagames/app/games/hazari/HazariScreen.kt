@@ -122,7 +122,7 @@ object HazariGame {
     const val ID = "hazari"
 
     private enum class Page { Home, Setup }
-    private enum class Sheet { Menu, Settings, Scoreboard, HowTo, Rules, Leave, NewGame }
+    private enum class Sheet { Menu, Settings, Scoreboard, HowTo, Rules, Leave, NewGame, Rounds }
 
     @Composable
     fun Screen(onExit: () -> Unit) {
@@ -263,6 +263,7 @@ object HazariGame {
                         text = text,
                         onResume = { sheet = null },
                         onScoreboard = { sheet = Sheet.Scoreboard },
+                        onRounds = { sheet = Sheet.Rounds },
                         onSettings = { sheet = Sheet.Settings },
                         onHowTo = { sheet = Sheet.HowTo },
                         onRules = { sheet = Sheet.Rules },
@@ -280,6 +281,7 @@ object HazariGame {
                         onPreview = { v -> sound.preview(Sfx.TrickWin, v) },
                         onDismiss = { sheet = null },
                     )
+                    Sheet.Rounds -> ui.game?.let { PlayedRoundsDialog(it, ui, settings, text) { sheet = null } }
                     Sheet.HowTo -> TextSheet(text.howToPlay, text.howTo + text.friendsGuide, text) { sheet = null }
                     Sheet.Rules -> TextSheet(text.gameRules, text.rules, text) { sheet = null }
                     Sheet.Leave -> ConfirmDialog(text.leave, text.leaveConfirm, text, onConfirm = { sheet = null; vm.leaveMatch() }, onDismiss = { sheet = null })
@@ -309,20 +311,23 @@ internal fun HazariTableHost(
 ) {
     val game = ui.game ?: return
     val animate = settings.speed.animated && !LocalReducedMotion.current
+    var reviewing by remember { mutableStateOf(false) }
+    val onReview = { reviewing = true }
+    if (reviewing) PlayedRoundsDialog(game, ui, settings, text) { reviewing = false }
     Box(Modifier.fillMaxSize()) {
         if (game.phase == HazariPhase.Arranging) {
             ArrangeView(ui, settings, actions, text, onMenu)
         } else {
-            PlayView(ui, settings, actions, text, onMenu, onScoreboard)
+            PlayView(ui, settings, actions, text, onMenu, onScoreboard, onReview)
         }
         if (game.phase == HazariPhase.DealOver) {
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).zIndex(6f).blockTouches().padding(12.dp),
                 contentAlignment = Alignment.Center,
-            ) { DealSummary(ui, text, if (ui.canDeal) onNext else null) }
+            ) { DealSummary(ui, text, if (ui.canDeal) onNext else null, onReview) }
         }
         if (game.phase == HazariPhase.MatchOver) {
-            MatchResult(ui, text, animate, onPlayAgain, onBack, Modifier.zIndex(7f))
+            MatchResult(ui, text, animate, onPlayAgain, onBack, onReview, Modifier.zIndex(7f))
         }
     }
 }

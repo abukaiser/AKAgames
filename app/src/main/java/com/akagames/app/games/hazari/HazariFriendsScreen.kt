@@ -67,7 +67,7 @@ import com.akagames.app.games.spades.SpadesPlayers
 import com.akagames.app.games.spades.tablePanel
 import com.akagames.app.games.spades.tableSp
 
-private enum class FriendsSheet { Menu, Leave }
+private enum class FriendsSheet { Menu, Leave, Rounds }
 
 /**
  * Hazari with friends: create or join a room on the same Wi-Fi, the lobby, and then the shared
@@ -167,6 +167,7 @@ internal fun HazariFriendsScreen(
             text = text,
             onResume = { sheet = null },
             onScoreboard = { sheet = null; onScoreboard() },
+            onRounds = { sheet = FriendsSheet.Rounds },
             onSettings = { sheet = null; onSettings() },
             onHowTo = { sheet = null; onHowTo() },
             onRules = { sheet = null; onRules() },
@@ -174,6 +175,7 @@ internal fun HazariFriendsScreen(
             onLeave = { sheet = FriendsSheet.Leave },
             leaveLabel = leaveLabel,
         )
+        FriendsSheet.Rounds -> table.game?.let { PlayedRoundsDialog(it, table, settings, text) { sheet = null } }
         FriendsSheet.Leave -> ConfirmDialog(
             leaveLabel,
             if (friends.isHost) text.closeRoomConfirm else text.leaveRoomConfirm,

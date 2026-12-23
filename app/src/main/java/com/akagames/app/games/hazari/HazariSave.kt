@@ -31,18 +31,31 @@ object HazariSave {
         }
     }
 
+    private fun round(r: HazariRoundRecord) = "${r.round}>${r.winner}>${plays(r.plays)}"
+    private fun round(text: String): HazariRoundRecord? {
+        val parts = text.split('>', limit = 3)
+        if (parts.size != 3) return null
+        return HazariRoundRecord(
+            round = parts[0].toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
+            winner = parts[1].toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
+            plays = plays(parts[2])?.takeIf { it.size == 4 } ?: return null,
+        )
+    }
+
     private fun deal(d: HazariDealResult) =
-        "${d.deal}#${SavedGame.ints(d.points)}#${SavedGame.ints(d.roundWinners)}#${SavedGame.ints(d.roundPoints)}#${SavedGame.ints(d.winningCodes)}"
+        "${d.deal}#${SavedGame.ints(d.points)}#${SavedGame.ints(d.roundWinners)}#${SavedGame.ints(d.roundPoints)}#${SavedGame.ints(d.winningCodes)}#${d.rounds.joinToString("|") { round(it) }}"
 
     private fun deal(text: String, rules: HazariRuleSet): HazariDealResult? {
         val p = text.split('#')
-        if (p.size != 5) return null
+        // Deals saved before their groups were kept have five parts.
+        if (p.size !in 5..6) return null
         return HazariDealResult(
             deal = p[0].toIntOrNull() ?: return null,
             points = SavedGame.ints(p[1])?.takeIf { it.size == 4 } ?: return null,
             roundWinners = SavedGame.ints(p[2])?.takeIf { it.size == 4 } ?: return null,
             roundPoints = SavedGame.ints(p[3])?.takeIf { it.size == 4 } ?: return null,
             winningCodes = SavedGame.ints(p[4])?.takeIf { it.size == 4 }?.map { HazariStrength.upgrade(it, rules) } ?: return null,
+            rounds = p.getOrNull(5)?.takeIf { it.isNotEmpty() }?.split('|')?.map { round(it) ?: return null }.orEmpty(),
         )
     }
 
@@ -62,7 +75,7 @@ object HazariSave {
         put("turn", s.turn.toString())
         put("table", plays(s.table))
         put("rw", (s.roundWinner ?: -1).toString())
-        put("hist", s.history.joinToString("/") { "${it.round}>${it.winner}>${plays(it.plays)}" })
+        put("hist", s.history.joinToString("/") { round(it) })
         put("scores", SavedGame.ints(s.scores))
         put("deals", s.deals.joinToString("/") { deal(it) })
         put("secs", s.arrangeSeconds.toString())
@@ -78,15 +91,7 @@ object HazariSave {
     fun read(v: Map<String, String>, full: Boolean = true): HazariState? = runCatching {
         val hist = v["hist"]?.let { h ->
             if (h.isEmpty()) emptyList()
-            else h.split('/').map { r ->
-                val parts = r.split('>', limit = 3)
-                if (parts.size != 3) return null
-                HazariRoundRecord(
-                    round = parts[0].toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
-                    winner = parts[1].toIntOrNull()?.takeIf { it in 0..3 } ?: return null,
-                    plays = plays(parts[2])?.takeIf { it.size == 4 } ?: return null,
-                )
-            }
+            else h.split('/').map { round(it) ?: return null }
         } ?: return null
         val rules = HazariRuleSet.decode(v["rules"])
         val deals = v["deals"]?.let { d -> if (d.isEmpty()) emptyList() else d.split('/').map { deal(it, rules) ?: return null } } ?: return null

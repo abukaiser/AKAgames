@@ -1,6 +1,7 @@
 ## 1.1.68
 - Hazari: choose which groups beat which. Settings › Group priority puts Troy, Colour Run, Run, Colour, Pair and Indi in any order, from your next new match.
 - Hazari: the order decides who wins each round, and the computer players, Auto and Hint follow it. With friends, everyone plays by the host's order, and every phone needs this version.
+- Hazari: look back at every earlier deal of the match. Played rounds (tap the rounds at the top of the table, or open the menu) now has a tab for each deal, with every group, who took it and the points. Deals finished before this update show only their winners and points.
 - Hazari: a four-card group is now labelled by the rules of your match.
 
 ## 1.1.67
