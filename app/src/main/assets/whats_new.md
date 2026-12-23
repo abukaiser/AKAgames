@@ -1,3 +1,6 @@
+## 1.1.68
+- Moto Rush: the mirrors over the bars sit where you'd expect again. Since the rider sat taller they had sunk into the bottom corners, with the right one hidden under the brake pedal; they're now on taller stems, beside the road ahead and just above the horn and pedals, on every bike.
+
 ## 1.1.67
 - Highway Dash: the car horns cut through now. They were deep and mellow, and a phone's small speaker hardly plays low notes, so they were lost under the engine. Every car's horn is now a brighter, buzzier blast that carries, and the car's engine drops back further while you honk.
 - A bigger horn button in Highway Dash and Moto Rush, with a bigger horn on it, and it answers a touch a little way round its edge too, so it is hard to miss.
