@@ -3,7 +3,8 @@
 Everything is computed here (wood grain from noise, turned discs from height profiles lit by one
 lamp), so there is nothing to license. Needs numpy and Pillow. From the repository's root:
 
-    python3 art/carrom/render_carrom.py
+    python3 art/carrom/render_carrom.py              (everything)
+    python3 art/carrom/render_carrom.py rose shapla  (only the designs with these names)
 
 writes app/src/main/res/drawable-nodpi/carrom_*.webp and banner_carrom.webp.
 
@@ -11,6 +12,7 @@ The measurements match CarromBoard in CarromPhysics.kt: change them together.
 """
 import math
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -82,6 +84,10 @@ BOARDS = {
     "walnut": dict(light="#8d5f3e", dark="#5b3721", frame_l="#3a2418", frame_d="#1c110b", line="#f0cf98", dot="#d9a441", ring="#f0cf98", metal="#b9bec7", star="#d9a441", rings=8, contrast=0.95),
     "royal": dict(light="#efd3a4", dark="#d3a566", frame_l="#7c1530", frame_d="#3a0716", line="#571226", dot="#8e1836", ring="#d6a53e", metal="#f0c659", star="#d6a53e", rings=6, contrast=0.65),
     "ocean": dict(light="#cfe3e2", dark="#9cc3c6", frame_l="#17506b", frame_d="#0a2738", line="#14455c", dot="#e2894a", ring="#14455c", metal="#e9edf2", star="#e2894a", rings=7, contrast=0.75),
+    "alpona": dict(light="#f7e8cc", dark="#e6cb9f", frame_l="#b3261f", frame_d="#6b0f10", line="#a01c1c", dot="#d8342b", ring="#a01c1c", metal="#f2c24f", star="#c4261f", rings=5, contrast=0.55, centre="lotus", studs="#fff3dc"),
+    "emerald": dict(light="#cfe3bd", dark="#9dc48f", frame_l="#1f5c38", frame_d="#0b2b19", line="#184a2b", dot="#d79a2b", ring="#184a2b", metal="#e8bf55", star="#1f7a43", rings=7, contrast=0.7, centre="leaves", studs="#e8bf55"),
+    "midnight": dict(light="#7488bf", dark="#50659f", frame_l="#1d2550", frame_d="#0a0e26", line="#eef2ff", dot="#f0c659", ring="#eef2ff", metal="#cfd6e6", star="#f0c659", rings=7, contrast=0.7, centre="compass", studs="#cfd6e6"),
+    "rose": dict(light="#f8dcd8", dark="#e6b3b1", frame_l="#9a4263", frame_d="#4f1a31", line="#7a2748", dot="#b23a63", ring="#7a2748", metal="#f3cfa6", star="#b23a63", rings=6, contrast=0.6, centre="sun", studs="#f3cfa6"),
 }
 
 
@@ -139,7 +145,41 @@ def board(name, spec, px=1080, ss=2):
     stroke(r - CENTRE_R, 3.6, ring)
     stroke(r - CENTRE_R + 7, 1.4, line)
     th = np.arctan2(y - C, x - C)
-    for k8, (outer, inner, colour) in enumerate(((84, 34, star), (62, 27, line))):
+    middle = spec.get("centre", "star")
+    if middle == "lotus":
+        # Three rings of rounded petals, the way they are painted on floors for festivals.
+        for n_, inner_, outer_, colour, a_ in ((16, 60, 86, star, 0.30), (12, 40, 68, line, 0.26), (8, 24, 50, star, 0.55)):
+            d = (r - (inner_ + (outer_ - inner_) * np.sqrt(np.abs(np.cos(th * n_ / 2))))) * 0.8
+            fill(d, colour, a_)
+            stroke(d, 1.5, colour, 0.85)
+        for i in range(16):
+            a_ = (i + 0.5) * math.pi / 8
+            fill(np.hypot(x - C - 82 * math.cos(a_), y - C - 82 * math.sin(a_)) - 2.6, dot)
+    elif middle == "leaves":
+        for i in range(8):
+            a_ = i * math.pi / 4 + math.pi / 8
+            u, v = (x - C) * math.cos(a_) + (y - C) * math.sin(a_), -(x - C) * math.sin(a_) + (y - C) * math.cos(a_)
+            leaf = np.abs(v) - 13 * np.sqrt(np.clip(1 - ((u - 54) / 31) ** 2, 0, 1))
+            leaf = np.where(np.abs(u - 54) < 31, leaf, 1e3)
+            fill(leaf, star, 0.42)
+            stroke(leaf, 1.4, line, 0.85)
+            stroke(np.where(np.abs(u - 52) < 26, v, 1e3), 1.2, line, 0.8)
+    elif middle == "compass":
+        for turn_, outer_, colour in ((math.pi / 4, 66, line), (0, 88, star)):
+            for i in range(4):
+                a_ = i * math.pi / 2 + turn_
+                u, v = (x - C) * math.cos(a_) + (y - C) * math.sin(a_), -(x - C) * math.sin(a_) + (y - C) * math.cos(a_)
+                ray = np.where(u > 0, np.abs(v) - (outer_ - u) * 0.24, 1e3)
+                fill(np.maximum(ray, -v), colour, 0.75)
+                fill(np.maximum(ray, v), colour * 0.55, 0.75)
+    elif middle == "sun":
+        for i in range(24):
+            a_ = i * math.pi / 12
+            u, v = (x - C) * math.cos(a_) + (y - C) * math.sin(a_), -(x - C) * math.sin(a_) + (y - C) * math.cos(a_)
+            outer_ = 86 if i % 2 == 0 else 66
+            fill(np.where(u > 34, np.abs(v) - (outer_ - u) * 0.12, 1e3), star if i % 2 == 0 else line, 0.6)
+        stroke(r - 32, 2.0, line)
+    for k8, (outer, inner, colour) in enumerate(((84, 34, star), (62, 27, line)) if middle == "star" else ()):
         f = np.abs(((th / (math.pi / 4) + (0.5 if k8 else 0)) % 1) - 0.5) * 2
         edge = inner + (outer - inner) * (f ** 1.7)
         fill((r - edge) * 0.7, colour, 0.30 if k8 == 0 else 0.22)
@@ -184,6 +224,13 @@ def board(name, spec, px=1080, ss=2):
     # Gold inlay.
     metal = rgb(spec["metal"])
     fr = over(fr, metal * (0.95 + 0.25 * lamp[..., None]), 0.85 * (1 - smooth(0.9 - aa, 0.9 + aa, np.abs(out - 13))))
+    if "studs" in spec:
+        # A row of small diamonds set into each plank.
+        along = np.where(side, y - C, x - C)
+        step = 46.0
+        d = np.abs((along / step + 0.5) % 1 - 0.5) * step * 0.62 + np.abs(out - 27)
+        d = np.where(np.abs(along) < step * 7.5, d, 1e3)
+        fr = over(fr, rgb(spec["studs"]) * (0.92 + 0.12 * lamp[..., None]), 0.95 * (1 - smooth(5.5 - aa, 5.5 + aa, d)))
     img = np.where((out > 0)[..., None], fr, img)
     img = over(img, rgb("#1a0d06"), 0.85 * (1 - smooth(0.9 - aa, 0.9 + aa, np.abs(out))))
 
@@ -261,7 +308,7 @@ def striker_profile(r):
     return h
 
 
-def coin_paint(colour, dark, seed, grain=0.10, accent=None):
+def coin_paint(colour, dark, seed, grain=0.10, accent=None, motif=None, mark=None):
     rng = np.random.default_rng(seed)
 
     def paint(x, y, r, th):
@@ -270,6 +317,21 @@ def coin_paint(colour, dark, seed, grain=0.10, accent=None):
         base = over(base, rgb(dark), 0.55 * np.exp(-((r - 0.70) / 0.035) ** 2) + 0.45 * np.exp(-((r - 0.36) / 0.032) ** 2))
         if accent:
             base = over(base, rgb(accent), 0.95 * (1 - smooth(0.045, 0.065, np.abs(r - 0.53))))
+        motif_colour = rgb(mark or accent or dark)
+        if motif == "flower":
+            base = over(base, motif_colour, 0.9 * smooth(-0.012, 0.012, petals(r, th, 6, 0.12, 0.31)))
+            base = over(base, rgb(colour), 1 - smooth(0.06, 0.08, r))
+        elif motif == "star":
+            f = np.abs((((th + math.pi / 2) / (2 * math.pi / 5)) % 1) - 0.5) * 2
+            base = over(base, motif_colour, 0.9 * smooth(-0.012, 0.012, 0.13 + 0.19 * f - r))
+        elif motif == "beads":
+            u = (th / (2 * math.pi) * 14) % 1 - 0.5
+            base = over(base, motif_colour, 0.9 * (1 - smooth(0.050, 0.070, np.hypot(u * 2 * math.pi / 14 * 0.53, r - 0.53))))
+            base = over(base, motif_colour, 0.9 * (1 - smooth(0.13, 0.15, r)))
+        elif motif == "marble":
+            v = noise(x.shape, (4, 4), rng) + 0.5 * noise(x.shape, (11, 11), rng) + 0.25 * noise(x.shape, (26, 26), rng)
+            for level, width, a in ((0.80, 0.030, 0.75), (1.00, 0.018, 0.6)):
+                base = over(base, motif_colour, a * np.exp(-((v - level) / width) ** 2))
         return base
     return paint
 
@@ -279,6 +341,10 @@ COINS = {
     "royal": dict(white=("#fbf6ea", "#b58a2c", "#d8a93a"), black=("#1f2740", "#06080f", "#d8a93a"), queen=("#c0163e", "#4e0418", "#f3c64e")),
     "candy": dict(white=("#ffb52e", "#a35c00", "#fff0c4"), black=("#6a3fd0", "#2a1170", "#d9c8ff"), queen=("#ff3d5e", "#8d0b25", "#ffd6dd")),
     "mint": dict(white=("#eafaf4", "#4f9f8a", "#58c9aa"), black=("#17595c", "#04282b", "#58c9aa"), queen=("#ff6a3d", "#8f2908", "#ffe1d2")),
+    "lemon": dict(motif="beads", white=("#ffe25a", "#a87f00", "#fffbe0"), black=("#1f6b3a", "#06270f", "#bdf0c4"), queen=("#e02b2b", "#6d0808", "#ffe25a")),
+    "sky": dict(motif="star", white=("#d9f1ff", "#5c93b8", "#2f86c4"), black=("#1b3a78", "#060f2b", "#9fd4ff"), queen=("#f0413c", "#7c0d10", "#ffe9d6")),
+    "rose": dict(motif="flower", white=("#ffdbe3", "#b8627c", "#e0668a"), black=("#542458", "#1d0722", "#e9a8d8"), queen=("#e3122c", "#66000f", "#ffd9a0")),
+    "stone": dict(motif="marble", white=("#f5f5f1", "#8b8f94", "#a3a8ae"), black=("#2c3036", "#08090b", "#8f98a3"), queen=("#bf1f2a", "#52060c", "#f2b8a8")),
 }
 
 
@@ -350,7 +416,77 @@ def striker_mandala(x, y, r, th):
     return ink(b, 0.08 - r, "#e0486a")
 
 
-STRIKERS = dict(ivory=striker_ivory, flame=striker_flame, ocean=striker_ocean, leaf=striker_leaf, star=striker_star, mandala=striker_mandala)
+def striker_shapla(x, y, r, th):
+    """A water lily seen from above."""
+    b = np.ones(x.shape + (3,)) * rgb("#0f6e6a")
+    b = ink(b, 0.018 - np.abs(r - 0.72), "#f6d56a")
+    for n, inner, outer, phase, colour in ((8, 0.30, 0.67, 0, "#f29bc0"), (8, 0.26, 0.60, 0, "#fdeef5"), (8, 0.20, 0.47, math.pi / 2, "#f29bc0"), (8, 0.17, 0.41, math.pi / 2, "#ffffff")):
+        b = ink(b, petals(r, th, n, inner, outer, 1.3, phase), colour)
+    b = ink(b, 0.15 - r, "#f2a516")
+    return ink(b, 0.09 - r, "#ffd84d")
+
+
+def striker_rickshaw(x, y, r, th):
+    """Bright rings of scallops, in the colours of painted rickshaws."""
+    b = np.ones(x.shape + (3,)) * rgb("#0b8f5a")
+    for n, inner, outer, phase, colour in ((16, 0.62, 0.74, 0, "#ffd21f"), (16, 0.54, 0.66, math.pi / 2, "#e5195f"), (12, 0.42, 0.54, 0, "#ffffff"), (12, 0.36, 0.48, math.pi / 2, "#1766c9"), (8, 0.22, 0.36, 0, "#ff7a1a")):
+        b = ink(b, petals(r, th, n, inner, outer, 0.8, phase), colour)
+    b = ink(b, 0.17 - r, "#ffd21f")
+    return ink(b, 0.09 - r, "#e5195f")
+
+
+def striker_tiger(x, y, r, th):
+    b = np.ones(x.shape + (3,)) * rgb("#f5922a")
+    b = over(b, rgb("#fff0d0"), 0.75 * (1 - smooth(0.10, 0.45, r)))
+    for side in (-1, 1):
+        for k in range(5):
+            yy = (k - 2) * 0.27 + 0.10 * np.abs(x) + 0.03 * np.sin(x * 11 + k)
+            reach = np.clip((side * x - 0.14 - 0.05 * (k % 2)) / 0.5, 0, 1)
+            b = ink(b, np.where(side * x > 0.14 + 0.05 * (k % 2), np.minimum(0.72 - r, 0.075 * np.sqrt(reach) - np.abs(y - yy)), -1), "#1d1210")
+    return ink(b, 0.018 - np.abs(r - 0.73), "#1d1210")
+
+
+def striker_wheel(x, y, r, th):
+    b = np.ones(x.shape + (3,)) * rgb("#6e1420")
+    g = "#f3c95b"
+    b = ink(b, 0.030 - np.abs(r - 0.68), g)
+    b = ink(b, 0.012 - np.abs(r - 0.58), g)
+    u = ((th / (2 * math.pi) * 16) % 1 - 0.5) * 2 * math.pi / 16 * r
+    b = ink(b, np.where((r > 0.18) & (r < 0.66), 0.014 + 0.016 * np.sin(np.clip((r - 0.18) / 0.40, 0, 1) * math.pi) - np.abs(u), -1), g)
+    b = ink(b, 0.20 - r, g)
+    return ink(b, 0.11 - r, "#6e1420")
+
+
+def striker_snow(x, y, r, th):
+    b = np.ones(x.shape + (3,)) * rgb("#dff3ff")
+    c = "#1f7fc0"
+    a = ((th + math.pi / 6) % (math.pi / 3)) - math.pi / 6
+    u, v = r * np.cos(a), np.abs(r * np.sin(a))
+    b = ink(b, np.where(u < 0.66, 0.024 - v, -1), c)
+    for start, length in ((0.24, 0.15), (0.40, 0.17)):
+        p, q = u - start, v
+        along, across = (p + q * math.sqrt(3)) / 2, np.abs(p * math.sqrt(3) - q) / 2
+        b = ink(b, np.where((along > 0) & (along < length), 0.019 - across, -1), c)
+    b = ink(b, 0.07 - r, c)
+    return ink(b, 0.018 - np.abs(r - 0.73), c)
+
+
+def striker_galaxy(x, y, r, th):
+    rng = np.random.default_rng(5)
+    b = np.ones(x.shape + (3,)) * rgb("#140f33")
+    arm = 0.5 + 0.5 * np.cos(2 * th - 9.5 * np.sqrt(r))
+    dust = 0.65 + 0.7 * (noise(x.shape, (14, 14), rng) - 0.3)
+    fade = 1 - smooth(0.45, 0.74, r)
+    b = over(b, rgb("#7b4dff"), np.clip(arm ** 1.5 * fade * dust, 0, 1) * 0.9)
+    b = over(b, rgb("#ff8ad8"), np.clip(arm ** 5 * fade * dust, 0, 1) * 0.8)
+    b = over(b, rgb("#fff3d0"), np.exp(-(r / 0.13) ** 2))
+    for _ in range(46):
+        q, w = 0.74 * math.sqrt(rng.random()), rng.random() * 2 * math.pi
+        b = ink(b, rng.uniform(0.007, 0.017) - np.hypot(x - q * math.cos(w), y - q * math.sin(w)), "#ffffff", 0.9)
+    return ink(b, 0.014 - np.abs(r - 0.76), "#9a86ff")
+
+
+STRIKERS = dict(shapla=striker_shapla, rickshaw=striker_rickshaw, tiger=striker_tiger, wheel=striker_wheel, snow=striker_snow, galaxy=striker_galaxy, ivory=striker_ivory, flame=striker_flame, ocean=striker_ocean, leaf=striker_leaf, star=striker_star, mandala=striker_mandala)
 
 
 def save(img, name, quality=90):
@@ -395,20 +531,34 @@ def banner(boards, coins, strikers):
 
 
 def main():
-    boards = {n: board(n, s) for n, s in BOARDS.items()}
+    only = set(sys.argv[1:])
+    unknown = only - {*BOARDS, *COINS, *STRIKERS}
+    if unknown:
+        sys.exit("No design called " + ", ".join(sorted(unknown)))
+
+    def wanted(things):
+        return {n: t for n, t in things.items() if not only or n in only}
+
+    boards = {n: board(n, s) for n, s in wanted(BOARDS).items()}
     for n, b in boards.items():
         save(b, "carrom_board_" + n, 86)
     coins = {}
-    for n, kinds in COINS.items():
+    for n, spec in wanted(COINS).items():
         coins[n] = {}
-        for i, (kind, (colour, dark, accent)) in enumerate(kinds.items()):
-            coins[n][kind] = disc(coin_profile, coin_paint(colour, dark, 7 + i, accent=accent), 160, gloss=0.42 if kind != "white" else 0.22)
+        for i, kind in enumerate(("white", "black", "queen")):
+            colour, dark, accent = spec[kind]
+            motif = spec.get("motif")
+            # Beads and marble have no plain ring as well: the accent is only their own colour.
+            ring = None if motif in ("beads", "marble") else accent
+            paint = coin_paint(colour, dark, 7 + i, accent=ring, motif=motif, mark=accent)
+            coins[n][kind] = disc(coin_profile, paint, 160, gloss=0.42 if kind != "white" else 0.22)
             save(coins[n][kind], f"carrom_coin_{n}_{kind}")
     strikers = {}
-    for n, p in STRIKERS.items():
+    for n, p in wanted(STRIKERS).items():
         strikers[n] = disc(striker_profile, p, 224, gloss=0.35, shine=50)
         save(strikers[n], "carrom_striker_" + n)
-    save(banner(boards, coins, strikers), "banner_carrom", 86)
+    if not only:
+        save(banner(boards, coins, strikers), "banner_carrom", 86)
 
 
 if __name__ == "__main__":

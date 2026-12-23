@@ -268,12 +268,13 @@ private fun SettingsDialog(
             haptics = LocalAppSettings.current.haptics,
             onHaptics = onHaptics,
         )
+        SettingSection("Designs")
+        DesignSettings(settings, stats, onSave)
+        SettingSection("Play")
         SettingChoiceRow("Computer's skill", CarromLevel.entries.map { it.label }, settings.level.ordinal, { onLevel(CarromLevel.entries[it]) })
         SettingChoiceRow("Computer's pace", CarromPace.entries.map { it.label }, settings.pace.ordinal, { onSave(CarromSettings.PACE, CarromPace.entries[it].name) })
         SettingChoiceRow("Aiming line", AimGuide.entries.map { it.label }, settings.guide.ordinal, { onSave(CarromSettings.GUIDE, AimGuide.entries[it].name) }, note = "Short doesn't show where the coin goes")
         SettingChoiceRow("Two on one phone", Seating.entries.map { it.label }, settings.seating.ordinal, { onSave(CarromSettings.SEATING, Seating.entries[it].name) }, stacked = true)
-        val boards = BoardLook.entries.filter { it.unlock.isOpen(stats) }
-        SettingChoiceRow("Board", boards.map { it.label }, boards.indexOf(settings.board), { onSave(CarromSettings.BOARD, boards[it].name) }, note = "More under Designs", stacked = true)
         SettingSection("House rules, from the next match")
         SettingChoiceRow("Freestyle target", CarromRules.TARGETS.map { it.toString() }, CarromRules.TARGETS.indexOf(settings.target), { onSave(CarromSettings.TARGET, CarromRules.TARGETS[it].toString()) })
         SettingChoiceRow("Coins back for a foul", listOf("None", "1", "2"), settings.foulCoins, { onSave(CarromSettings.FOUL_COINS, it.toString()) }, note = "When the striker is pocketed in Classic and Disc Pool")

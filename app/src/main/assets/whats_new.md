@@ -1,3 +1,7 @@
+## 1.1.73
+- Carrom has more to choose from: four new boards (Alpona, Emerald, Rose and Midnight), six new strikers (Shapla, Rickshaw art, Tiger, Wheel, Snowflake and Galaxy) and four new sets of coins (Lemon, Sky star, Blossom and Marble). Six of them are open from the start; the rest open as you win.
+- Pick your board, striker and coins by their pictures in Carrom's Settings, even in the middle of a match.
+
 ## 1.1.72
 - A new game: Carrom. Slide the striker along your base line, pull back anywhere on the board like a slingshot and let go. Coins knock into each other, the frame and the pockets as they would on a real board.
 - Three ways to play. Classic: clear your colour, but someone has to pocket and cover the red Queen first. Freestyle: every coin counts, first to 120 points. Disc Pool: no Queen, first to clear their colour.

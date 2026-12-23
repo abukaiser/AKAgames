@@ -1,8 +1,11 @@
 package com.akagames.app.games.carrom
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,11 +41,14 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -49,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akagames.app.games.spades.RoundIconButton
 import com.akagames.app.games.spades.tablePanel
 import com.akagames.app.games.spades.tableSp
@@ -175,50 +185,93 @@ private fun ModePicture(mode: CarromMode, settings: CarromSettings, modifier: Mo
 internal fun CarromDesigns(settings: CarromSettings, stats: CarromStats, onBack: () -> Unit, onSave: (String, String) -> Unit) = CarromPage("Designs", onBack, "carrom_design_page") {
     BoardPicture(settings.board, settings.coins, settings.striker, Modifier.widthIn(max = 280.dp).fillMaxWidth(0.68f).aspectRatio(1f))
     Note("Designs change how your table looks, never how it plays. Win matches to open the rest: you have won ${stats.won}.", align = TextAlign.Center)
-    DesignRow("Strikers", StrikerLook.entries, settings.striker, stats, { onSave(CarromSettings.STRIKER, it.name) }) { Image(painterResource(it.picture), null, Modifier.size(52.dp)) }
-    DesignRow("Coins", CoinLook.entries, settings.coins, stats, { onSave(CarromSettings.COINS, it.name) }) {
-        Box(Modifier.size(width = 66.dp, height = 52.dp)) {
-            Image(painterResource(it.white), null, Modifier.size(32.dp).align(Alignment.TopStart))
-            Image(painterResource(it.black), null, Modifier.size(32.dp).align(Alignment.TopEnd))
-            Image(painterResource(it.queen), null, Modifier.size(32.dp).align(Alignment.BottomCenter))
+    DesignGrid("Strikers", StrikerLook.entries, settings.striker, stats, { onSave(CarromSettings.STRIKER, it.name) }) { StrikerPicture(it) }
+    DesignGrid("Coins (guti)", CoinLook.entries, settings.coins, stats, { onSave(CarromSettings.COINS, it.name) }) { CoinsPicture(it) }
+    DesignGrid("Boards", BoardLook.entries, settings.board, stats, { onSave(CarromSettings.BOARD, it.name) }) { BoardThumbnail(it) }
+}
+
+/** The same choices inside the settings popup, as rows of pictures to swipe through. */
+@Composable
+internal fun DesignSettings(settings: CarromSettings, stats: CarromStats, onSave: (String, String) -> Unit) {
+    DesignStrip("Board", BoardLook.entries, settings.board, stats, { onSave(CarromSettings.BOARD, it.name) }) { BoardThumbnail(it) }
+    DesignStrip("Striker", StrikerLook.entries, settings.striker, stats, { onSave(CarromSettings.STRIKER, it.name) }) { StrikerPicture(it) }
+    DesignStrip("Coins (guti)", CoinLook.entries, settings.coins, stats, { onSave(CarromSettings.COINS, it.name) }) { CoinsPicture(it) }
+}
+
+@Composable
+private fun StrikerPicture(look: StrikerLook) = Image(painterResource(look.picture), null, Modifier.size(52.dp))
+
+@Composable
+private fun CoinsPicture(look: CoinLook) = Box(Modifier.size(width = 66.dp, height = 52.dp)) {
+    Image(painterResource(look.white), null, Modifier.size(32.dp).align(Alignment.TopStart))
+    Image(painterResource(look.black), null, Modifier.size(32.dp).align(Alignment.TopEnd))
+    Image(painterResource(look.queen), null, Modifier.size(32.dp).align(Alignment.BottomCenter))
+}
+
+/** A small board, read at a quarter of its size: whole boards for every tile would take a lot of memory. */
+@Composable
+private fun BoardThumbnail(look: BoardLook) {
+    val resources = LocalContext.current.resources
+    val picture = remember(look) {
+        BitmapFactory.decodeResource(resources, look.picture, BitmapFactory.Options().apply { inScaled = false; inSampleSize = 4 }).asImageBitmap()
+    }
+    Image(picture, null, Modifier.size(64.dp))
+}
+
+@Composable
+private fun <T : CarromDesign> DesignStrip(title: String, all: List<T>, chosen: T, stats: CarromStats, onPick: (T) -> Unit, picture: @Composable (T) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(chosen.label, color = CarromGold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
+        // Opens with the chosen one in view, and the one before it so it is clear there are more.
+        LazyRow(
+            Modifier.fillMaxWidth().testTag("carrom_strip_$title"),
+            state = rememberLazyListState((all.indexOf(chosen) - 1).coerceAtLeast(0)),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(all, key = { it.name }) { DesignTile(title, it, it == chosen, stats, { onPick(it) }, Modifier.width(92.dp).height(116.dp)) { picture(it) } }
         }
     }
-    DesignRow("Boards", BoardLook.entries, settings.board, stats, { onSave(CarromSettings.BOARD, it.name) }) { Image(painterResource(it.picture), null, Modifier.size(64.dp)) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T : CarromDesign> DesignRow(title: String, all: List<T>, chosen: T, stats: CarromStats, onPick: (T) -> Unit, picture: @Composable (T) -> Unit) = CarromPanel {
+private fun <T : CarromDesign> DesignGrid(title: String, all: List<T>, chosen: T, stats: CarromStats, onPick: (T) -> Unit, picture: @Composable (T) -> Unit) = CarromPanel {
     PanelTitle(title)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
-        for (d in all) {
-            val open = d.unlock.isOpen(stats)
-            val on = d == chosen
-            val wins = (d.unlock as? Unlock.Wins)?.count ?: 0
-            val need = if (wins == 1) "Win 1 match" else "Win $wins matches"
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 104.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) CarromGold.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.3f))
-                    .border(if (on) 2.dp else 1.dp, if (on) CarromGold else Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                    .selectable(selected = on, enabled = open, role = Role.RadioButton) { onPick(d) }
-                    .semantics { contentDescription = "$title: ${d.label}" + if (open) "" else ", locked. $need" }
-                    .padding(8.dp)
-                    .testTag("carrom_design_${d.name}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.35f }) { picture(d) }
-                    if (!open) Icon(Icons.Filled.Lock, null, tint = Color.White)
-                }
-                Text(if (open) d.label else need, color = if (on) CarromGold else Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(12.dp), textAlign = TextAlign.Center, lineHeight = tableSp(15.dp))
-            }
-        }
+        for (d in all) DesignTile(title, d, d == chosen, stats, { onPick(d) }, Modifier.weight(1f)) { picture(d) }
         // Keeps the last row's tiles as wide as the others.
         repeat((3 - all.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** One design to choose: its picture and name, or a lock and what opens it. */
+@Composable
+private fun DesignTile(title: String, design: CarromDesign, on: Boolean, stats: CarromStats, onPick: () -> Unit, modifier: Modifier, picture: @Composable () -> Unit) {
+    val open = design.unlock.isOpen(stats)
+    val wins = (design.unlock as? Unlock.Wins)?.count ?: 0
+    val need = if (wins == 1) "Win 1 match" else "Win $wins matches"
+    Column(
+        modifier
+            .heightIn(min = 104.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (on) CarromGold.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.3f))
+            .border(if (on) 2.dp else 1.dp, if (on) CarromGold else Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+            .selectable(selected = on, enabled = open, role = Role.RadioButton, onClick = onPick)
+            .semantics { contentDescription = "$title: ${design.label}" + if (open) "" else ", locked. $need" }
+            .padding(8.dp)
+            .testTag("carrom_design_${design.name}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.35f }) { picture() }
+            if (!open) Icon(Icons.Filled.Lock, null, tint = Color.White)
+        }
+        Text(if (open) design.label else need, color = if (on) CarromGold else Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(12.dp), textAlign = TextAlign.Center, lineHeight = tableSp(15.dp))
     }
 }
 
