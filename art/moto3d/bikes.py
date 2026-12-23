@@ -437,17 +437,18 @@ STYLES = {
 
 # What the rider sees: the dashboard (a colour screen with its centre, width and height, the rev
 # counter's top and red line in thousands; or a round clock with its radius and top speed), and the
-# right-hand mirror (its glass's centre, half width and height, and the foot of its stem, or None
+# right-hand mirror (its glass's centre, set so that from the rider's raised eye it shows just
+# above the brake pedal and horn button, half width and height, and the foot of its stem, or None
 # where it sits on the fairing). The left mirror is its reflection.
 COCKPITS = {
-    "Naked": (("tft", (0.47, 1.1), 0.2, 0.1, 12, 10.5, "lcd"), ((0.37, 0.3, 1.2), 0.06, 0.034, (0.24, 0.33, 1.05))),
-    "Scooter": (("tft", (0.42, 1.12), 0.19, 0.095, 10, 9), ((0.36, 0.33, 1.18), 0.058, 0.034, (0.23, 0.34, 1.02))),
-    "Cruiser": (("clock", (0.4, 1.13), 0.09, 180), ((0.41, 0.2, 1.28), 0.06, 0.036, (0.33, 0.22, 1.12))),
-    "Sport": (("twin", (0.53, 1.0), 0.3, 15, 13, 300), ((0.31, 0.64, 1.0), 0.078, 0.042, (0.2, 0.7, 0.9))),
-    "Trail": (("tft", (0.47, 1.23), 0.16, 0.08, 10, 9), ((0.39, 0.29, 1.38), 0.058, 0.034, (0.29, 0.31, 1.22))),
-    "Cafe": (("twin", (0.5, 1.13), 0.22, 10, 8, 200, "classic"), ((0.35, 0.34, 1.07), 0.058, 0.034, (0.28, 0.32, 0.93))),
-    "Adventure": (("twin", (0.56, 1.25), 0.26, 10, 9, 240), ((0.4, 0.31, 1.38), 0.064, 0.036, (0.3, 0.33, 1.22))),
-    "Touring": (("twin", (0.6, 1.11), 0.3, 10, 8, 240), ((0.43, 0.64, 1.07), 0.095, 0.05, (0.36, 0.7, 0.98))),
+    "Naked": (("tft", (0.47, 1.1), 0.2, 0.1, 12, 10.5, "lcd"), ((0.404, 0.392, 1.373), 0.06, 0.034, (0.24, 0.33, 1.05))),
+    "Scooter": (("tft", (0.42, 1.12), 0.19, 0.095, 10, 9), ((0.416, 0.387, 1.337), 0.058, 0.034, (0.23, 0.34, 1.02))),
+    "Cruiser": (("clock", (0.4, 1.13), 0.09, 180), ((0.421, 0.293, 1.434), 0.06, 0.036, (0.33, 0.22, 1.12))),
+    "Sport": (("twin", (0.53, 1.0), 0.3, 15, 13, 300), ((0.427, 0.718, 1.211), 0.078, 0.042, (0.2, 0.7, 0.9))),
+    "Trail": (("tft", (0.47, 1.23), 0.16, 0.08, 10, 9), ((0.411, 0.381, 1.54), 0.058, 0.034, (0.29, 0.31, 1.22))),
+    "Cafe": (("twin", (0.5, 1.13), 0.22, 10, 8, 200, "classic"), ((0.398, 0.445, 1.267), 0.058, 0.034, (0.28, 0.32, 0.93))),
+    "Adventure": (("twin", (0.56, 1.25), 0.26, 10, 9, 240), ((0.414, 0.405, 1.538), 0.064, 0.036, (0.3, 0.33, 1.22))),
+    "Touring": (("twin", (0.6, 1.11), 0.3, 10, 8, 240), ((0.465, 0.724, 1.238), 0.095, 0.05, (0.36, 0.7, 0.98))),
 }
 
 

@@ -600,7 +600,7 @@ internal fun HazariSettingsDialog(
     var volume by remember { mutableFloatStateOf(settings.sound.volume) }
     fun flag(key: String, on: Boolean) = onSave(key, if (on) "on" else "off")
     val onOff = listOf(text.on, text.off)
-    GameSettingsDialog(onDismiss = onDismiss, title = text.settings) {
+    GameSettingsDialog(onDismiss = onDismiss, title = text.settings, compact = true) {
         SettingSection(text.gameplay)
         SettingChoiceRow(text.language, listOf("English", "বাংলা"), settings.language.ordinal, { onSave(HazariSettings.LANGUAGE, HazariLanguage.entries[it].name) })
         SettingChoiceRow(text.difficulty, HazariLevel.entries.map { text.level(it) }, settings.level.ordinal, { onSave(HazariSettings.LEVEL, HazariLevel.entries[it].name) })
@@ -659,17 +659,17 @@ private fun GroupPriorityRows(rules: HazariRuleSet, text: HazariText, onChange: 
     rules.order.forEachIndexed { i, combo ->
         val label = comboLabel(combo)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("hazari_priority_${i + 1}"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text.n(i + 1), color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.width(24.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ComboChip(combo)
-                    Text(text.comboNote(combo), color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+                Text(text.n(i + 1), color = Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.width(22.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    ComboChip(combo, size = 10.dp)
+                    Text(text.comboNote(combo), color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                 }
             }
             IconButton(onClick = { onChange(rules.moved(combo, -1)) }, enabled = i > 0, colors = priorityArrows(), modifier = Modifier.testTag("hazari_up_${combo.name}")) {
