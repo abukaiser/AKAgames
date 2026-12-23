@@ -145,7 +145,7 @@ internal fun CarromPlay(
             if (wide) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Players(ui, viewer = ui.mySeat ?: 0, low = true)
+                        Players(ui, viewer = ui.mySeat ?: 0, coins = settings.coins, low = true)
                         Controls(table, ui, settings, actions, low)
                     }
                     Spacer(Modifier.width(8.dp))
@@ -157,7 +157,7 @@ internal fun CarromPlay(
                 var below by remember { mutableIntStateOf(0) }
                 val above = if (facing) with(LocalDensity.current) { below.toDp() } else 0.dp
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.heightIn(min = above)) { Players(ui, viewer = ui.mySeat ?: 0, low = low, large = tall > 760.dp) }
+                    Box(Modifier.heightIn(min = above)) { Players(ui, viewer = ui.mySeat ?: 0, coins = settings.coins, low = low, large = tall > 760.dp) }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Board(table, ui, frame, settings, side, quarters, Modifier.size(minOf(maxWidth, maxHeight)))
                     }
@@ -334,10 +334,10 @@ internal fun turnText(ui: CarromUi): String {
 
 /** Both teams, the one on this phone on the left, with the score between them. */
 @Composable
-private fun Players(ui: CarromUi, viewer: Int, low: Boolean, large: Boolean = false) {
+private fun Players(ui: CarromUi, viewer: Int, coins: CoinLook, low: Boolean, large: Boolean = false) {
     val mine = CarromMatch.teamOf(viewer)
     Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TeamPanel(ui, mine, viewer, low, large, Modifier.weight(1f))
+        TeamPanel(ui, mine, viewer, coins, low, large, Modifier.weight(1f))
         Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val free = ui.match.rules.mode == CarromMode.Freestyle
             Text(
@@ -347,12 +347,12 @@ private fun Players(ui: CarromUi, viewer: Int, low: Boolean, large: Boolean = fa
             )
             Text(if (free) "to ${ui.match.rules.target}" else "of 9", color = Soft, fontSize = tableSp(11.dp))
         }
-        TeamPanel(ui, 1 - mine, viewer, low, large, Modifier.weight(1f))
+        TeamPanel(ui, 1 - mine, viewer, coins, low, large, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun TeamPanel(ui: CarromUi, team: Int, viewer: Int, low: Boolean, large: Boolean, modifier: Modifier) {
+private fun TeamPanel(ui: CarromUi, team: Int, viewer: Int, coins: CoinLook, low: Boolean, large: Boolean, modifier: Modifier) {
     val active = ui.match.team == team && !ui.match.isOver
     val left = team == CarromMatch.teamOf(viewer)
     val seats = ui.seats.indices.filter { CarromMatch.teamOf(it) == team }.sortedBy { it != viewer }
@@ -374,7 +374,7 @@ private fun TeamPanel(ui: CarromUi, team: Int, viewer: Int, low: Boolean, large:
                 fontSize = tableSp(13.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (!s.connected) Text("Away", color = CarromRed, fontSize = tableSp(10.dp))
-            else Coins(ui, team)
+            else Coins(ui, team, coins)
         }
         val pictures = @Composable {
             for (i in seats) {
@@ -395,9 +395,8 @@ private fun TeamPanel(ui: CarromUi, team: Int, viewer: Int, low: Boolean, large:
 
 /** The team's colour and how many are left, or its Freestyle bar; with the Queen once they have it. */
 @Composable
-private fun Coins(ui: CarromUi, team: Int) {
+private fun Coins(ui: CarromUi, team: Int, look: CoinLook) {
     val m = ui.match
-    val look = CoinLook.Classic
     if (m.rules.mode == CarromMode.Freestyle) {
         val part = (m.points[team].toFloat() / m.rules.target).coerceIn(0f, 1f)
         Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {

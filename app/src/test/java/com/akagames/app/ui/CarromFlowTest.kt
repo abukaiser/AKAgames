@@ -6,6 +6,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,6 +36,7 @@ import com.akagames.app.AkaGamesApplication
 import com.akagames.app.MainActivity
 import com.akagames.app.data.SavedGame
 import com.akagames.app.data.ThemeMode
+import com.akagames.app.games.carrom.BoardLook
 import com.akagames.app.games.carrom.CarromBoard
 import com.akagames.app.games.carrom.CarromCodec
 import com.akagames.app.games.carrom.CarromLevel
@@ -41,6 +46,8 @@ import com.akagames.app.games.carrom.CarromRules
 import com.akagames.app.games.carrom.CarromStats
 import com.akagames.app.games.carrom.CarromTable
 import com.akagames.app.games.carrom.CarromWorld
+import com.akagames.app.games.carrom.CoinLook
+import com.akagames.app.games.carrom.StrikerLook
 import com.akagames.app.games.spades.Player
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -54,6 +61,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import kotlin.random.Random
 
@@ -322,6 +330,60 @@ class CarromFlowTest {
         // The second player pulls towards themselves, which is up the screen: the touches turn with the table.
         pull(0f, 0.2f) { assertTrue(power() != "0 percent") }
         assertTrue(turn(), "shot" in turn())
+    }
+
+    private fun dialogShot(name: String) {
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            val view = ShadowDialog.getLatestDialog().window!!.decorView
+            val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    private fun design(strip: String, what: String): SemanticsNodeInteraction {
+        compose.onNodeWithTag("carrom_strip_$strip").performScrollTo().performScrollToNode(hasContentDescription("$strip: $what"))
+        return compose.onNodeWithContentDescription("$strip: $what")
+    }
+
+    @Test fun designsAreChosenInSettingsInTheMiddleOfAMatch() {
+        open(mapOf("stats" to CarromStats(played = 5, won = 5).format()))
+        tap("carrom_play")
+        compose.waitForTag("carrom_board")
+        val before = turn()
+        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.waitForTag("carrom_paused")
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitForTag("game_settings")
+        dialogShot("carrom_settings_designs")
+        design("Board", "Midnight, locked. Win 10 matches").assertIsNotEnabled()
+        design("Board", "Alpona").performClick()
+        design("Striker", "Galaxy, locked. Win 15 matches").assertIsNotEnabled()
+        design("Striker", "Shapla").performClick()
+        design("Coins (guti)", "Blossom").performClick()
+        compose.waitUntil(WAIT_MS) { prefs().let { it["board"] == "Alpona" && it["striker"] == "Shapla" && it["coins"] == "Rose" } }
+        design("Board", "Alpona").assertIsSelected()
+        dialogShot("carrom_settings_chosen")
+        compose.onNodeWithTag("settings_done").performScrollTo().performClick()
+        compose.onNodeWithText("Resume").performClick()
+        compose.waitForIdle()
+        assertEquals("the match goes on as it was", before, turn())
+        shot("carrom_play_alpona")
+    }
+
+    /** Every board with every kind of coin and striker on it, to look at. */
+    @Test fun everyDesignDrawsATable() {
+        for ((i, board) in BoardLook.entries.withIndex()) {
+            val coins = CoinLook.entries[i % CoinLook.entries.size]
+            val striker = StrikerLook.entries[(i + 4) % StrikerLook.entries.size]
+            open(mapOf("stats" to CarromStats(played = 20, won = 20).format(), "board" to board.name, "coins" to coins.name, "striker" to striker.name))
+            tap("carrom_play")
+            compose.waitForTag("carrom_board")
+            shot("carrom_table_${board.name.lowercase()}")
+            scenario?.close()
+            scenario = null
+            runBlocking { container.gamePrefs.remove("carrom", SavedGame.KEY, SavedGame.ABOUT) }
+        }
     }
 
     @Test fun settingsSaveAndResetOnlyCarrom() {
