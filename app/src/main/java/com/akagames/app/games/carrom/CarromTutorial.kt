@@ -213,8 +213,8 @@ internal class DemoPlayer(private val demo: Demo) {
         when (demo.spot) {
             Spot.Board -> {
                 for (p in 0..3) ring(space.at(CarromBoard.pocketX[p].toFloat(), CarromBoard.pocketY[p].toFloat()), CarromBoard.POCKET_R.toFloat())
-                val a = space.seen(CarromBoard.CENTRE - CarromBoard.BASE_REACH - 25, CarromBoard.BASE_Y - 27, 0)
-                val b = space.seen(CarromBoard.CENTRE + CarromBoard.BASE_REACH + 25, CarromBoard.BASE_Y + 27, 0)
+                val a = space.seen(CarromBoard.CENTRE - CarromBoard.BASE_REACH - 28, CarromBoard.BASE_Y - 30, 0)
+                val b = space.seen(CarromBoard.CENTRE + CarromBoard.BASE_REACH + 28, CarromBoard.BASE_Y + 30, 0)
                 drawRoundRect(CarromGold.copy(alpha = 0.18f + 0.22f * pulse), a, Size(b.x - a.x, b.y - a.y), CornerRadius(27 * u))
                 drawRoundRect(CarromGold, a, Size(b.x - a.x, b.y - a.y), CornerRadius(27 * u), style = Stroke(3f * u))
             }

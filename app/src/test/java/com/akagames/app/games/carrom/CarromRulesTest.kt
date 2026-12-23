@@ -220,7 +220,7 @@ class CarromRulesTest {
         w.put(1, c, CarromBoard.BASE_Y)
         assertFalse(CarromReferee.canPlace(w, 0, c + 20))
         assertTrue("the other side is free", CarromReferee.canPlace(w, 2, c + 20))
-        assertEquals(44.0, CarromReferee.nearestPlace(w, 0, c + 20)!! - c, 1.0)
+        assertEquals(CarromBoard.COIN_R + CarromBoard.STRIKER_R, CarromReferee.nearestPlace(w, 0, c + 20)!! - c, 1.0)
         val m = CarromReferee.newMatch(classic)
         assertFalse(CarromReferee.isLegal(m, w, CarromShot(c, 0.0, 0.5)))
         assertFalse(CarromReferee.isLegal(m, w, CarromShot(c + 100, Double.NaN, 0.5)))

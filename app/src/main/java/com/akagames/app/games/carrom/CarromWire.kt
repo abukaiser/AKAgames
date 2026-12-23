@@ -48,7 +48,7 @@ sealed interface CarromMsg {
 
 object CarromWire {
     /** Raised when the messages, the physics or the rules change: every phone must work out the same shot. */
-    const val PROTOCOL = 1
+    const val PROTOCOL = 2
     const val MAX_LINE = 80_000
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
