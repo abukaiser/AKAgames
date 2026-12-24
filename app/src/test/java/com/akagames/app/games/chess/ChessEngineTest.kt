@@ -90,22 +90,23 @@ class ChessEngineTest {
         assertNull(Stockfish.parseInfo("info string hello"))
     }
 
-    /** Points out of [games] for [strong] against [weak], colours changing, from varied openings. Hopeless games are cut short. */
-    private suspend fun match(strong: ChessLevel, weak: ChessLevel, games: Int): Double = withContext(Dispatchers.Default) {
+    /** Points out of [games] for [strong] against [weak], colours changing, from varied openings, others in each [round]. Hopeless games are cut short. */
+    private suspend fun match(strong: ChessLevel, weak: ChessLevel, games: Int, round: Int): Double = withContext(Dispatchers.Default) {
         (0 until 2).map { worker ->
             async {
-                val brain = ChessComputer(stockfish(), Random(worker * 100 + strong.ordinal))
+                val brain = ChessComputer(stockfish(), Random(round * 1_000 + worker * 100 + strong.ordinal))
                 val judge = stockfish()
                 var points = 0.0
                 for (i in 0 until games / 2) {
                     val side = if (i % 2 == 0) ChessSide.White else ChessSide.Black
                     var g = ChessGame.from()
-                    val r = Random(i * 7 + worker)
+                    val r = Random(round * 1_000 + i * 7 + worker)
                     repeat(4) { g = g.play(g.now.moves.random(r))!! }
-                    // Half the usual thinking time keeps the test short, for both sides alike.
+                    // The strong levels hurry, to keep the test short. The ones that look a few moves deep get their usual
+                    // time: they are done long before, and cut short on a busy computer they wouldn't be themselves.
                     while (!g.isOver && g.plies < 120) {
                         val level = if (g.turn == side) strong else weak
-                        g = g.play(brain.choose(g, level, left = 1_000)!!)!!
+                        g = g.play(brain.choose(g, level, left = if (level.picks) null else 1_000)!!)!!
                     }
                     val winner = if (g.isOver) g.end!!.winner else judge.look(g, 50)!!.first().score.let { if (it > 250) g.turn else if (it < -250) g.turn.other else null }
                     points += if (winner == side) 1.0 else if (winner == null) 0.5 else 0.0
@@ -119,12 +120,14 @@ class ChessEngineTest {
     @Test fun `each level beats the one below`() = runBlocking {
         val said = StringBuilder()
         val low = ChessLevel.entries.zipWithNext().map { (weak, strong) ->
-            val games = 12
-            val points = match(strong, weak, games)
+            // Twelve games settle it when they are clear. A close match goes on, so that luck doesn't decide it.
+            var games = 0
+            var points = 0.0
+            do { points += match(strong, weak, 12, games / 12); games += 12 } while (points / games < 0.75 && games < 48)
             said.append("${strong.label} $points/$games ${weak.label}; ")
             points / games
         }
         println("LEVELS $said")
-        assertTrue("$said", low.all { it > 0.5 })
+        assertTrue("$said", low.all { it > 0.6 })
     }
 }
