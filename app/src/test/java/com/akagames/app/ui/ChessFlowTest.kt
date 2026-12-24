@@ -268,7 +268,7 @@ class ChessFlowTest {
     }
 
     private fun fits(name: String, fontScale: Float, least: Int) {
-        open(save("e2e4 d7d5 e4d5 d8d5 b1c3 d5e5") + mapOf("name" to "Shahabuddin MM", "pieces" to "Marble", "board" to "Slate"), fontScale)
+        open(save("e2e4 d7d5 e4d5 d8d5 b1c3 d5a2 a1a2 b8c6 f1a6 b7a6 c3b5 a6b5 d2d4 c6d4 d1d4 e7e6 d4d8 e8d8 a2a7 a8a7") + mapOf("name" to "Shahabuddin MM", "pieces" to "Marble", "board" to "Slate"), fontScale)
         tap("chess_continue"); compose.waitForTag("chess_board"); compose.advance(400); shot(name)
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         for (tag in listOf("chess_board", "chess_tool_Undo", "chess_tool_Hint", "chess_tool_Restart", "chess_tool_Moves", "chess_tool_Flip", "chess_player_White", "chess_player_Black")) {
@@ -278,7 +278,7 @@ class ChessFlowTest {
         val board = compose.onNodeWithTag("chess_board").getUnclippedBoundsInRoot()
         assertTrue("board only ${board.right - board.left}", board.right - board.left >= least.dp)
         assertEquals((board.right - board.left).value, (board.bottom - board.top).value, 1f)
-        play("f1", "e2"); assertEquals("e2, white bishop", square("e2"))
+        play("g1", "f3"); assertEquals("f3, white knight", square("f3"))
     }
     @Test fun fitsAPhone() = fits("chess_phone", 1f, 385)
     @Test @Config(qualifiers = "w320dp-h533dp-port-hdpi") fun fitsASmallPhoneWithLargeText() = fits("chess_small", 1.5f, 220)

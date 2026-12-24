@@ -445,7 +445,7 @@ class AppFlowTest {
         assertTrue(compose.onAllNodesWithTag("game_card_spades").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("category_All").performClick()
         compose.onNodeWithTag("search_toggle").performClick()
-        compose.onNodeWithTag("game_search").performTextInput("chess")
+        compose.onNodeWithTag("game_search").performTextInput("ludo")
         compose.waitForTag("no_games")
         compose.onNodeWithText("Show all games").performClick()
         compose.onNodeWithTag("game_search").performTextInput("block")

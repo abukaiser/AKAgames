@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -308,11 +307,13 @@ private fun Taken(game: ChessGame, side: ChessSide, at: Int, settings: ChessSett
     val taken = remember(game, side, at) { game.taken(side, at) }
     val lead = remember(game, side, at) { game.lead(side, at) }
     val text = if (taken.isEmpty()) "Nothing captured" else "Captured: " + taken.groupingBy { it }.eachCount().entries.joinToString(", ") { (k, n) -> if (n == 1) k.label else "$n ${k.label}s" }
-    Row(Modifier.heightIn(min = 20.dp).clearAndSetSemantics { contentDescription = text }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.heightIn(min = 22.dp).clearAndSetSemantics { contentDescription = text }, verticalAlignment = Alignment.CenterVertically) {
         var before: PieceKind? = null
         for (kind in taken) {
             // The same pieces overlap, so even fifteen fit.
-            Image(painterResource(settings.pieces.picture(kind, side.other)), null, Modifier.offset(x = if (before == null) (-3).dp else 0.dp).then(if (kind == before) Modifier.width(9.dp) else Modifier.width(14.dp)).graphicsLayer { scaleX = 1.5f; scaleY = 1.5f; translationY = -2.dp.toPx(); clip = false })
+            Box(Modifier.width(if (kind == before) 9.dp else 16.dp), contentAlignment = Alignment.CenterEnd) {
+                Image(painterResource(settings.pieces.picture(kind, side.other)), null, Modifier.requiredSize(22.dp))
+            }
             before = kind
         }
         if (lead > 0) Text("+$lead", color = Soft, fontWeight = FontWeight.Bold, fontSize = tableSp(12.dp), modifier = Modifier.padding(start = 6.dp))
