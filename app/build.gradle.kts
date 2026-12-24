@@ -36,8 +36,8 @@ android {
         applicationId = providers.gradleProperty("akagames.applicationId").getOrElse("com.akagames.app")
         minSdk = 26
         targetSdk = 35
-        versionCode = 94
-        versionName = "1.1.75"
+        versionCode = 95
+        versionName = "1.1.76"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Filament's native libraries, for phones only: 64- and 32-bit ARM.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -73,6 +73,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Chess runs its engine, Stockfish, as a program of its own: Android has to unpack it when it installs the app.
+    packaging { jniLibs { useLegacyPackaging = true } }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

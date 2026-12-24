@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chess's icon: a knight on a corner of the board. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#1F5145" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#E8D3A8" android:pathData="M40,0 h40 v40 h-40 Z M0,40 h40 v40 h-40 Z M80,40 h40 v40 h-40 Z M40,80 h40 v40 h-40 Z" />
+    <path android:fillColor="#33000000" android:pathData="M26,104 a36,7 0 1 0 72,0 a36,7 0 1 0 -72,0 Z" />
+    <path android:fillColor="#FFF6E2" android:strokeColor="#4A2A12" android:strokeWidth="3.5" android:strokeLineJoin="round"
+        android:pathData="M32,103 v-6 q0,-5 6,-7 q2,-13 13,-22 q5,-5 5,-10 q-6,3 -11,8 q-5,5 -11,3 q-7,-3 -5,-10 q2,-7 9,-16 q4,-6 7,-13 q3,-6 9,-9 l3,-11 l8,10 q18,3 24,21 q6,18 2,44 q1,2 3,5 q6,2 6,7 v6 Z" />
+    <path android:strokeColor="#4A2A12" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M38,90 H91 M66,30 q15,6 18,24 q2,12 0,24" />
+    <path android:fillColor="#4A2A12" android:pathData="M50,42 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z M34,62 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z" />
+</vector>

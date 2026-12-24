@@ -19,7 +19,7 @@ class GameFilterTest {
     @Test fun `categories show only their games`() {
         assertEquals(listOf("skypatrol", "racer", "moto", "eggcatcher"), ids(GameCategory.Arcade, ""))
         assertEquals(listOf("memory", "numberslide", "blocks", "arrows"), ids(GameCategory.Puzzle, ""))
-        assertEquals(listOf("tictactoe", "spades", "hazari", "carrom"), ids(GameCategory.CardsAndBoard, ""))
+        assertEquals(listOf("tictactoe", "spades", "hazari", "carrom", "chess"), ids(GameCategory.CardsAndBoard, ""))
     }
 
     @Test fun `search matches titles, descriptions and categories, ignoring case`() {
@@ -37,7 +37,8 @@ class GameFilterTest {
         // Every word must match.
         assertEquals(listOf("blocks"), ids(null, "slide block"))
         assertEquals(listOf("arrows"), ids(null, "ARROW"))
-        assertEquals(emptyList<String>(), ids(null, "chess"))
+        assertEquals(listOf("chess"), ids(null, "chess"))
+        assertEquals(emptyList<String>(), ids(null, "ludo"))
         // Search and category together.
         assertEquals(emptyList<String>(), ids(GameCategory.Arcade, "trump"))
     }

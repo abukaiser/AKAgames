@@ -90,6 +90,13 @@ enum class Sfx(val gain: Float) {
     CarromFoul(0.55f),
     CarromWin(0.75f),
     CarromLose(0.6f),
+
+    // Chess: felt-bottomed wood on wood, and small bells
+    ChessMove(0.55f),
+    ChessCapture(0.7f),
+    ChessCheck(0.55f),
+    ChessMate(0.75f),
+    ChessDraw(0.55f),
 }
 
 /**
@@ -680,6 +687,38 @@ object SfxSynth {
                 b = Buffer(1.9f)
                 listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.12f, bell(f, 0.6f, decay = 6f), 0.6f) }
                 for (f in listOf(1047f, 1319f, 1568f)) b.add(0.5f, bell(f, 1.3f, decay = 3f), 0.45f)
+            }
+            Sfx.ChessMove -> {
+                // A weighted piece set down on a wooden board.
+                b = Buffer(0.13f)
+                b.add(0f, tone(265f, 190f, 0.1f, decay = 34f, attack = 0.001f), 0.8f)
+                b.add(0f, tone(910f, 780f, 0.035f, decay = 75f, attack = 0.0005f), 0.4f)
+                b.add(0f, noise(0.018f, 0.3f, 170f, random), 0.35f)
+            }
+            Sfx.ChessCapture -> {
+                // Piece against piece, then down on the square.
+                b = Buffer(0.24f)
+                b.add(0f, clang(listOf(1450f, 2230f, 3300f), 0.05f, 65f), 0.6f)
+                b.add(0f, noise(0.012f, 0.6f, 230f, random), 0.3f)
+                b.add(0.065f, tone(230f, 160f, 0.13f, decay = 27f, attack = 0.001f), 0.9f)
+                b.add(0.065f, noise(0.025f, 0.28f, 130f, random), 0.4f)
+            }
+            Sfx.ChessCheck -> {
+                b = Buffer(0.5f)
+                b.add(0f, tone(265f, 190f, 0.1f, decay = 34f, attack = 0.001f), 0.7f)
+                b.add(0.05f, bell(740f, 0.3f, decay = 11f), 0.6f)
+                b.add(0.15f, bell(988f, 0.34f, decay = 10f), 0.65f)
+            }
+            Sfx.ChessMate -> {
+                // The king goes over, under a low chord.
+                b = Buffer(1.3f)
+                b.add(0f, tone(230f, 130f, 0.2f, decay = 18f, attack = 0.001f), 0.8f)
+                b.add(0.12f, clang(listOf(1300f, 2050f), 0.05f, 60f), 0.3f)
+                for (f in listOf(196f, 294f, 392f, 587f)) b.add(0.1f, bell(f, 1.1f, decay = 4f), 0.45f)
+            }
+            Sfx.ChessDraw -> {
+                b = Buffer(1.1f)
+                listOf(523f, 587f, 523f).forEachIndexed { i, f -> b.add(i * 0.18f, bell(f, 0.6f, decay = 6f), 0.6f) }
             }
             Sfx.CarromLose -> {
                 b = Buffer(1.3f)

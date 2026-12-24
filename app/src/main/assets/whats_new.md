@@ -1,3 +1,10 @@
+## 1.1.76
+- A new game: Chess. Tap or drag the pieces on a board that shows where each one can go, the last move and any check. All the rules are there, with castling, en passant, a choice of piece when a pawn promotes, and every kind of draw.
+- Play the computer at seven levels, from Beginner to Grandmaster, as White, Black or drawn by lot. Take moves back, ask for a hint, look back through the game, or leave and carry on later. It works without internet.
+- Play a friend on two phones over the same Wi-Fi or a hotspot: open a room, share its code, offer a draw or resign. If a phone loses the connection, the game waits for it to come back. Both phones need this version.
+- Clocks from 1 to 30 minutes or none, six boards, four sets of pieces, and your own statistics and past games to replay.
+- Like every new game, Chess starts locked. Switch it on in Settings › Games › Active Games.
+
 ## 1.1.75
 - Every game now starts locked. You can still see all the games and open their details, but Play works only for games that have been activated.
 - Activate games in Settings › Games › Active Games: enter the password, switch each game on or off, then tap Done. Your choices are kept when the app closes, and it all works offline.

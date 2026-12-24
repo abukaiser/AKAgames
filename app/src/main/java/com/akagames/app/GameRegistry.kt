@@ -6,6 +6,7 @@ import com.akagames.app.data.ScoreDirection
 import com.akagames.app.games.arrows.ArrowOutGame
 import com.akagames.app.games.blocks.BlockEscapeGame
 import com.akagames.app.games.carrom.CarromGame
+import com.akagames.app.games.chess.ChessClub
 import com.akagames.app.games.eggcatcher.EggCatcherGame
 import com.akagames.app.games.hazari.HazariGame
 import com.akagames.app.games.memory.MemoryMatchGame
@@ -198,6 +199,17 @@ object GameRegistry {
             category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 match won" else "$it matches won" },
             content = { onExit -> CarromGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = ChessClub.ID,
+            title = "Chess",
+            description = "The classic game: seven computer levels up to grandmaster, or a friend on their own phone over Wi-Fi.",
+            artwork = R.drawable.art_chess,
+            banner = R.drawable.banner_chess,
+            accent = Accents.Emerald,
+            category = GameCategory.CardsAndBoard,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
+            content = { onExit -> ChessClub.Screen(onExit) },
         ),
     )
 
