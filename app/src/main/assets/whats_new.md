@@ -1,3 +1,8 @@
+## 1.1.75
+- Every game now starts locked. You can still see all the games and open their details, but Play works only for games that have been activated.
+- Activate games in Settings › Games › Active Games: enter the password, switch each game on or off, then tap Done. Your choices are kept when the app closes, and it all works offline.
+- After this update every game is locked until it is activated on that phone. Scores, saved games and settings are kept.
+
 ## 1.1.74
 - Carrom's strikers and coins (guti) are a little bigger, so they are easier to see and aim at. The centre circle and base lines have grown to match.
 - To play Carrom with friends on Wi-Fi, every phone needs this version. Matches you saved earlier carry on with the bigger pieces.

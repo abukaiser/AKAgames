@@ -13,6 +13,7 @@ import com.akagames.app.GameRegistry
 import com.akagames.app.home.HomeScreen
 import com.akagames.app.about.AboutScreen
 import com.akagames.app.settings.SettingsScreen
+import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.MenuRoutes
 import com.akagames.app.ui.updates.UpdateViewModel
 
@@ -62,7 +63,8 @@ fun AppNavHost(
             arguments = listOf(navArgument("gameId") { type = NavType.StringType }),
         ) { entry ->
             val game = GameRegistry.find(entry.arguments?.getString("gameId"))
-            if (game == null) {
+            // Locked games never open, however this route was reached.
+            if (game == null || game.id !in LocalAppSettings.current.activeGames) {
                 LaunchedEffect(Unit) { backToGames() }
             } else {
                 key(game.id) { game.content(backToGames) }

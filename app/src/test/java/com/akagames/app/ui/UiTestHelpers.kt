@@ -17,6 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.isEnabled
+import androidx.test.core.app.ApplicationProvider
+import com.akagames.app.AkaGamesApplication
+import com.akagames.app.GameRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
@@ -49,12 +55,20 @@ fun ComposeTestRule.hasText(text: String, substring: Boolean = false) =
 fun SemanticsNodeInteraction.description(): String =
     fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull().orEmpty()
 
-/** Opens a game from the library, whichever layout is showing: its details sheet, then Play. */
+/** Switches every game on, as Settings > Games > Active Games does. They all start locked. */
+fun ComposeTestRule.activateAllGames() {
+    val settings = ApplicationProvider.getApplicationContext<AkaGamesApplication>().container.settings
+    val all = GameRegistry.all.map { it.id }.toSet()
+    runBlocking { if (settings.settings.first().activeGames != all) settings.setActiveGames(all) }
+}
+
+/** Opens a game from the library, whichever layout is showing: its details sheet, then Play. Activates it first. */
 fun ComposeTestRule.openGameFromLibrary(gameId: String, grid: Boolean) {
+    activateAllGames()
     val tag = if (grid) "game_card_$gameId" else "game_row_$gameId"
     onNodeWithTag("game_library").performScrollToNode(hasTestTag(tag))
     onNodeWithTag(tag).performClick()
-    waitForTag("detail_play")
+    waitUntil(WAIT_MS) { onAllNodes(hasTestTag("detail_play") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     // On a short landscape screen the button can be below the fold of the sheet. The sheet is its own
     // window, where injected touches can be lost while it slides in, so the click is sent directly.
     onNodeWithTag("detail_play").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +63,7 @@ private val Heart = Color(0xFFFF4D7E)
 
 /**
  * The sheet that slides up when a game is tapped in the library: its artwork, what it is about,
- * the personal best, and buttons to favorite it or play.
+ * the personal best, and buttons to favorite it or play. A [locked] game says so, and Play is disabled.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +71,7 @@ internal fun GameDetailsSheet(
     game: GameDefinition,
     best: String?,
     favorite: Boolean,
+    locked: Boolean,
     onFavorite: () -> Unit,
     onPlay: () -> Unit,
     onDismiss: () -> Unit,
@@ -119,6 +121,10 @@ internal fun GameDetailsSheet(
                         Text(best, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent)
                     }
                 }
+                if (locked) {
+                    Spacer(Modifier.size(14.dp))
+                    LockedNotice()
+                }
                 Spacer(Modifier.size(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
@@ -139,15 +145,39 @@ internal fun GameDetailsSheet(
                     }
                     Button(
                         onClick = onPlay,
+                        enabled = !locked,
                         shape = BoxShape,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("detail_play"),
                     ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(if (locked) Icons.Filled.Lock else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Play", maxLines = 1, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+        }
+    }
+}
+
+/** Says why Play is disabled. */
+@Composable
+private fun LockedNotice() {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(BoxShape)
+            .background(colors.onSurface.copy(alpha = 0.08f))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("detail_locked"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("This game is locked", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+            Text("It can be played once it has been activated.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
     }
 }

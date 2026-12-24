@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
@@ -113,6 +114,7 @@ import com.akagames.app.theme.stylePanel
 import com.akagames.app.ui.AkaIcons
 import com.akagames.app.ui.AppLogo
 import com.akagames.app.ui.AppMenu
+import com.akagames.app.ui.LocalAppSettings
 import com.akagames.app.ui.SettingsSection
 import kotlinx.coroutines.delay
 
@@ -130,6 +132,9 @@ internal val OnArt = Color.White
 internal val BoxShape = RoundedCornerShape(8.dp)
 internal val ArtScrim = Color(0xFF0B1026)
 
+/** The gray that replaces a game's accent on the carousel button while the game is locked. */
+private val LockedPill = Color(0xFFB4B9C6)
+
 @Composable
 fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
     val vm: HomeViewModel = viewModel {
@@ -137,6 +142,7 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
         HomeViewModel(c.settings, c.records)
     }
     val ui by vm.state.collectAsStateWithLifecycle()
+    val activeGames = LocalAppSettings.current.activeGames
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var categoryName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -190,7 +196,7 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
                             StatsHeader(GameRegistry.all.count { it.bestText(ui.bests) != null })
                         } else {
                             if (tab == HomeTab.Home && !searchOpen) {
-                                HeroCarousel(featured, ui.recentGameId, onPlay = onOpenGame)
+                                HeroCarousel(featured, ui.recentGameId, activeGames, onPlay = onOpenGame, onLocked = { detailsId = it })
                                 Spacer(Modifier.size(16.dp))
                                 CategoryChips(category, onSelect = { categoryName = it?.name })
                                 Spacer(Modifier.size(8.dp))
@@ -252,6 +258,7 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
             game = game,
             best = game.bestText(ui.bests),
             favorite = game.id in ui.favorites,
+            locked = game.id !in activeGames,
             onFavorite = { vm.toggleFavorite(game.id) },
             onPlay = { detailsId = null; onOpenGame(game.id) },
             onDismiss = { detailsId = null },
@@ -344,9 +351,18 @@ private fun buildTitle() = buildAnnotatedString {
     pop()
 }
 
-/** Big swipeable banners: the game played last ("Play again") and a few featured games. */
+/**
+ * Big swipeable banners: the game played last ("Play again") and a few featured games. Tapping one
+ * plays it, or calls [onLocked] if it isn't among [activeGames].
+ */
 @Composable
-private fun HeroCarousel(games: List<GameDefinition>, recentId: String?, onPlay: (String) -> Unit) {
+private fun HeroCarousel(
+    games: List<GameDefinition>,
+    recentId: String?,
+    activeGames: Set<String>,
+    onPlay: (String) -> Unit,
+    onLocked: (String) -> Unit,
+) {
     if (games.isEmpty()) return
     val pager = rememberPagerState { games.size }
     val reducedMotion = LocalReducedMotion.current
@@ -365,7 +381,8 @@ private fun HeroCarousel(games: List<GameDefinition>, recentId: String?, onPlay:
             modifier = Modifier.fillMaxWidth(),
         ) { page ->
             val game = games[page]
-            HeroSlide(game, playAgain = game.id == recentId) { onPlay(game.id) }
+            val locked = game.id !in activeGames
+            HeroSlide(game, playAgain = game.id == recentId, locked = locked) { if (locked) onLocked(game.id) else onPlay(game.id) }
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -389,7 +406,7 @@ private fun HeroCarousel(games: List<GameDefinition>, recentId: String?, onPlay:
 }
 
 @Composable
-private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> Unit) {
+private fun HeroSlide(game: GameDefinition, playAgain: Boolean, locked: Boolean, onClick: () -> Unit) {
     val shape = BoxShape
     val accent = game.accent.onDark
     BoxWithConstraints(
@@ -397,7 +414,7 @@ private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> U
             .fillMaxWidth()
             .clip(shape)
             .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape)
-            .clickable(role = Role.Button, onClickLabel = "Play ${game.title}", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = if (locked) "Show ${game.title}" else "Play ${game.title}", onClick = onClick)
             .testTag(if (playAgain) "play_again_entry" else "hero_${game.id}"),
     ) {
         Image(
@@ -434,14 +451,14 @@ private fun HeroSlide(game: GameDefinition, playAgain: Boolean, onClick: () -> U
             Row(
                 Modifier
                     .clip(BoxShape)
-                    .background(accent)
+                    .background(if (locked) LockedPill else accent)
                     .padding(start = 12.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0A0F1F), modifier = Modifier.size(20.dp))
+                Icon(if (locked) Icons.Filled.Lock else Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0A0F1F), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Play now",
+                    if (locked) "Locked" else "Play now",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color(0xFF0A0F1F),
                     maxLines = 1,

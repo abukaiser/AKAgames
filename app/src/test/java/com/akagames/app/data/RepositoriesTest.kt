@@ -75,6 +75,7 @@ class RepositoriesTest {
             repo.setFont(AppFont.Serif)
             repo.setFontSize(130)
             repo.toggleFavorite("spades")
+            repo.setActiveGames(setOf("carrom", "spades"))
             repo.toggleFavorite("moto")
             repo.toggleFavorite("moto")
         }
@@ -90,6 +91,7 @@ class RepositoriesTest {
                     ThemeMode.Dark, LibraryLayout.List, haptics = false, confirmLeave = false, reduceMotion = true,
                     interfaceStyle = InterfaceStyle.Aurora, colorTheme = ColorTheme.Emerald,
                     font = AppFont.Serif, fontSize = 130, favorites = setOf("spades"),
+                    activeGames = setOf("carrom", "spades"),
                 ),
                 SettingsRepository(ds).settings.first(),
             )

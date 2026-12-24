@@ -4,15 +4,11 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,11 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akagames.app.ui.PasswordDialog
 import com.akagames.app.update.UpdateLogic
 
 /**
@@ -44,7 +38,14 @@ fun SendAppDialog(vm: UpdateViewModel, onDismiss: () -> Unit) {
     val close = { vm.dismissSendApp(); onDismiss() }
 
     if (!unlocked) {
-        PasswordStep(onUnlocked = { unlocked = true }, onDismiss = close)
+        PasswordDialog(
+            title = "Send the App",
+            prompt = "Enter the password to share AKAgames.",
+            tag = "send_app",
+            isCorrect = UpdateLogic::isSendAppPassword,
+            onUnlocked = { unlocked = true },
+            onDismiss = close,
+        )
         return
     }
 
@@ -101,41 +102,5 @@ fun SendAppDialog(vm: UpdateViewModel, onDismiss: () -> Unit) {
             }
         },
         dismissButton = { TextButton(onClick = close) { Text(if (state is SendAppState.Shared) "Done" else "Close") } },
-    )
-}
-
-@Composable
-private fun PasswordStep(onUnlocked: () -> Unit, onDismiss: () -> Unit) {
-    var password by rememberSaveable { mutableStateOf("") }
-    var wrong by rememberSaveable { mutableStateOf(false) }
-    val submit = {
-        if (UpdateLogic.isSendAppPassword(password)) onUnlocked() else wrong = true
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Send the App") },
-        text = {
-            Column {
-                Text("Enter the password to share AKAgames.", Modifier.padding(bottom = 12.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it; wrong = false },
-                    modifier = Modifier.fillMaxWidth().testTag("send_app_password"),
-                    label = { Text("Password") },
-                    singleLine = true,
-                    isError = wrong,
-                    supportingText = if (wrong) {
-                        { Text("Wrong password. Please try again.") }
-                    } else null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = submit, enabled = password.isNotBlank(), modifier = Modifier.testTag("send_app_unlock")) { Text("Continue") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

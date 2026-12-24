@@ -38,6 +38,8 @@ data class AppSettings(
     val autoUpdateCheck: Boolean = true,
     /** IDs of the games marked with a heart on the home screen. */
     val favorites: Set<String> = emptySet(),
+    /** IDs of the games switched on in Settings > Games > Active Games. Every other game is shown but locked. */
+    val activeGames: Set<String> = emptySet(),
 )
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -55,6 +57,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             fontSize = FontSizes.valid(prefs[FONT_SIZE]),
             autoUpdateCheck = prefs[AUTO_UPDATE_CHECK] ?: true,
             favorites = prefs[FAVORITES] ?: emptySet(),
+            activeGames = prefs[ACTIVE_GAMES] ?: emptySet(),
         )
     }
 
@@ -72,6 +75,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             val current = prefs[FAVORITES] ?: emptySet()
             prefs[FAVORITES] = if (gameId in current) current - gameId else current + gameId
         }
+    }
+
+    /** Makes exactly the games in [gameIds] playable. */
+    suspend fun setActiveGames(gameIds: Set<String>) {
+        dataStore.edit { it[ACTIVE_GAMES] = gameIds }
     }
 
     suspend fun setAutoUpdateCheck(enabled: Boolean) {
@@ -118,6 +126,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val FONT = stringPreferencesKey("font")
         val FONT_SIZE = intPreferencesKey("font_size")
         val FAVORITES = stringSetPreferencesKey("favorite_games")
+        val ACTIVE_GAMES = stringSetPreferencesKey("active_games")
     }
 }
 

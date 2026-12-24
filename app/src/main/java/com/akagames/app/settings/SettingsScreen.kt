@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SportsEsports
@@ -136,6 +137,7 @@ fun SettingsScreen(
 
     val updateState by (updates?.state ?: remember { MutableStateFlow<UpdateState>(UpdateState.Idle) })
         .collectAsStateWithLifecycle()
+    var activeGamesOpen by remember { mutableStateOf(false) }
     var updateDialog by rememberSaveable { mutableStateOf<String?>(null) }
     if (updates != null) {
         when (updateDialog) {
@@ -233,6 +235,10 @@ fun SettingsScreen(
                 item {
                     Box(Modifier.widthIn(max = 640.dp)) {
                         SettingsCategory(Icons.Filled.SportsEsports, "Games") {
+                            NavRow(Icons.Filled.Lock, "Active Games", "Choose which games can be played. Needs a password.") {
+                                activeGamesOpen = true
+                            }
+                            RowDivider()
                             ChoiceBlock(
                                 Icons.Filled.ViewModule,
                                 "Default layout",
@@ -321,6 +327,18 @@ fun SettingsScreen(
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing),
+        )
+    }
+
+    if (activeGamesOpen) {
+        ActiveGamesDialog(
+            active = settings.activeGames,
+            onDone = { ids ->
+                activeGamesOpen = false
+                // Not in this screen's scope: the choice must be saved even if Settings closes right after Done.
+                container.background.launch { store.setActiveGames(ids) }
+            },
+            onDismiss = { activeGamesOpen = false },
         )
     }
 
