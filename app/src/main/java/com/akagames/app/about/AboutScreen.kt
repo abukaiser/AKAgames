@@ -249,7 +249,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         Text(
                             "Your scores and settings stay on this phone. No ads, no analytics, no account needed, and nothing is ever uploaded. " +
                                 "The internet is used only for Settings › Updates › Check for updates, when you tap it. " +
-                                "Play with friends connects only to phones on the same Wi-Fi or hotspot, and sends only the game.",
+                                "Play with friends connects only to phones on the same Wi-Fi or hotspot, and sends only the game, your name and the picture you chose.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(12.dp))

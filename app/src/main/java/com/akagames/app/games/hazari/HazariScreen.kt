@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -82,7 +81,7 @@ import com.akagames.app.games.spades.RoundIconButton
 import com.akagames.app.games.spades.SpadesPlayers
 import com.akagames.app.games.spades.AvatarDialog
 import com.akagames.app.games.spades.AvatarLabels
-import com.akagames.app.games.spades.Portrait
+import com.akagames.app.games.spades.PictureButton
 import com.akagames.app.games.spades.TableBackdrop
 import com.akagames.app.games.spades.TableBackground
 import com.akagames.app.games.spades.tablePanel
@@ -471,20 +470,7 @@ internal fun YourProfile(settings: HazariSettings, text: HazariText, onSave: (St
     var name by rememberSaveable { mutableStateOf(settings.name) }
     var picking by rememberSaveable { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClickLabel = text.changePicture) { picking = true }
-                .semantics { contentDescription = text.changePicture }
-                .testTag("hazari_picture"),
-        ) {
-            Portrait(SpadesPlayers.you(settings.name.ifBlank { text.you }, settings.avatar), 64.dp, Gold, 2.dp)
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(2.dp).size(22.dp).clip(RoundedCornerShape(50)).background(Gold),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = Color(0xFF1B1B1B), modifier = Modifier.size(14.dp)) }
-        }
+        PictureButton(SpadesPlayers.you(settings.name.ifBlank { text.you }, settings.avatar), 64.dp, text.changePicture, Modifier.testTag("hazari_picture")) { picking = true }
         Spacer(Modifier.width(12.dp))
         OutlinedTextField(
             value = name,
@@ -512,7 +498,7 @@ internal fun YourProfile(settings: HazariSettings, text: HazariText, onSave: (St
             current = settings.avatar,
             onPick = { avatar -> onSave(HazariSettings.AVATAR, avatar); picking = false },
             onDismiss = { picking = false },
-            labels = AvatarLabels(text.yourPicture, text.choosePhoto, text.cancel, text.noPicture, text::faceOf),
+            labels = AvatarLabels(text.yourPicture, text.choosePhoto, text.photoFailed, text.cancel, text.noPicture, text::faceOf),
         )
     }
 }

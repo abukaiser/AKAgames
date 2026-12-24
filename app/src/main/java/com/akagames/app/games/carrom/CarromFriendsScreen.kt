@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akagames.app.games.spades.AvatarDialog
+import com.akagames.app.games.spades.PictureButton
 import com.akagames.app.games.spades.FoundTable
 import com.akagames.app.games.spades.Player
 import com.akagames.app.games.spades.Portrait
@@ -171,7 +171,7 @@ internal fun ProfileRow(settings: CarromSettings, you: Player, onSave: (String, 
     var name by rememberSaveable(settings.name.isEmpty()) { mutableStateOf(settings.name) }
     var picking by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.semantics { contentDescription = "Change your picture" }) { Portrait(you, 56.dp, CarromGold) }
+        PictureButton(you, 64.dp, "Change your picture", Modifier.testTag("carrom_picture")) { picking = true }
         Spacer(Modifier.width(12.dp))
         OutlinedTextField(
             value = name, onValueChange = { name = it.take(CarromSettings.MAX_NAME).replace('\n', ' '); onSave(CarromSettings.NAME, name.trim()) },

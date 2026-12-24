@@ -123,10 +123,11 @@ internal fun SpadesFriendsScreen(
             val help = { controlsRef?.showHelp?.invoke() ?: Unit }
             when (ui.step) {
                 FriendsStep.Off, FriendsStep.Choose -> ChooseView(
-                    name = settings.yourName,
+                    you = SpadesPlayers.you(settings.yourName, settings.avatar),
                     background = settings.background,
                     onBack = back,
                     onHelp = help,
+                    onPicture = { sheet = FriendsSheet.Picture },
                     onEditName = { sheet = FriendsSheet.Name },
                     onHost = { vm.host(settings.yourName, settings.target, settings.house, settings.cpu) },
                     onJoin = { vm.find() },
@@ -281,10 +282,11 @@ private fun NameRow(name: String, onEditName: () -> Unit) {
 /** Host a table or join one. */
 @Composable
 private fun ChooseView(
-    name: String,
+    you: Player,
     background: TableBackground,
     onBack: () -> Unit,
     onHelp: () -> Unit,
+    onPicture: () -> Unit,
     onEditName: () -> Unit,
     onHost: () -> Unit,
     onJoin: () -> Unit,
@@ -292,7 +294,9 @@ private fun ChooseView(
     FriendsPage("PLAY WITH FRIENDS", background, onBack, onHelp, "spades_friends_choose") {
         Note("Play together on the same Wi-Fi. No Wi-Fi? Turn on one phone's hotspot and connect the others to it. Everyone needs the same version of AKAgames.")
         Spacer(Modifier.height(14.dp))
-        NameRow(name, onEditName)
+        PictureButton(you, 88.dp, "Change your picture", Modifier.testTag("spades_choose_picture"), onPicture)
+        Spacer(Modifier.height(8.dp))
+        NameRow(you.name, onEditName)
         Spacer(Modifier.height(16.dp))
         GreenButton("HOST A TABLE", onHost, Modifier.widthIn(min = 240.dp).testTag("spades_host"), big = true)
         Text("You seat everyone and deal", color = Color.White.copy(alpha = 0.75f), fontSize = tableSp(13.dp), modifier = Modifier.padding(top = 4.dp))

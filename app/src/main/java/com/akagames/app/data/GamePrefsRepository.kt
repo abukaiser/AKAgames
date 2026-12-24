@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.map
  * Every game parses its own values, with defaults for anything missing.
  */
 class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
+    private companion object {
+        const val PICTURE = "avatar"
+        val PICTURE_GAMES = listOf("spades", "hazari", "carrom", "chess")
+    }
 
     fun prefs(gameId: String): Flow<Map<String, String>> {
         val prefix = "game.$gameId."
@@ -21,12 +25,20 @@ class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
                 prefs.asMap().entries
                     .filter { it.key.name.startsWith(prefix) }
                     .associate { it.key.name.removePrefix(prefix) to it.value.toString() }
+                    .let { own ->
+                        // A picture set at one table before they shared it shows at the others too.
+                        if (gameId !in PICTURE_GAMES || PICTURE in own) return@let own
+                        val picture = PICTURE_GAMES.firstNotNullOfOrNull { id -> prefs[stringPreferencesKey("game.$id.$PICTURE")]?.takeIf(String::isNotEmpty) }
+                        if (picture == null) own else own + (PICTURE to picture)
+                    }
             }
             .distinctUntilChanged()
     }
 
+    /** Your picture is the same in every game played with friends, so setting it in one sets it in all. */
     suspend fun set(gameId: String, key: String, value: String) {
-        dataStore.edit { it[stringPreferencesKey("game.$gameId.$key")] = value }
+        val games = if (key == PICTURE && gameId in PICTURE_GAMES) PICTURE_GAMES else listOf(gameId)
+        dataStore.edit { prefs -> games.forEach { prefs[stringPreferencesKey("game.$it.$key")] = value } }
     }
 
     /** Removes [keys], in one write. */

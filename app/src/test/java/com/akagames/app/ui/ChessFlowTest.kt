@@ -238,6 +238,37 @@ class ChessFlowTest {
         compose.waitUntil(WAIT_MS) { ChessStats.parse(prefs()["stats"]).friends.let { it.lost == 1 && it.won == 1 } }
     }
 
+    /** A photo picked at the Spades table is yours in Hazari, Carrom and Chess, and goes to the friend's phone. */
+    @Test fun yourPhotoShowsInEveryGameWithFriends() {
+        val face = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        Canvas(face).apply {
+            drawColor(0xFF7FB3D5.toInt()); paint.color = 0xFFC68642.toInt(); drawCircle(96f, 84f, 46f, paint)
+            paint.color = 0xFF2E7D32.toInt(); drawOval(24f, 136f, 168f, 260f, paint)
+        }
+        val photo = java.io.ByteArrayOutputStream().also { face.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray().let(com.akagames.app.games.spades.SpadesAvatar::photo)
+        runBlocking { container.gamePrefs.set("spades", "avatar", photo) }
+        fun start(game: String) {
+            scenario?.close()
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            compose.waitForTag("game_library"); compose.openGameFromLibrary(game, grid = true)
+        }
+        start("spades"); compose.waitForTag("spades_lobby"); tap("spades_friends"); compose.waitForTag("spades_choose_picture"); shot("picture_spades")
+        touch("spades_choose_picture"); compose.waitForTag("spades_avatar_photo"); shot("picture_dialog")
+        start("hazari"); compose.waitForTag("hazari_play_friends"); tap("hazari_play_friends"); compose.waitForTag("hazari_picture"); shot("picture_hazari")
+        start("carrom"); compose.waitForTag("carrom_friends"); tap("carrom_friends"); compose.waitForTag("carrom_picture"); shot("picture_carrom")
+        start("chess"); compose.waitForTag("chess_home"); tap("chess_friends"); compose.waitForTag("carrom_picture"); shot("picture_chess")
+        tap("chess_host"); compose.waitForTag("chess_host_lobby")
+        val records = com.akagames.app.FakeRecordStore()
+        val sam = com.akagames.app.games.chess.ChessFriendsViewModel(records, com.akagames.app.games.chess.ChessArchive(records, { emptyMap() }, { }), Random(1), null, { System.nanoTime() / 1_000_000 }, System::currentTimeMillis) { "192.168.1.9" }
+        val port = com.akagames.app.games.chess.ChessNet.PORT
+        repeat(5) { if (sam.ui.value.rival == null) { sam.join("127.0.0.1:$port", "Sam", photo, "sam"); repeat(20) { if (sam.ui.value.rival == null) { compose.advance(50, 50); Thread.sleep(5) } } } }
+        compose.waitForText("Sam"); shot("picture_chess_lobby")
+        assertEquals(photo, sam.ui.value.rival!!.avatar)
+        compose.onNodeWithTag("chess_friends_start").performScrollTo().performClick(); compose.waitForTag("chess_board"); shot("picture_chess_board")
+        sam.back()
+    }
+
     private fun picked(s: String) = compose.onNodeWithTag("chess_$s").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
 
     /** Not only on the first move: the board is touched again and again as the game goes on. */

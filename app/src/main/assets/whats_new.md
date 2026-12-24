@@ -1,3 +1,8 @@
+## 1.1.79
+- Your own photo in every game with friends: on Play with friends in Spades, Hazari, Carrom or Chess, tap your picture (the one with the small camera) and tap Choose from gallery. Everyone at the table sees it.
+- Choose it once: the same picture is now used in all four games.
+- Photos taken with the phone held upright no longer come out sideways, and they look sharper. If a photo can't be opened, the app now says so.
+
 ## 1.1.78
 - Chess: a piece now rises and shows where it can go every time you touch it, not only on your first move. Dragging shows the piece on every move too.
 - Chess: a pawn that reaches the far side now always lets you choose its new piece. After the first move of a game the choice didn't appear.

@@ -34,6 +34,7 @@ data class Player(val name: String, val face: Face?, val stars: Int = 0, val id:
  * cast id for one of the drawn faces, or "p:" and a small JPEG photo in URL-safe base64.
  */
 object SpadesAvatar {
+    /** The longest avatar taken. Phones with an older version drop anything longer, so it can't simply be raised. */
     const val MAX = 12_000
     private val photo = Regex("p:[A-Za-z0-9_-]{16,$MAX}")
 

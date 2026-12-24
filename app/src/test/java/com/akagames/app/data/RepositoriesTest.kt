@@ -55,6 +55,26 @@ class RepositoriesTest {
         }
     }
 
+    @Test fun `one picture for every game with friends`() = withStore(File(tmp.root, "pictures.preferences_pb")) { ds ->
+        val repo = GamePrefsRepository(ds)
+        suspend fun picture(game: String) = repo.prefs(game).first()["avatar"]
+        val games = listOf("spades", "hazari", "carrom", "chess")
+        assertTrue(games.all { picture(it) == null })
+        // Chosen in one game by an earlier version: the others show it, unless they have their own.
+        repo.setAll("hazari", mapOf("avatar" to "f:rosa"))
+        repo.setAll("carrom", mapOf("avatar" to "f:dev"))
+        assertEquals(listOf("f:rosa", "f:rosa", "f:dev", "f:rosa"), games.map { picture(it) })
+        assertNull(picture("snake"))
+        repo.set("chess", "avatar", "f:hank")
+        assertTrue(games.all { picture(it) == "f:hank" })
+        repo.set("spades", "avatar", "")
+        assertTrue(games.all { picture(it) == "" })
+        // Everything else stays with its game.
+        repo.set("chess", "name", "Abu")
+        assertNull(repo.prefs("spades").first()["name"])
+        assertNull(picture("snake"))
+    }
+
     @Test fun `records and settings survive reopening the files`() {
         val records = File(tmp.root, "records.preferences_pb")
         val settings = File(tmp.root, "settings.preferences_pb")

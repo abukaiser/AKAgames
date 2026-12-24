@@ -44,7 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -164,7 +164,7 @@ object SpadesGame {
         "4. Wait while the host seats you and starts the game.",
         "# Playing together",
         "Every phone shows its own player at the bottom, with only its own cards, and its partner at the top. Bid and play when your name is lit in gold.",
-        "Your picture: tap Picture on your seat (on the player selection, or YOU at a table) and choose a photo from your phone, one of the drawn faces, or none. Everyone at the table sees it, and it changes for them as soon as you pick another.",
+        "Your picture: tap Picture on your seat (on the player selection, or YOU at a table) and choose a photo from your phone, one of the drawn faces, or none. It is your picture in Hazari, Carrom and Chess too. Everyone at the table sees it, and it changes for them as soon as you pick another.",
         "The host taps CONTINUE to deal each new hand. At the end of a game, the host chooses Rematch (same seats) or Lobby.",
         "There's no Undo when playing with friends. Speech bubbles only come from computer players.",
         "To stop, open Menu: a friend taps Leave the table; the host taps Close the table, which ends it for everyone.",
@@ -532,7 +532,7 @@ private fun Lobby(
                 south = {
                     LobbySeat(
                         "SOUTH", players[0], face,
-                        listOf(SeatButton("Name", "spades_edit_name", "Edit name", Icons.Filled.Edit, onEditName), SeatButton("Picture", "spades_edit_picture", "Change picture", Icons.Filled.Face, onPicture)),
+                        listOf(SeatButton("Name", "spades_edit_name", "Edit name", Icons.Filled.Edit, onEditName), SeatButton("Picture", "spades_edit_picture", "Change picture", Icons.Filled.PhotoCamera, onPicture)),
                     )
                 },
             )
