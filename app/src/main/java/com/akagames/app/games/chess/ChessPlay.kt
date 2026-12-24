@@ -158,6 +158,7 @@ internal fun ChessPlay(
                 player = table.mySide.takeIf { looking == null && table.canMove && promoting == null },
                 modifier = Modifier.fillMaxSize(),
                 hint = table.hint.takeIf { looking == null },
+                hintNo = table.hintNo,
                 onNo = { warning = (warning?.first ?: 0) + 1 to it; haptics.tick() },
                 onPromote = { promoting = it },
                 onMove = actions.onMove,

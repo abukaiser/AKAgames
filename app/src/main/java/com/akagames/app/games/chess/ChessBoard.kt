@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.akagames.app.theme.LocalReducedMotion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -115,6 +116,8 @@ internal fun ChessBoard(
     player: ChessSide?,
     modifier: Modifier = Modifier,
     hint: ChessMove? = null,
+    /** Goes up whenever a hint is asked for, so that its arrow is drawn again. */
+    hintNo: Int = 0,
     onNo: (String) -> Unit = {},
     onPromote: (List<ChessMove>) -> Unit = {},
     onMove: (ChessMove) -> Unit = {},
@@ -124,8 +127,10 @@ internal fun ChessBoard(
     var shown by remember { mutableStateOf(position) }
     var sliding by remember { mutableStateOf(emptyList<Slide>()) }
     val progress = remember { Animatable(1f) }
-    var selected by remember(position) { mutableStateOf<Int?>(null) }
-    var dragged by remember(position) { mutableStateOf<Int?>(null) }
+    // Kept for as long as the board is there, and emptied when the position changes: the touch handling below goes on
+    // from move to move, so state made anew for each position would be out of its sight.
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var dragged by remember { mutableStateOf<Int?>(null) }
     var finger by remember { mutableStateOf(Offset.Zero) }
     /** The square a piece was just dropped on: it is there already and needn't slide. */
     var dropped by remember { mutableStateOf<Int?>(null) }
@@ -149,6 +154,8 @@ internal fun ChessBoard(
 
     LaunchedEffect(position) {
         if (position == shown) return@LaunchedEffect
+        selected = null
+        dragged = null
         val steps = slides(shown, position).filter { it.to == null || it.to != dropped }
         dropped = null
         takeOff = if (steps.any { it.from != null && it.from == raised && it.to != null }) lift.value else 0f
@@ -162,15 +169,19 @@ internal fun ChessBoard(
 
     val now by rememberUpdatedState(position)
     val who by rememberUpdatedState(player)
+    val look by rememberUpdatedState(settings)
+    val refuse by rememberUpdatedState(onNo)
+    val promote by rememberUpdatedState(onPromote)
+    val play by rememberUpdatedState(onMove)
     fun attempt(from: Int, to: Int, byHand: Boolean) {
         val moves = now.movesFrom(from).filter { it.to == to }
         if (moves.isNotEmpty()) {
             dropped = if (byHand) to else null
-            if (moves.size > 1) onPromote(moves) else onMove(moves[0])
+            if (moves.size > 1) promote(moves) else play(moves[0])
             selected = null
             return
         }
-        onNo(
+        refuse(
             if (now.exposesKing(from, to)) (if (now.check != null) "Your king is in check" else "That would leave your king in check")
             else "The ${now.kind(from)?.label} can't go there",
         )
@@ -184,6 +195,12 @@ internal fun ChessBoard(
             now.side(square) == side -> selected = if (from == square) null else square
             from != null -> { attempt(from, square, byHand = false); selected = null }
         }
+    }
+
+    val pointing = remember { Animatable(1f) }
+    LaunchedEffect(hint, hintNo) {
+        if (hint == null || !moving) { pointing.snapTo(1f); return@LaunchedEffect }
+        repeat(2) { pointing.snapTo(0f); pointing.animateTo(1f, tween(520, easing = FastOutSlowInEasing)); delay(120) }
     }
 
     val pictures = rememberPieceImages(settings.pieces)
@@ -210,7 +227,7 @@ internal fun ChessBoard(
         /** With nothing picked yet, touching the head of a tall piece of yours picks it, though that lies over the next square. */
         fun pickAt(p: Offset): Int? {
             val square = squareAt(p) ?: return null
-            if (!settings.pieces.solid || selected != null || who == null || now.side(square) == who) return square
+            if (!look.pieces.solid || selected != null || who == null || now.side(square) == who) return square
             val below = squareAt(p + Offset(0f, cell * 0.42f)) ?: return square
             return if (below != square && now.side(below) == who && now.kind(below) != PieceKind.Pawn) below else square
         }
@@ -362,7 +379,10 @@ internal fun ChessBoard(
                     }
                 }
             }
-            hint?.let { arrow(place(it.from) + Offset(cell / 2, cell / 2), place(it.to) + Offset(cell / 2, cell / 2), cell) }
+            hint?.let {
+                val from = place(it.from) + Offset(cell / 2, cell / 2)
+                arrow(from, from + (place(it.to) - place(it.from)) * (0.35f + 0.65f * pointing.value), cell)
+            }
             dragged?.let { piece(position.at(it), finger - Offset(cell / 2, cell * 0.60f), high = 0.62f) }
         }
 

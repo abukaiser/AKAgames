@@ -238,6 +238,40 @@ class ChessFlowTest {
         compose.waitUntil(WAIT_MS) { ChessStats.parse(prefs()["stats"]).friends.let { it.lost == 1 && it.won == 1 } }
     }
 
+    private fun picked(s: String) = compose.onNodeWithTag("chess_$s").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+
+    /** Not only on the first move: the board is touched again and again as the game goes on. */
+    @Test fun everyMoveShowsThePickedPieceAndHints() {
+        open(mapOf("level" to "Beginner"))
+        tap("chess_computer"); tap("chess_start"); compose.waitForTag("chess_board")
+        for ((i, m) in listOf("a2" to "a3", "h2" to "h3", "b2" to "b3").withIndex()) {
+            until("my turn") { line() == "Your turn" || line().startsWith("Check") }
+            touch("chess_tool_Hint"); until("hint ${i + 1}") { line().startsWith("Hint: ") }; compose.advance(300); shot("chess_again_hint_$i")
+            touch("chess_${m.first}"); compose.advance(500)
+            assertTrue("move ${i + 1}: picked", picked(m.first)); shot("chess_again_$i")
+            touch("chess_${m.first}"); assertFalse("move ${i + 1}: let go", picked(m.first))
+            if (i == 2) {
+                // By hand this time: the piece hangs from the finger on the way.
+                val board = compose.onNodeWithTag("chess_board"); val at = board.getUnclippedBoundsInRoot()
+                fun mid(s: String) = compose.onNodeWithTag("chess_$s").getUnclippedBoundsInRoot().let { b -> with(compose.density) { Offset(((b.left + b.right) / 2 - at.left).toPx(), ((b.top + b.bottom) / 2 - at.top).toPx()) } }
+                board.performTouchInput { down(mid(m.first)); moveTo(mid(m.second)) }
+                compose.waitForIdle(); assertTrue("carried", picked(m.first)); shot("chess_again_drag")
+                board.performTouchInput { up() }; compose.waitForIdle()
+            } else { touch("chess_${m.first}"); touch("chess_${m.second}") }
+            assertFalse("move ${i + 1}: nothing left picked", picked(m.second))
+            assertTrue("move ${i + 1}", square(m.second).endsWith("white pawn"))
+        }
+    }
+
+    @Test fun promotionAsksAlsoLaterInTheGame() {
+        open(save("a2a4 b7b5 a4b5 a7a6 b5a6 c7c6 a6a7 d7d6"))
+        tap("chess_continue"); compose.waitForTag("chess_board")
+        play("h2", "h3"); until("an answer") { line() == "Your turn" }
+        // Whatever the computer did, one of these takes or steps to the last rank.
+        for (to in listOf("b8", "a8")) if (!shown("chess_promotion")) { play("a7", to); compose.advance(100) }
+        if (square("a7") == "a7, white pawn") compose.waitForTag("chess_promotion")
+    }
+
     @Test fun promotionAsksWhichPiece() {
         open(save("a2a4 b7b5 a4b5 a7a6 b5a6 c7c6 a6a7 d7d6"))
         tap("chess_continue"); compose.waitForTag("chess_board")

@@ -115,7 +115,7 @@ class ChessTableTest {
     @Test fun `a hint is shown, not played`() = test("e7e5") { t ->
         t.vm.start(ChessLevel.Easy, PlayAs.White, ChessTime.None, "A")
         t.vm.hint(); assertTrue(t.ui.hinting); runCurrent()
-        assertEquals("g1f3", t.ui.hint!!.uci); assertEquals(0, t.ui.game.plies)
+        assertEquals("g1f3", t.ui.hint!!.uci); assertEquals(1, t.ui.hintNo); t.vm.hint(); assertEquals("pointed out again", 2, t.ui.hintNo); assertEquals("g1f3", t.ui.hint!!.uci); assertEquals(0, t.ui.game.plies)
         t.play("e2e4"); assertNull(t.ui.hint)
         t.vm.hint(); assertFalse("not on the computer's turn", t.ui.hinting)
     }

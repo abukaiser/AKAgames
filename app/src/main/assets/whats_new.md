@@ -1,3 +1,8 @@
+## 1.1.78
+- Chess: a piece now rises and shows where it can go every time you touch it, not only on your first move. Dragging shows the piece on every move too.
+- Chess: a pawn that reaches the far side now always lets you choose its new piece. After the first move of a game the choice didn't appear.
+- Chess: the green hint arrow now moves to catch your eye, and pressing Hint again shows it once more.
+
 ## 1.1.77
 - Chess has a new look: solid 3D pieces that stand up from the board, a carved frame with the letters and numbers on it, a wooden table, and real shadows.
 - Touch a piece and it rises off the board. Soft lines on the board show everywhere it can go, and the squares of pieces it can take turn red.

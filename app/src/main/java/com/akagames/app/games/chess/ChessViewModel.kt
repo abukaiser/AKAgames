@@ -26,6 +26,8 @@ data class ChessTableUi(
     val level: ChessLevel? = null,
     val thinking: Boolean = false,
     val hint: ChessMove? = null,
+    /** How often a hint has been shown. */
+    val hintNo: Int = 0,
     val hinting: Boolean = false,
     val paused: Boolean = false,
     val startedAt: Long = 0,
@@ -152,11 +154,13 @@ class ChessViewModel(
     /** Asks the engine for the best move and shows it; you still play it yourself. */
     fun hint() {
         val s = _ui.value
-        if (!s.canMove || s.hinting || s.hint != null) return
+        if (!s.canMove || s.hinting) return
+        // It is there already: point to it once more.
+        if (s.hint != null) { _ui.update { it.copy(hintNo = it.hintNo + 1) }; return }
         _ui.update { it.copy(hinting = true) }
         hinting = viewModelScope.launch {
             val move = brain.hint(s.game)
-            _ui.update { it.copy(hint = move, hinting = false) }
+            _ui.update { it.copy(hint = move, hintNo = it.hintNo + 1, hinting = false) }
         }
     }
 
