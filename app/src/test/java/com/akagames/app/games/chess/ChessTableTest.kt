@@ -184,4 +184,16 @@ class ChessTableTest {
         val queen = ChessPosition.parse("4k3/P7/8/8/8/8/8/4K3 w - - 0 1")!!
         assertEquals(listOf(Slide(5, 48, 56)), slides(queen, queen.after(ChessMove.of("a7a8q")!!)))
     }
+
+    @Test fun `lines show where a piece can go`() {
+        fun ends(fen: String, from: String): Set<String> {
+            val p = ChessPosition.parse(fen)!!; val s = (0..63).first { squareName(it) == from }
+            return lineEnds(s, p.movesFrom(s).map { it.to }.distinct(), p.kind(s) == PieceKind.Knight).map(::squareName).toSet()
+        }
+        assertEquals("one line each way, to the last square", setOf("a4", "h4", "d1", "d7"), ends("4k3/3p4/8/8/3R4/8/8/4K3 w - - 0 1", "d4"))
+        assertEquals(setOf("e4", "d3"), ends("4k3/8/8/8/8/3p4/4P3/4K3 w - - 0 1", "e2"))
+        assertEquals("every jump by itself", setOf("f3", "h3", "e2"), ends("4k3/8/8/8/8/8/8/4K1N1 w - - 0 1", "g1"))
+        fun way(a: String, b: String) = wayPoints((0..63).first { squareName(it) == a }, (0..63).first { squareName(it) == b }, true).map(::squareName)
+        assertEquals(listOf("g1", "g3", "f3"), way("g1", "f3")); assertEquals(listOf("g1", "e1", "e2"), way("g1", "e2")); assertEquals(listOf("b8", "b6", "a6"), way("b8", "a6"))
+    }
 }

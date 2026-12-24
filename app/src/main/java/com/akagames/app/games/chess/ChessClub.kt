@@ -57,7 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.data.SavedGame
 import com.akagames.app.games.carrom.CarromGold
-import com.akagames.app.games.carrom.carromRoom
 import com.akagames.app.games.spades.Player
 import com.akagames.app.games.spades.SpadesAvatar
 import com.akagames.app.sound.Sfx
@@ -203,7 +202,7 @@ object ChessClub {
             val d = LocalDensity.current
             val most = if (page == ChessScreen.Play || friends.step == ChessFriendsStep.Playing) 1.15f else 1.4f
             CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most))) {
-            Box(Modifier.fillMaxSize().carromRoom(settings.board.room).windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Box(Modifier.fillMaxSize().chessRoom(settings.board).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val home = click { page = ChessScreen.Home }
                 val openSettings = click { interrupt(); showSettings = true }
                 when (page) {
@@ -244,7 +243,7 @@ object ChessClub {
                 over?.let { shown ->
                     val back = click { over = null }
                     BackHandler(onBack = back)
-                    Box(Modifier.fillMaxSize().carromRoom(settings.board.room)) { if (shown == ChessScreen.Help) ChessHelp(back) else EnginePage(vm.engine, back) }
+                    Box(Modifier.fillMaxSize().chessRoom(settings.board)) { if (shown == ChessScreen.Help) ChessHelp(back) else EnginePage(vm.engine, back) }
                 }
             }
             }

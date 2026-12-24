@@ -20,6 +20,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/res/drawable-nodpi")
 SIZE = 220
+# The solid sets are seen from above, on a picture one square wide and TALL squares high. The middle of the foot
+# stands PIVOT squares under the top edge (ChessArt.kt knows both numbers), so tall pieces reach over the next square.
+TALL, PIVOT, ABOVE = 1.45, 1.13, math.radians(38)
 
 # Outline of each piece, (radius, height), from the foot up. One unit is about one square.
 FOOT = [(0, 0), (.37, 0), (.385, .025), (.385, .07), (.36, .095), (.33, .105), (.335, .13), (.32, .17), (.27, .205)]
@@ -40,8 +43,9 @@ KNIGHT = [(.24, .20), (-.20, .20), (-.215, .27), (-.17, .36), (-.09, .45), (-.05
 
 SETS = {
     # (white, black): colour, darker grain or None, roughness, metallic, sheen of varnish
-    "classic": (((.80, .56, .30), (.62, .38, .17), .32, 0, .6), ((.115, .045, .022), (.045, .018, .010), .30, 0, .7)),
+    "classic": (((.88, .66, .36), (.74, .50, .24), .30, 0, .6), ((.022, .019, .018), (.010, .009, .009), .24, 0, .7)),
     "marble": (((.86, .85, .82), (.60, .60, .62), .18, 0, .8), ((.035, .065, .060), (.11, .19, .17), .18, 0, .8)),
+    "silver": (((.80, .72, .58), None, .27, .55, .5), ((.060, .090, .190), None, .24, .45, .6)),
     "royal": (((.95, .60, .16), None, .24, 1, 0), ((.26, .30, .42), None, .26, 1, 0)),
 }
 
@@ -51,7 +55,7 @@ def clear():
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.device = "CPU"
-    s.cycles.samples = 48
+    s.cycles.samples = 32
     s.cycles.use_denoising = True
     s.render.film_transparent = True
     s.view_settings.view_transform = "Standard"
@@ -165,7 +169,7 @@ def piece(kind, mat, at=(0, 0), turn=0.0):
             bpy.context.object.data.materials.append(mat)
     if kind == "k":
         box((0, 0, 1.22), (.075, .075, .25), mat)
-        box((0, 0, 1.245), (.21, .075, .075), mat)
+        box((0, 0, 1.245), (.21, .066, .075), mat)
     if kind == "n":
         c = bpy.data.curves.new("head", "CURVE")
         c.dimensions = "2D"; c.fill_mode = "BOTH"; c.extrude = .075; c.bevel_depth = .055; c.bevel_resolution = 5; c.offset = -.05
@@ -236,13 +240,17 @@ def render_set(name):
         for kind in PROFILE:
             clear()
             piece(kind, material(spec))
-            lamp((-2.2, -2.6, 3.6), 170, 1.6, (1, .97, .9)); lamp((2.6, -1.4, 1.6), 45, 1.6, (.8, .88, 1)); lamp((.6, 2.6, 2.8), 150, 1.2)
-            up = math.radians(24)
-            camera((0, -6 * math.cos(up), .60 + 6 * math.sin(up)), (0, 0, .625), ortho=1.46)
+            lamp((-3.2, -1.6, 3.0), 195, 1.3, (1, .95, .86)); lamp((3.2, .6, 1.3), 60, 1.2, (.75, .86, 1))
+            bpy.context.scene.world.node_tree.nodes["Background"].inputs[1].default_value = .30
+            # A low light in front, so faces and collars stay readable from up here.
+            lamp((.4, -4, 1.0), 16, 2)
+            # The height that comes out in the middle of the picture.
+            mid = (PIVOT - TALL / 2) / math.cos(ABOVE)
+            camera((0, -6 * math.cos(ABOVE), mid + 6 * math.sin(ABOVE)), (0, 0, mid), ortho=TALL)
             with tempfile.TemporaryDirectory() as t:
-                p = os.path.join(t, "p.png"); shoot(p, SIZE * 2, SIZE * 2)
+                p = os.path.join(t, "p.png"); shoot(p, SIZE * 2, round(SIZE * 2 * TALL))
                 im = Image.open(p).convert("RGBA")
-            im = outline(im, (28, 14, 6, 255) if side == "w" else (236, 226, 206, 255), 3).resize((SIZE, SIZE), Image.LANCZOS)
+            im = outline(im, (28, 14, 6, 255) if side == "w" else (214, 204, 186, 255), 2).resize((SIZE, round(SIZE * TALL)), Image.LANCZOS)
             im.save(os.path.join(OUT, f"chess_{name}_{side}{kind}.webp"), quality=90, method=6)
     print("drew", name, flush=True)
 

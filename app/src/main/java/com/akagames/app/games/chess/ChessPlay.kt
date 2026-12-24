@@ -181,7 +181,7 @@ internal fun ChessPlay(
     }
     val line = warning?.second ?: note ?: chessLine(table)
     val controls = @Composable {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().tablePanel(RoundedCornerShape(16.dp), 1.dp, Color.White.copy(alpha = 0.16f)).padding(horizontal = 4.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 if (looking != null) "Looking back: " + (if (at == 0) "the start" else moveName(game, at)) else line,
                 color = if (warning != null) CarromRed else if (looking != null) CarromGold else Color.White, fontWeight = FontWeight.SemiBold,
@@ -225,7 +225,7 @@ internal fun ChessPlay(
             val tall = maxHeight
             val wide = maxWidth
             if (wide > tall) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                board(minOf(tall, wide * 0.6f))
+                board(minOf(tall - 8.dp, wide * 0.6f))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     header(); person(bottom.other, true); controls(); person(bottom, true)
@@ -309,13 +309,14 @@ private fun Taken(game: ChessGame, side: ChessSide, at: Int, settings: ChessSett
     val text = if (taken.isEmpty()) "Nothing captured" else "Captured: " + taken.groupingBy { it }.eachCount().entries.joinToString(", ") { (k, n) -> if (n == 1) k.label else "$n ${k.label}s" }
     Row(Modifier.heightIn(min = 22.dp).clearAndSetSemantics { contentDescription = text }, verticalAlignment = Alignment.CenterVertically) {
         var before: PieceKind? = null
-        for (kind in taken) {
+        // On a paler strip, or the black pieces would be lost.
+        if (taken.isNotEmpty()) Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF8D99AD)).padding(start = 1.dp, end = 5.dp)) { for (kind in taken) {
             // The same pieces overlap, so even fifteen fit.
             Box(Modifier.width(if (kind == before) 9.dp else 16.dp), contentAlignment = Alignment.CenterEnd) {
                 Image(painterResource(settings.pieces.picture(kind, side.other)), null, Modifier.requiredSize(22.dp))
             }
             before = kind
-        }
+        } }
         if (lead > 0) Text("+$lead", color = Soft, fontWeight = FontWeight.Bold, fontSize = tableSp(12.dp), modifier = Modifier.padding(start = 6.dp))
     }
 }

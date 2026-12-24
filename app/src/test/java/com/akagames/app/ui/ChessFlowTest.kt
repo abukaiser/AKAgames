@@ -246,6 +246,34 @@ class ChessFlowTest {
         touch("chess_promote_N"); assertEquals("b8, white knight", square("b8"))
     }
 
+    /** The picked piece comes up, its lines are drawn, and it is carried across; in the two looks most unlike each other. */
+    private fun looks(name: String, look: Map<String, String>) {
+        open(save("e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 d1d4 g8f6 c1f4 d7d6") + look)
+        tap("chess_continue"); compose.waitForTag("chess_board"); compose.advance(400); shot("chess_look_$name")
+        touch("chess_d4"); compose.advance(700); shot("chess_look_${name}_queen")
+        touch("chess_f3"); compose.advance(700); shot("chess_look_${name}_knight")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("chess_e5").performClick(); compose.mainClock.advanceTimeBy(180)
+        Thread.sleep(50); compose.mainClock.advanceTimeByFrame(); shot("chess_look_${name}_moving")
+        compose.mainClock.autoAdvance = true
+        compose.advance(500); assertEquals("e5, white knight", square("e5"))
+    }
+    @Test fun looksLikeAWoodenSet() = looks("walnut", emptyMap())
+    @Test fun looksLikeSilverOnEbony() = looks("ebony", mapOf("board" to "Ebony", "pieces" to "Silver"))
+    @Test fun looksFlat() = looks("flat", mapOf("board" to "Slate", "pieces" to "Flat"))
+
+    /** The head of a tall piece reaches over the next square; touching it there picks that piece. */
+    @Test fun aTallPieceIsPickedByItsHead() {
+        open(save("e2e4 e7e5 f1c4 b8c6"))
+        tap("chess_continue"); compose.waitForTag("chess_board")
+        val board = compose.onNodeWithTag("chess_board"); val at = board.getUnclippedBoundsInRoot(); val e2 = compose.onNodeWithTag("chess_e2").getUnclippedBoundsInRoot()
+        fun touchAt(share: Float) { board.performTouchInput { val p = with(compose.density) { Offset(((e2.left + e2.right) / 2 - at.left).toPx(), (e2.top + (e2.bottom - e2.top) * share - at.top).toPx()) }; down(p); up() }; compose.waitForIdle() }
+        fun picked(s: String) = compose.onNodeWithTag("chess_$s").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+        touchAt(0.2f); assertFalse(picked("e1"))
+        touchAt(0.85f); assertTrue(picked("e1"))
+        touchAt(0.85f); compose.advance(400); assertEquals("and moves to the square that is touched next", "e2, white king", square("e2"))
+    }
+
     @Test fun checkIsShownAndMustBeAnswered() {
         open(save("e2e4 f7f6 d2d4 g7g5 a2a3 e7e6 b2b3 f8b4"))
         tap("chess_continue"); compose.waitForTag("chess_board")

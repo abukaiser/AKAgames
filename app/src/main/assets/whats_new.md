@@ -1,3 +1,9 @@
+## 1.1.77
+- Chess has a new look: solid 3D pieces that stand up from the board, a carved frame with the letters and numbers on it, a wooden table, and real shadows.
+- Touch a piece and it rises off the board. Soft lines on the board show everywhere it can go, and the squares of pieces it can take turn red.
+- Pieces are now picked up, carried across and set down. Knights jump higher, and a captured piece topples over.
+- A new set of pieces, Silver & navy, and a new Ebony board in black and cream. Pick them in Chess's Settings, under Look. The Flat pieces are still there if you like it plain.
+
 ## 1.1.76
 - A new game: Chess. Tap or drag the pieces on a board that shows where each one can go, the last move and any check. All the rules are there, with castling, en passant, a choice of piece when a pawn promotes, and every kind of draw.
 - Play the computer at seven levels, from Beginner to Grandmaster, as White, Black or drawn by lot. Take moves back, ask for a hint, look back through the game, or leave and carry on later. It works without internet.
