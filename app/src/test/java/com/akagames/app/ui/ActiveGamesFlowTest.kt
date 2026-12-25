@@ -159,15 +159,15 @@ class ActiveGamesFlowTest {
         val known = com.akagames.app.GameRegistry.all.map { it.id }.toSet()
         runBlocking {
             container.records.increment("carrom")
-            container.records.markPlayed("snake")
+            container.records.markPlayed("memory")
             container.records.increment("a game that is gone")
             container.gamePrefs.set("chess", "level", "3")
             container.keepPlayedGamesOpen(known)
         }
-        compose.waitUntil(WAIT_MS) { active() == setOf("carrom", "snake", "chess") }
+        compose.waitUntil(WAIT_MS) { active() == setOf("carrom", "memory", "chess") }
         // From then on it is the player's own choice.
         runBlocking { container.records.increment("spades"); container.keepPlayedGamesOpen(known) }
-        assertEquals(setOf("carrom", "snake", "chess"), active())
+        assertEquals(setOf("carrom", "memory", "chess"), active())
     }
 
     @Test fun recreatingTheScreenLocksActiveGamesAgain() {
