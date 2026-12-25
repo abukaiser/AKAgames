@@ -155,6 +155,7 @@ class ChessFriendsTest {
             host.vm.host("Abu", "", time)
             until("a code") { host.ui.code != null }
             sam.join(host)
+            until("the host to see Sam") { host.ui.rival != null }
             block(host, sam)
         } finally { sam.vm.back(); host.vm.back() }
     }

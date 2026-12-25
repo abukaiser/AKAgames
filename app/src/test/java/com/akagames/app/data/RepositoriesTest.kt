@@ -63,7 +63,7 @@ class RepositoriesTest {
         // Chosen in one game by an earlier version: the others show it, unless they have their own.
         repo.setAll("hazari", mapOf("avatar" to "f:rosa"))
         repo.setAll("carrom", mapOf("avatar" to "f:dev"))
-        assertEquals(listOf("f:rosa", "f:rosa", "f:dev", "f:rosa"), games.map { picture(it) })
+        assertEquals(listOf("f:rosa", "f:rosa", "f:dev", "f:rosa", "f:rosa"), games.map { picture(it) })
         assertNull(picture("snake"))
         repo.set("chess", "avatar", "f:hank")
         assertTrue(games.all { picture(it) == "f:hank" })
@@ -116,6 +116,37 @@ class RepositoriesTest {
                 SettingsRepository(ds).settings.first(),
             )
         }
+    }
+
+    @Test fun `an update keeps the games that were unlocked, and locks only what was never opened`() {
+        val file = File(tmp.root, "settings.preferences_pb")
+        val everything = setOf("spades", "carrom", "chess", "snake", "ludo")
+        // Four games unlocked in one version; the next one brings a new game and starts on the same file.
+        withStore(file) { SettingsRepository(it).setActiveGames(setOf("spades", "carrom", "chess", "snake")) }
+        withStore(file) {
+            val repo = SettingsRepository(it)
+            repo.unlockIfNeverChosen(everything)
+            assertEquals(setOf("spades", "carrom", "chess", "snake"), repo.settings.first().activeGames)
+            // Switching them all off is a choice too.
+            repo.setActiveGames(emptySet())
+            repo.unlockIfNeverChosen(everything)
+            assertEquals(emptySet<String>(), repo.settings.first().activeGames)
+        }
+    }
+
+    @Test fun `games played before there was a lock are found by what they left behind`() = withStore(File(tmp.root, "old.preferences_pb")) { ds ->
+        val prefs = GamePrefsRepository(ds)
+        val settings = SettingsRepository(ds)
+        assertEquals("a new install", emptySet<String>(), prefs.gamesInUse())
+        settings.unlockIfNeverChosen(prefs.gamesInUse())
+        assertEquals(emptySet<String>(), settings.settings.first().activeGames)
+        prefs.set("chess", "avatar", "f:dev")
+        assertEquals("the shared picture is no sign of play", emptySet<String>(), prefs.gamesInUse())
+        prefs.set("chess", "level", "3")
+        prefs.setAll("snake", mapOf("save" to "x=1"))
+        assertEquals(setOf("chess", "snake"), prefs.gamesInUse())
+        settings.unlockIfNeverChosen(prefs.gamesInUse())
+        assertEquals(setOf("chess", "snake"), settings.settings.first().activeGames)
     }
 
     @Test fun `appearance defaults keep the original look and odd font sizes fall back`() {

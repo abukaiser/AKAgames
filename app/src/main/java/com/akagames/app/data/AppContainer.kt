@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 
 /**
@@ -53,6 +54,16 @@ class AppContainer(context: Context) {
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * Games someone has been playing stay open to them. Until 1.1.75 no game was locked, so a phone
+     * updated from before then has played games but no choice of Active Games; it must not find them
+     * locked. A new install has played nothing, so there everything starts locked.
+     */
+    suspend fun keepPlayedGamesOpen(known: Set<String>) {
+        val played = records.bests.first().keys + setOfNotNull(records.recentGameId.first()) + gamePrefs.gamesInUse()
+        settings.unlockIfNeverChosen(played intersect known)
+    }
 
     /** Source of randomness for shuffles and spawns. Tests may replace it with a seeded instance. */
     var random: Random = Random.Default

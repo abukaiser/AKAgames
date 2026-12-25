@@ -52,6 +52,7 @@ class LudoFriendsTest {
     private suspend fun Phone.join(host: Phone, name: String) {
         assertTrue(vm.join("127.0.0.1:${host.vm.hostPort}", name, "", "phone-$name"))
         until("$name in the room") { room.step == LudoFriendsStep.Waiting || room.step == LudoFriendsStep.Playing }
+        until("the host to see $name") { host.room.seats.any { it is Seat.Friend && it.name == name } }
         vm.table.slowness = 0.08f
     }
 

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -34,6 +35,12 @@ class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
             }
             .distinctUntilChanged()
     }
+
+    /** The games with options or a saved round of their own. The picture shared by several says nothing about any one. */
+    suspend fun gamesInUse(): Set<String> = dataStore.data.first().asMap().keys.mapNotNull { key ->
+        val parts = key.name.split('.', limit = 3)
+        if (parts.size == 3 && parts[0] == "game" && parts[2] != PICTURE) parts[1] else null
+    }.toSet()
 
     /** Your picture is the same in every game played with friends, so setting it in one sets it in all. */
     suspend fun set(gameId: String, key: String, value: String) {

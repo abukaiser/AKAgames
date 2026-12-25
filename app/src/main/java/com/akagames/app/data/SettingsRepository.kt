@@ -82,6 +82,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[ACTIVE_GAMES] = gameIds }
     }
 
+    /**
+     * Unlocks the games in [gameIds] if nothing was ever chosen under Active Games. Once something has
+     * been, that choice stands through every update, and this changes nothing.
+     */
+    suspend fun unlockIfNeverChosen(gameIds: Set<String>) {
+        if (gameIds.isEmpty()) return
+        dataStore.edit { if (ACTIVE_GAMES !in it) it[ACTIVE_GAMES] = gameIds }
+    }
+
     suspend fun setAutoUpdateCheck(enabled: Boolean) {
         dataStore.edit { it[AUTO_UPDATE_CHECK] = enabled }
     }
