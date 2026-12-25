@@ -46,6 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,10 +147,12 @@ object SkyPatrolGame {
     @Composable
     fun Screen(onExit: () -> Unit) {
         val vm = gameViewModel { SkyViewModel(it.records, it.random) }
-        val ui by vm.state.collectAsStateWithLifecycle()
+        // Changes every frame: only the sky and the sounds may read it.
+        val live = vm.state.collectAsStateWithLifecycle()
+        val game by remember(live) { derivedStateOf { live.value.game.steady() } }
+        val newBest by remember(live) { derivedStateOf { live.value.newBest } }
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
-        val game = ui.game
         val best by rememberBest(recordId(game.difficulty))
         val bestShown = maxOf(best ?: 0, if (game.isOver) game.score else 0)
 
@@ -177,8 +181,8 @@ object SkyPatrolGame {
         val tiltAvailable = rememberHasTiltSensor()
         val tilt = settings.controls == SkyControls.Tilt && tiltAvailable
         TiltSteering(active = tilt && game.status == SkyStatus.Running && !showSettings, speed = settings.tiltSpeed, onMove = vm::moveBy)
-        SkySoundEffects(game, sound, haptics)
-        JetEngineSound(game, sound)
+        SkySoundEffects(live, sound, haptics)
+        JetEngineSound(live, sound)
 
         val primary = { if (game.status == SkyStatus.Running) vm.pause() else vm.start() }
         val openSettings = {
@@ -214,7 +218,7 @@ object SkyPatrolGame {
             result = if (game.isOver) {
                 RoundResult(
                     ResultKind.Loss,
-                    if (ui.newBest) "Shot down — new best!" else "Shot down",
+                    if (newBest) "Shot down — new best!" else "Shot down",
                     "You scored ${game.score} and reached level ${game.level}, ${if (game.bossFight) "the boss" else "wave ${game.waveInLevel}"}, on ${game.difficulty.label}.",
                 )
             } else null,
@@ -246,6 +250,7 @@ object SkyPatrolGame {
             controls = { if (!full) Controls(game.status, accent, vm::start, vm::pause) },
         ) { _ ->
             Sky(
+                live = live,
                 game = game,
                 accent = accent,
                 plane = settings.plane,
@@ -283,7 +288,8 @@ internal fun skySounds(before: SkyState, after: SkyState): List<Sfx> = buildList
 }
 
 @Composable
-private fun SkySoundEffects(game: SkyState, sound: GameSound, haptics: GameHaptics) {
+private fun SkySoundEffects(live: State<SkyUiState>, sound: GameSound, haptics: GameHaptics) {
+    val game = live.value.game
     val last = remember { arrayOfNulls<SkyState>(1) }
     SideEffect {
         val before = last[0]
@@ -300,16 +306,17 @@ private fun SkySoundEffects(game: SkyState, sound: GameSound, haptics: GameHapti
  * throw the plane about and when the afterburner is lit for a bomb run.
  */
 @Composable
-private fun JetEngineSound(game: SkyState, sound: GameSound) {
+private fun JetEngineSound(live: State<SkyUiState>, sound: GameSound) {
+    val game = live.value.game
     val voice = remember { JetVoice(EngineAudio.RATE) }
-    val live = remember(sound.on) { if (sound.on) EngineAudio.start(voice) else null }
-    DisposableEffect(live) { onDispose { live?.release() } }
-    SilenceOnPause { live?.active = false }
+    val engine = remember(sound.on) { if (sound.on) EngineAudio.start(voice) else null }
+    DisposableEffect(engine) { onDispose { engine?.release() } }
+    SilenceOnPause { engine?.active = false }
     val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
     val running = game.status == SkyStatus.Running && shown
     SideEffect {
-        if (live == null) return@SideEffect
-        live.active = running
+        if (engine == null) return@SideEffect
+        engine.active = running
         voice.thrust = (0.55f + abs(game.bank) * 0.35f + if (game.bombAge < SkyRules.BOMB_SECONDS) 0.3f else 0f).coerceAtMost(1f)
         voice.gain = sound.level * 0.42f
     }
@@ -462,6 +469,8 @@ private fun PlaneChoice(selected: SkyPlane, accent: Color, onSelect: (SkyPlane) 
 
 @Composable
 internal fun Sky(
+    live: State<SkyUiState>,
+    /** The [SkyState.steady] part of it. */
     game: SkyState,
     accent: Color,
     plane: SkyPlane,
@@ -487,14 +496,6 @@ internal fun Sky(
     }
     val boss = game.boss
     val measurer = rememberTextMeasurer()
-    val description = "Sky Patrol. Score ${game.score}, level ${game.level}, ${scene.title}, " +
-        (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
-        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen ${game.wingmen} of ${SkyRules.WINGMEN_STRENGTH}, " else ""}${game.enemies.size} enemy planes, ${game.ground.count { it.alive }} on the ground, ${game.bombs} bombs." +
-        (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
-            SkyStatus.Ready -> " Press Start to begin."
-            SkyStatus.Paused -> " Paused."
-            else -> ""
-        }
     val sizing = if (fullScreen) {
         Modifier.fillMaxSize()
     } else {
@@ -505,7 +506,7 @@ internal fun Sky(
         sizing
             .clip(if (fullScreen) RoundedCornerShape(0.dp) else MaterialTheme.shapes.medium)
             .testTag("sky_board")
-            .semantics { contentDescription = description }
+            .semantics { contentDescription = describe(live.value.game) }
             .pointerInput(onMove, game.height) {
                 detectDragGestures { change, amount ->
                     change.consume()
@@ -525,6 +526,8 @@ internal fun Sky(
             val k = minOf(size.width / SkyRules.WIDTH, size.height / game.height)
             val ox = (size.width - SkyRules.WIDTH * k) / 2
             val oy = (size.height - game.height * k) / 2
+            // Read here, while drawing: a new frame draws the sky again and nothing else.
+            val game = live.value.drawn()
             drawRect(SkyTerrain.base(scene))
             translate(ox, oy) {
                 // The ground, made up as you fly, scrolls down to give a sense of flying forward;
@@ -534,7 +537,7 @@ internal fun Sky(
                 drawClouds(scene, game.terrainSeed, game.time, game.height, k)
                 game.flak.forEach { f -> drawFlakShell(f, k) }
                 game.powerUps.forEach { p -> drawPowerUp(p, k, game.time) }
-                if (boss != null) drawBossSprite(sprites, boss, k, game.time)
+                game.boss?.let { boss -> drawBossSprite(sprites, boss, k, game.time) }
                 game.enemies.forEach { e -> drawEnemyJet(sprites, e, k, game.time) }
                 game.missiles.forEach { m -> drawMissile(m, k, enemy = false) }
                 game.shots.forEach { s -> drawPlayerShot(s, k) }
@@ -611,6 +614,19 @@ internal fun Sky(
             }
         }
     }
+}
+
+/** The sky in words, for a screen reader. */
+private fun describe(game: SkyState): String {
+    val boss = game.boss
+    return "Sky Patrol. Score ${game.score}, level ${game.level}, ${game.scene.title}, " +
+        (if (game.bossFight) "boss fight" else "wave ${game.waveInLevel} of ${SkyRules.WAVES_PER_LEVEL}") +
+        ", ${game.lives} lives, gun level ${game.weapon}, missiles ${game.missileLevel}, ${if (game.wingmenFlying) "wingmen ${game.wingmen} of ${SkyRules.WINGMEN_STRENGTH}, " else ""}${game.enemies.size} enemy planes, ${game.ground.count { it.alive }} on the ground, ${game.bombs} bombs." +
+        (if (boss != null) " Boss health ${boss.hp * 100 / boss.maxHp}%." else "") + when (game.status) {
+            SkyStatus.Ready -> " Press Start to begin."
+            SkyStatus.Paused -> " Paused."
+            else -> ""
+        }
 }
 
 /** The boss's name and health along the top of the sky. */

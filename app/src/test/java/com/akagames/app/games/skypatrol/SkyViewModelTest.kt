@@ -134,4 +134,36 @@ class SkyViewModelTest {
             assertEquals(6 * SkyRules.STEP, vm.state.value.game.time, 0.001f)
         }
     }
+
+    @Test fun `on a 120 frame screen the sky moves a little at every frame`() = runTest(main.dispatcher) {
+        withVm(FakeRecordStore(), 8) { vm, _ ->
+            vm.start()
+            advanceTimeBy(6_000)
+            val seen = ArrayList<Float>()
+            repeat(40) {
+                advanceTimeBy(8)
+                runCurrent()
+                seen += vm.state.value.drawn().time
+            }
+            val moves = seen.zipWithNext { a, b -> b - a }
+            assertTrue("$moves", moves.all { it in 0.007f..0.009f })
+        }
+    }
+
+    @Test fun `what the screen around the sky shows stays the same while nothing on it changes`() = runTest(main.dispatcher) {
+        withVm(FakeRecordStore()) { vm, _ ->
+            vm.start()
+            var changes = 0
+            var last = vm.state.value.game.steady()
+            repeat(300) {
+                advanceTimeBy(16)
+                runCurrent()
+                val now = vm.state.value.game.steady()
+                if (now != last) changes++
+                last = now
+            }
+            // Five seconds: the banner goes, and a plane or two is shot down.
+            assertTrue("$changes changes", changes in 1..25)
+        }
+    }
 }

@@ -21,7 +21,16 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-data class SkyUiState(val game: SkyState, val newBest: Boolean = false)
+data class SkyUiState(
+    val game: SkyState,
+    val newBest: Boolean = false,
+    /** The step before [game], and how much of a step this frame is after it (before it, below 0). */
+    val before: SkyState? = null,
+    val part: Float = 0f,
+) {
+    /** The sky as it is at this very frame, between the game's steps. */
+    fun drawn(): SkyState = SkyRules.drift(before, game, part)
+}
 
 class SkyViewModel(
     private val records: GameRecordStore,
@@ -103,14 +112,15 @@ class SkyViewModel(
                 last = now
                 // To the nearest step, so frames a hair early or late still get exactly one each.
                 val steps = owed.roundToInt()
-                if (steps <= 0) continue
                 owed -= steps
                 var next = _state.value.game
+                var before = _state.value.before
                 for (i in 0 until steps) {
+                    before = next
                     next = SkyRules.step(next, random)
                     if (next.isOver) break
                 }
-                _state.update { it.copy(game = next) }
+                _state.update { it.copy(game = next, before = before, part = owed) }
                 if (next.isOver) {
                     onRoundEnded(next)
                     break

@@ -42,7 +42,7 @@ class SkySceneryTest {
         compose.setContent {
             AkaGamesTheme(themeMode = ThemeMode.Light) {
                 Box(Modifier.fillMaxSize()) {
-                    Sky(game, Color(0xFF3B82F6), plane, fullScreen = true, onMove = { _, _ -> }, onFieldHeight = {}, onPrimary = {})
+                    Sky(androidx.compose.runtime.mutableStateOf(SkyUiState(game)), game.steady(), Color(0xFF3B82F6), plane, fullScreen = true, onMove = { _, _ -> }, onFieldHeight = {}, onPrimary = {})
                 }
             }
         }

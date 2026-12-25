@@ -246,6 +246,19 @@ data class SkyState(
     val bossFight: Boolean get() = boss != null || bossWarning > 0f
     /** The scenery below, which sets what can stand on the ground. */
     val scene: SkyScene get() = SkyScene.forLevel(level)
+
+    /**
+     * What the screen around the sky shows (the score, lives, banner, boss's health and buttons),
+     * with everything that moves left out. It stays equal from frame to frame, so only the sky is
+     * drawn again as the round goes on, and the rest just when it changes.
+     */
+    fun steady() = SkyState(
+        status = status, difficulty = difficulty, height = height, player = Vec(0f, 0f), lives = lives, score = score,
+        level = level, wave = wave, boss = boss?.let { Boss(it.level, Vec(0f, 0f), it.hp, it.maxHp) },
+        bossWarning = if (bossWarning > 0f) 1f else 0f, banner = if (banner > 0f) 1f else 0f, bannerKind = bannerKind,
+        toSpawn = emptyList(), bombs = bombs, bombAge = if (bombAge >= SkyRules.BOMB_COOLDOWN) SkyRules.BOMB_COOLDOWN else 0f,
+        terrainSeed = terrainSeed,
+    )
 }
 
 /**
@@ -599,6 +612,30 @@ object SkyRules {
         if (kind == EnemyKind.Scout) return Float.MAX_VALUE
         val base = if (kind == EnemyKind.Bomber) 2.9f else 2.6f
         return ((base - wave * 0.055f).coerceAtLeast(0.9f) + random.nextFloat() * 0.5f) * difficulty.fireFactor
+    }
+
+    /**
+     * [now] as it looks [part] of a step later (or earlier, below 0), for drawing: the rules move in
+     * steps of [STEP], but a phone may show 90 or 120 frames a second, and everything in the air
+     * would jerk along if it only moved with the steps. [before] is the step before [now]. The
+     * player's plane is left where the finger has it.
+     */
+    fun drift(before: SkyState?, now: SkyState, part: Float): SkyState {
+        if (before == null || part == 0f || now.status != SkyStatus.Running) return now
+        val dt = part * STEP
+        fun ahead(from: Vec, to: Vec) = Vec(to.x + (to.x - from.x) * part, to.y + (to.y - from.y) * part)
+        return now.copy(
+            time = now.time + dt,
+            shots = now.shots.map { it.copy(pos = it.pos.plus(it.vel, dt)) },
+            enemyShots = now.enemyShots.map { it.copy(pos = it.pos.plus(it.vel, dt)) },
+            missiles = now.missiles.map { it.copy(pos = it.pos.plus(it.vel, dt)) },
+            enemyMissiles = now.enemyMissiles.map { it.copy(pos = it.pos.plus(it.vel, dt)) },
+            flak = now.flak.map { it.copy(pos = it.pos.plus(it.vel, dt)) },
+            powerUps = now.powerUps.map { it.copy(pos = Vec(it.pos.x, it.pos.y + POWER_SPEED * dt)) },
+            enemies = now.enemies.map { e -> before.enemies.firstOrNull { it.id == e.id }?.let { e.copy(pos = ahead(it.pos, e.pos)) } ?: e },
+            ground = now.ground.map { u -> before.ground.firstOrNull { it.id == u.id }?.let { u.copy(pos = ahead(it.pos, u.pos)) } ?: u },
+            boss = now.boss?.let { b -> before.boss?.let { b.copy(pos = ahead(it.pos, b.pos)) } ?: b },
+        )
     }
 
     /** Advances a running round by [dt] seconds. Other states are returned unchanged. */

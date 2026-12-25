@@ -74,8 +74,18 @@ data class CarromUi(
     /** Someone holding this phone may place and shoot now. */
     val canAim get() = phase == CarromPhase.Aiming && !paused && seat?.kind == SeatKind.Here
 
+    /**
+     * The same without the shot being lined up, which changes with every touch of the finger: for
+     * whatever does not show it, so that aiming redraws the aim and not the whole screen.
+     */
+    fun steady() = if (aim == NO_AIM) this else copy(aim = NO_AIM)
+
     /** The seat this phone plays, when it is only one: with several people here there is no "you". */
     val mySeat: Int? get() = seats.indices.singleOrNull { seats[it].kind == SeatKind.Here }
+
+    private companion object {
+        val NO_AIM = CarromAim()
+    }
 }
 
 /** A piece on its way down a pocket. [age] is in seconds. */

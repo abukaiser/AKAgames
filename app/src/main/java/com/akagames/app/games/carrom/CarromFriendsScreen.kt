@@ -71,7 +71,7 @@ import com.akagames.app.games.spades.tableSp
 internal fun CarromFriendsScreen(
     vm: CarromFriendsViewModel,
     friends: CarromFriendsUi,
-    ui: CarromUi,
+    live: State<CarromUi>,
     frame: State<TableFrame>,
     settings: CarromSettings,
     you: Player,
@@ -81,6 +81,7 @@ internal fun CarromFriendsScreen(
     onSound: () -> Unit,
     onExit: () -> Unit,
 ) {
+    val ui by rememberSteady(live)
     if (friends.step in setOf(CarromFriendsStep.Hosting, CarromFriendsStep.Connecting, CarromFriendsStep.Waiting, CarromFriendsStep.Playing)) {
         val view = LocalView.current
         DisposableEffect(view) {
@@ -124,7 +125,7 @@ internal fun CarromFriendsScreen(
         CarromFriendsStep.Playing -> {
             BackHandler { if (ui.phase == CarromPhase.Over) leaving = true else menu = !menu }
             CarromPlay(
-                vm.table, ui, frame, settings,
+                vm.table, live, frame, settings,
                 PlayActions(
                     onMenu = { menu = true }, onResume = { menu = false }, onRestart = null, onSettings = onSettings, onHelp = onHelp,
                     onQuit = { leaving = true }, onPlayAgain = if (friends.isHost) vm::rematch else null, onSound = onSound,

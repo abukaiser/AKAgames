@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +24,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -48,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -598,7 +601,6 @@ private fun MiniShape(shape: ArrowsShape, color: Color, modifier: Modifier = Mod
 }
 
 /** Every level cleared at a difficulty, with its stars, the next one to play, and a couple still locked. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LevelPicker(
     prefs: Map<String, String>?,
@@ -618,12 +620,18 @@ private fun LevelPicker(
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (n in 1..next + 2) {
+        // Only the levels in sight are built: after a few hundred, building them all held the game up.
+        key(shown) {
+            LazyVerticalGrid(
+                GridCells.FixedSize(64.dp),
+                Modifier.fillMaxWidth().heightIn(max = 400.dp).testTag("arrows_level_list"),
+                state = rememberLazyGridState(initialFirstVisibleItemIndex = (next - 12).coerceAtLeast(0)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+            items(next + 2, key = { it }) { index ->
+                val n = index + 1
                 val open = n <= next
                 val stars = ArrowOutGame.stars(prefs, shown, n)
                 val here = shown == current.difficulty && n == current.number
@@ -673,6 +681,7 @@ private fun LevelPicker(
                         }
                     }
                 }
+            }
             }
         }
     }

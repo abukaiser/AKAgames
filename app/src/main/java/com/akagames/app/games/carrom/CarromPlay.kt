@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,14 +122,16 @@ internal class PlayActions(
 @Composable
 internal fun CarromPlay(
     table: CarromTable,
-    ui: CarromUi,
+    /** The table as it is now, the aim with it. Only what shows the aim reads it as it changes. */
+    live: State<CarromUi>,
     frame: State<TableFrame>,
     settings: CarromSettings,
     actions: PlayActions,
     /** Friends: the menu is open over a match that carries on. */
-    menuOpen: Boolean = ui.paused,
+    menuOpen: Boolean = live.value.paused,
     quitLabel: String = "Quit match",
 ) {
+    val ui by rememberSteady(live)
     if (ui.seats.size != ui.match.players) return
     val shared = ui.mySeat == null
     // With the phone flat between two people it is the whole screen that turns, and the board stays put.
@@ -146,10 +149,10 @@ internal fun CarromPlay(
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Players(ui, viewer = ui.mySeat ?: 0, coins = settings.coins, low = true)
-                        Controls(table, ui, settings, actions, low)
+                        Controls(table, ui, live, settings, actions, low)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Board(table, ui, frame, settings, side, quarters, Modifier.size(tall))
+                    Board(table, ui, live, frame, settings, side, quarters, Modifier.size(tall))
                 }
             } else {
                 // Lying between two people, the board stays exactly where it is when the rest turns round it,
@@ -159,9 +162,9 @@ internal fun CarromPlay(
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.heightIn(min = above)) { Players(ui, viewer = ui.mySeat ?: 0, coins = settings.coins, low = low, large = tall > 760.dp) }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Board(table, ui, frame, settings, side, quarters, Modifier.size(minOf(maxWidth, maxHeight)))
+                        Board(table, ui, live, frame, settings, side, quarters, Modifier.size(minOf(maxWidth, maxHeight)))
                     }
-                    Box(Modifier.onSizeChanged { below = it.height }) { Controls(table, ui, settings, actions, low) }
+                    Box(Modifier.onSizeChanged { below = it.height }) { Controls(table, ui, live, settings, actions, low) }
                 }
             }
         }
@@ -169,6 +172,14 @@ internal fun CarromPlay(
         if (ui.phase == CarromPhase.Over) ResultPanel(ui, actions, quitLabel)
     }
 }
+
+/** [live] without the aim: it only changes when something other than the aim does. */
+@Composable
+internal fun rememberSteady(live: State<CarromUi>): State<CarromUi> = remember(live) { derivedStateOf { live.value.steady() } }
+
+/** What [turnText] says now, changing only when the words do. */
+@Composable
+private fun rememberTurnText(live: State<CarromUi>): State<String> = remember(live) { derivedStateOf { turnText(live.value) } }
 
 /** The side at the bottom of the screen, turning over to the next one the short way round. */
 @Composable
@@ -188,13 +199,14 @@ private fun rememberTurning(side: Int, snap: Boolean): () -> Float {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun Board(table: CarromTable, ui: CarromUi, frame: State<TableFrame>, settings: CarromSettings, side: Int, quarters: () -> Float, modifier: Modifier) {
+private fun Board(table: CarromTable, ui: CarromUi, live: State<CarromUi>, frame: State<TableFrame>, settings: CarromSettings, side: Int, quarters: () -> Float, modifier: Modifier) {
     val canAim = ui.canAim
     val beat = if (canAim && !LocalReducedMotion.current) {
         rememberInfiniteTransition(label = "striker").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "beat")
     } else null
-    val now by rememberUpdatedState(ui)
-    val describe = "Carrom board. " + turnText(ui)
+    val now by live
+    val turn by rememberTurnText(live)
+    val describe = "Carrom board. $turn"
     Box(
         modifier
             .testTag("carrom_board")
@@ -231,9 +243,12 @@ private fun Board(table: CarromTable, ui: CarromUi, frame: State<TableFrame>, se
             PiecesLayer(frame, pictures, quarters)
             if (ui.phase == CarromPhase.Aiming) {
                 val from = ui.match.side()
-                val preview = remember(ui.aim, ui.match.shots, ui.match.turn) { if (ui.aim.pulling && !ui.aim.blocked) table.preview(ui.aim) else null }
+                // Read while drawing: a moving finger redraws this layer and builds nothing again.
+                val preview = remember(table, live, ui.match.shots, ui.match.turn) {
+                    derivedStateOf { live.value.aim.let { if (it.pulling && !it.blocked) table.preview(it) else null } }
+                }
                 Canvas(Modifier.fillMaxSize()) {
-                    drawAim(ui.aim, preview, settings.guide, from, canAim, pictures, BoardSpace(size.minDimension, quarters()), beat?.value ?: 0f)
+                    drawAim(live.value.aim, preview.value, settings.guide, from, canAim, pictures, BoardSpace(size.minDimension, quarters()), beat?.value ?: 0f)
                 }
             }
         }
@@ -429,23 +444,26 @@ private fun Coins(ui: CarromUi, team: Int, look: CoinLook) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun Controls(table: CarromTable, ui: CarromUi, settings: CarromSettings, actions: PlayActions, low: Boolean) {
+private fun Controls(table: CarromTable, ui: CarromUi, live: State<CarromUi>, settings: CarromSettings, actions: PlayActions, low: Boolean) {
+    val turn by rememberTurnText(live)
+    val blocked by remember(live) { derivedStateOf { live.value.let { it.aim.blocked && it.canAim } } }
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 6.dp)) {
         Text(
-            turnText(ui), color = if (ui.aim.blocked && ui.canAim) CarromRed else Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp),
+            turn, color = if (blocked) CarromRed else Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp),
             textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().testTag("carrom_turn"),
         )
-        PowerMeter(if (ui.phase == CarromPhase.Aiming && ui.aim.pulling) ui.aim.power.toFloat() else 0f)
+        PowerMeter { live.value.let { if (it.phase == CarromPhase.Aiming && it.aim.pulling) it.aim.power.toFloat() else 0f } }
         Row(Modifier.fillMaxWidth().padding(bottom = if (low) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(AkaIcons.Pause, "Pause", actions.onMenu)
-            StrikerSlider(table, ui, settings.striker, Modifier.weight(1f).padding(horizontal = 10.dp))
+            StrikerSlider(table, live, settings.striker, Modifier.weight(1f).padding(horizontal = 10.dp))
             RoundIconButton(if (settings.sound.on) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, if (settings.sound.on) "Turn sound off" else "Turn sound on", actions.onSound)
         }
     }
 }
 
 @Composable
-private fun PowerMeter(power: Float) {
+private fun PowerMeter(powerNow: () -> Float) {
+    val power = powerNow()
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("carrom_power").clearAndSetSemantics {
             contentDescription = "Power"
@@ -470,12 +488,14 @@ private fun PowerMeter(power: Float) {
 
 /** Slides the striker along the base line: anywhere on the bar, from wherever the thumb lands. */
 @Composable
-private fun StrikerSlider(table: CarromTable, ui: CarromUi, look: StrikerLook, modifier: Modifier) {
-    val now by rememberUpdatedState(ui)
+private fun StrikerSlider(table: CarromTable, live: State<CarromUi>, look: StrikerLook, modifier: Modifier) {
+    val now by live
     val low = CarromBoard.CENTRE - CarromBoard.BASE_REACH
     val range = CarromBoard.BASE_REACH * 2
-    val enabled = ui.canAim
-    val part = if (ui.phase == CarromPhase.Aiming) ((ui.aim.x - low) / range).toFloat().coerceIn(0f, 1f) else 0.5f
+    val enabled by remember(live) { derivedStateOf { live.value.canAim } }
+    val part by remember(live) {
+        derivedStateOf { live.value.let { if (it.phase == CarromPhase.Aiming) ((it.aim.x - low) / range).toFloat().coerceIn(0f, 1f) else 0.5f } }
+    }
     val knob = 40.dp
     BoxWithConstraints(
         modifier

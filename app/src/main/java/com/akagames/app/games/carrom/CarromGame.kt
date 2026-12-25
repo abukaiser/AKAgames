@@ -63,7 +63,8 @@ object CarromGame {
         val context = LocalContext.current.applicationContext
         val vm = gameViewModel { CarromViewModel(it.records, CarromStatsStore.of(it.gamePrefs), it.random) }
         val friendsVm = gameViewModel { CarromFriendsViewModel(it.records, CarromStatsStore.of(it.gamePrefs), it.random, CarromDiscovery(context)) }
-        val ui by vm.ui.collectAsStateWithLifecycle()
+        val live = vm.ui.collectAsStateWithLifecycle()
+        val ui by rememberSteady(live)
         val frame = vm.table.frame.collectAsStateWithLifecycle()
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
@@ -187,7 +188,7 @@ object CarromGame {
                     CarromScreen.Stats -> CarromStatsPage(stats, home)
                     CarromScreen.Tutorial -> CarromTutorial(settings, home)
                     CarromScreen.Play -> CarromPlay(
-                        vm.table, ui, frame, settings,
+                        vm.table, live, frame, settings,
                         PlayActions(
                             onMenu = vm.table::pause,
                             onResume = vm.table::resume,
@@ -200,7 +201,7 @@ object CarromGame {
                         ),
                     )
                     CarromScreen.Friends -> {
-                        val table by shared.ui.collectAsStateWithLifecycle()
+                        val table = shared.ui.collectAsStateWithLifecycle()
                         val moving = shared.frame.collectAsStateWithLifecycle()
                         CarromFriendsScreen(
                             friendsVm, friends, table, moving, settings, you, ::save,
