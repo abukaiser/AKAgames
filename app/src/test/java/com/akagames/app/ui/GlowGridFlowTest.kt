@@ -171,7 +171,8 @@ class GlowGridFlowTest {
         compose.waitUntil(WAIT_MS) { runCatching { compose.onNodeWithText("Play again").assertIsDisplayed() }.isSuccess }
         compose.waitForIdle()
         shot("glowgrid_over")
-        compose.onNodeWithText("New best: 121!").assertIsDisplayed()
+        // Known only once the score has been saved, a moment after the end.
+        compose.waitUntil(WAIT_MS) { runCatching { compose.onNodeWithText("New best: 121!").assertIsDisplayed() }.isSuccess }
         compose.onNodeWithText("Play again").performClick()
         compose.waitForIdle()
         assertEquals(0, filled())
