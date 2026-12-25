@@ -101,7 +101,7 @@ class AppFlowTest {
         }
         // The most recent game offers a one-tap "Play again" entry, once the visit has been saved.
         val last = GameRegistry.all.last().id
-        compose.waitUntil(5_000) { runBlocking { container.records.recentGameId.first() } == last }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.records.recentGameId.first() } == last }
         compose.waitForIdle()
         compose.onNodeWithTag("game_library").performScrollToNode(hasTestTag("play_again_entry"))
         compose.onNodeWithTag("play_again_entry").assertIsDisplayed().performClick()
@@ -111,7 +111,7 @@ class AppFlowTest {
     @Test fun layoutPreferenceSurvivesRecreation() {
         compose.onNodeWithTag("layout_List").performClick()
         compose.waitForTag("game_row_tictactoe")
-        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().libraryLayout == LibraryLayout.List } }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.settings.settings.first().libraryLayout == LibraryLayout.List } }
         scenario.recreate()
         compose.waitForTag("game_row_tictactoe")
         assertTrue(compose.onAllNodesWithTag("game_card_tictactoe").fetchSemanticsNodes().isEmpty())
@@ -353,8 +353,8 @@ class AppFlowTest {
         compose.advance(500)
         assertTrue(compose.onNodeWithTag("blocks_board").description().contains("Beginner level 2"))
         // The solved count is recorded as the best, and the level keeps its stars.
-        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["blocks"] == 1 }
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("blocks").first() }.keys.any { it.startsWith("stars") } }
+        compose.waitUntil(15_000) { compose.waitForIdle(); runBlocking { container.records.bests.first() }["blocks"] == 1 }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("blocks").first() }.keys.any { it.startsWith("stars") } }
     }
 
     @Test fun arrowOutBoardSizeSettingGrowsTheBoard() {
@@ -416,7 +416,7 @@ class AppFlowTest {
         compose.advance(500)
         assertTrue(compose.onNodeWithTag("arrows_board").description().contains("Normal level 2"))
         // Moving on at once still saves the cleared level and the record.
-        compose.waitUntil(15_000) { runBlocking { container.records.bests.first() }["arrows"] == 1 }
+        compose.waitUntil(15_000) { compose.waitForIdle(); runBlocking { container.records.bests.first() }["arrows"] == 1 }
         // Level 1 is in the list with its stars (two: one bump), and can be played again.
         compose.onNodeWithTag("arrows_levels").performClick()
         compose.waitForTag("arrows_level_1")
@@ -602,13 +602,13 @@ class AppFlowTest {
         compose.onNodeWithText("Save this game?").assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
         compose.waitForTag("game_library")
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["save"] != null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("spades").first() }["save"] != null }
 
         // Opening Spades again offers the saved game, and carries on at the same table and score.
         compose.openGameFromLibrary("spades", grid = true)
         compose.waitForTag("continue_saved_game")
         compose.onNodeWithText("Continue").performClick()
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["save"] == null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("spades").first() }["save"] == null }
         compose.advance(3_000, stepMs = 100)
         compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
         compose.onNodeWithContentDescription("Menu").performClick()
@@ -631,7 +631,7 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForTag("game_library")
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
 
         compose.openGameFromLibrary("numberslide", grid = true)
         compose.waitForTag("continue_saved_game")
@@ -643,11 +643,11 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForTag("game_library")
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] != null }
         compose.openGameFromLibrary("numberslide", grid = true)
         compose.waitForTag("continue_saved_game")
         compose.onNodeWithText("New game").performClick()
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] == null }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"] == null }
         compose.onNodeWithContentDescription("Back to games").performClick()
         compose.waitForTag("game_library")
         compose.openGameFromLibrary("numberslide", grid = true)
@@ -667,7 +667,7 @@ class AppFlowTest {
         compose.waitForTag("sky_hud")
         compose.onNodeWithTag("game_settings").assertDoesNotExist()
         // Options are saved in the background; wait for the last one to land.
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("skypatrol").first() }["sound"] == "off" }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("skypatrol").first() }["sound"] == "off" }
         val saved = runBlocking { container.gamePrefs.prefs("skypatrol").first() }
         assertEquals("Hard", saved["difficulty"])
         assertEquals("Hornet", saved["plane"])
@@ -710,7 +710,7 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Suggested bid: HIDE").performScrollTo().performClick()
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
         // Options are saved in the background; wait for the last one to land.
-        compose.waitUntil(5_000) { runBlocking { container.gamePrefs.prefs("spades").first() }["bidhint"] == "off" }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("spades").first() }["bidhint"] == "off" }
         val saved = runBlocking { container.gamePrefs.prefs("spades").first() }
         assertEquals("500", saved["target"])
         assertEquals("200", saved["nilbonus"])
@@ -760,7 +760,7 @@ class AppFlowTest {
         compose.waitForText("Light or dark")
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Dark mode").performClick()
-        compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().themeMode == ThemeMode.Dark } }
+        compose.waitUntil(5_000) { compose.waitForIdle(); runBlocking { container.settings.settings.first().themeMode == ThemeMode.Dark } }
 
         // Personal bests are listed per game.
         compose.scrollSettingsTo("Best score: 7")

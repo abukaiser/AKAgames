@@ -217,7 +217,7 @@ class GlowGridFlowTest {
         compose.waitUntil(WAIT_MS) { runCatching { compose.onNodeWithText("Next level").assertIsDisplayed() }.isSuccess }
         compose.onNodeWithText("Back to games").performClick()
         compose.waitForTag("game_library")
-        compose.waitUntil(WAIT_MS) { runBlocking { container.gamePrefs.prefs("glowgrid").first() }["save"]?.contains("mode=classic") == true }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("glowgrid").first() }["save"]?.contains("mode=classic") == true }
     }
 
     @Test fun theNeonLookAndSettings() {

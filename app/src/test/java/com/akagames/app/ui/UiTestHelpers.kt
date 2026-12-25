@@ -43,6 +43,9 @@ fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = WAIT_MS) =
 /**
  * How long the waits give up after, in real time. Generous: saving to disk runs on a background
  * thread, which on a busy build machine can take several seconds; a passing wait returns at once.
+ *
+ * A wait that only looks at what is saved must call waitForIdle() each time round: otherwise the
+ * main thread never gets to run, and a save that goes by way of it never ends.
  */
 const val WAIT_MS = 15_000L
 

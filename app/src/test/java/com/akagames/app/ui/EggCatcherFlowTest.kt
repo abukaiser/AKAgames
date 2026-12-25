@@ -168,7 +168,7 @@ class EggCatcherFlowTest {
         compose.onNodeWithTag("egg_button_UpperRight").performSemanticsAction(SemanticsActions.OnClick)
         compose.advance(1_000)
         assertEquals(over, screen())
-        compose.waitUntil(WAIT_MS) { runBlocking { container.records.bests.first() }["eggcatcher_b"] == final }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); runBlocking { container.records.bests.first() }["eggcatcher_b"] == final }
 
         // Play again, then out through the menu to the library, which shows the best.
         compose.onNodeWithTag("egg_again").performClick()
@@ -196,13 +196,13 @@ class EggCatcherFlowTest {
         compose.onNodeWithTag("egg_settings").performScrollTo().performClick()
         compose.waitForTag("game_settings")
         compose.onNodeWithContentDescription("Sounds: OFF").performClick()
-        compose.waitUntil(WAIT_MS) { runBlocking { container.gamePrefs.prefs("eggcatcher").first() }["sound"] == "off" }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("eggcatcher").first() }["sound"] == "off" }
         compose.onNodeWithTag("settings_done").performScrollTo().performClick()
         // The same switch is on the game's top line.
         compose.onNodeWithTag("egg_play_A").performScrollTo().performClick()
         compose.waitForTag("egg_screen")
         compose.onNodeWithContentDescription("Turn sound on").performClick()
-        compose.waitUntil(WAIT_MS) { runBlocking { container.gamePrefs.prefs("eggcatcher").first() }["sound"] == "on" }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); runBlocking { container.gamePrefs.prefs("eggcatcher").first() }["sound"] == "on" }
         compose.onNodeWithContentDescription("Turn sound off").assertIsDisplayed()
         compose.advance(4_000)
         shot("egg_playing_light")

@@ -84,7 +84,7 @@ class SkylineFlowTest {
         shot("skyline_buy")
         compose.onNodeWithTag("run_buy").performClick()
         compose.waitForTag("run_play")
-        compose.waitUntil(WAIT_MS) { stored("coins") == "50" }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); stored("coins") == "50" }
         // The next one costs more than is left.
         compose.onNodeWithContentDescription("Next character").performClick()
         compose.waitForText("GET BOLT")
@@ -123,7 +123,7 @@ class SkylineFlowTest {
         assertFalse(compose.hasText("Carry on", substring = true))
         compose.onNodeWithTag("run_menu").performClick()
         compose.waitForTag("skyline_home")
-        compose.waitUntil(WAIT_MS) { (stored("coins")?.toInt() ?: 0) >= 400 }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); (stored("coins")?.toInt() ?: 0) >= 400 }
     }
 
     /** Compositions so far, anywhere on the screen. */

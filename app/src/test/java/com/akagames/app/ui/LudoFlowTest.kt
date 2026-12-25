@@ -111,7 +111,7 @@ class LudoFlowTest {
         compose.onNodeWithContentDescription("Players: 3").performClick()
         compose.onNodeWithContentDescription("Mode: Quick").performClick()
         compose.onNodeWithContentDescription("Your colour: Blue").performScrollTo().performClick()
-        compose.waitUntil(WAIT_MS) { saved().let { it["players"] == "3" && it["last_mode"] == "quick" && it["colour"] == "3" } }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); saved().let { it["players"] == "3" && it["last_mode"] == "quick" && it["colour"] == "3" } }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Your colour: Blue").assertIsSelected()
         tap("ludo_play")
@@ -149,7 +149,7 @@ class LudoFlowTest {
         shot("ludo_capture")
         compose.mainClock.autoAdvance = true
         compose.waitUntil(WAIT_MS) { board().contains(Regex("Green, \\w+: 0 home, 3 in the yard")) }
-        compose.waitUntil(WAIT_MS) { saved()["stats"]?.split(',')?.get(4) == "1" }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); saved()["stats"]?.split(',')?.get(4) == "1" }
         compose.waitUntil(WAIT_MS) { turn() == "Your turn: tap the die" }
     }
 
@@ -180,8 +180,8 @@ class LudoFlowTest {
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag("ludo_result").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("You win!").assertIsDisplayed()
         shot("ludo_won")
-        compose.waitUntil(WAIT_MS) { runBlocking { container.records.bests.first() }["ludo"] == 1 }
-        compose.waitUntil(WAIT_MS) { saved()[SavedGame.KEY] == null }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); runBlocking { container.records.bests.first() }["ludo"] == 1 }
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); saved()[SavedGame.KEY] == null }
         compose.onNodeWithText("Play again").performClick()
         compose.waitForIdle()
         assertTrue(board(), board().contains("Red, Abu: 0 home, 4 in the yard"))
