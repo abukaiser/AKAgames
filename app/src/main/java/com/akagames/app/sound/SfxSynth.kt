@@ -11,7 +11,7 @@ import kotlin.random.Random
  * Every sound effect in the app. [gain] balances them against each other (the shot is heard often, so it is quiet).
  * The [onDemand] ones are loaded only when their own game opens, so they cost the other games nothing.
  */
-enum class Sfx(val gain: Float, val onDemand: Boolean = false) {
+enum class Sfx(val gain: Float, val onDemand: Boolean = false, val take: Int = 1) {
     // Sky Patrol
     Shoot(0.22f),
     EnemyHit(0.35f),
@@ -112,15 +112,18 @@ enum class Sfx(val gain: Float, val onDemand: Boolean = false) {
     LudoCapture(0.7f, onDemand = true),
     LudoHome(0.65f, onDemand = true),
 
-    // Skyline Sprint: light feet, wind and gold
-    RunCoin(0.4f, onDemand = true),
-    RunJump(0.4f, onDemand = true),
-    RunSlide(0.4f, onDemand = true),
-    RunSwerve(0.25f, onDemand = true),
-    RunPower(0.65f, onDemand = true),
-    RunStumble(0.7f, onDemand = true),
-    RunCrash(0.85f, onDemand = true),
-    RunFall(0.7f, onDemand = true),
+    // Skyline Sprint: feet, air and metal, as they are; a new [take] replaces the old file on phones that have it
+    RunCoin(0.3f, onDemand = true, take = 2),
+    RunJump(0.4f, onDemand = true, take = 2),
+    RunSlide(0.45f, onDemand = true, take = 2),
+    RunSwerve(0.22f, onDemand = true, take = 2),
+    RunPower(0.6f, onDemand = true, take = 2),
+    RunStumble(0.75f, onDemand = true, take = 2),
+    RunCrash(0.9f, onDemand = true, take = 2),
+    RunFall(0.6f, onDemand = true, take = 2),
+    RunStep(0.2f, onDemand = true),
+    RunLand(0.45f, onDemand = true),
+    RunWind(0.3f, onDemand = true),
 }
 
 /**
@@ -798,43 +801,78 @@ object SfxSynth {
                 listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.075f, bell(f, 0.55f, decay = 6.5f), 0.6f) }
             }
             Sfx.RunCoin -> {
-                b = Buffer(0.32f)
-                b.add(0f, bell(1319f, 0.12f, decay = 22f), 0.7f)
-                b.add(0.05f, bell(1976f, 0.26f, decay = 13f), 0.8f)
+                // Two coins touching: a tick, and metal that rings high and short.
+                b = Buffer(0.24f)
+                b.add(0f, noise(0.006f, 0.9f, 300f, random), 0.35f)
+                b.add(0f, clang(listOf(3150f, 4620f, 6480f, 8210f), 0.22f, 24f), 0.8f)
+                b.add(0.022f, clang(listOf(3420f, 5010f, 7050f), 0.18f, 30f), 0.35f)
             }
             Sfx.RunJump -> {
-                b = Buffer(0.28f)
-                b.add(0f, tone(260f, 620f, 0.2f, decay = 11f, attack = 0.008f), 0.8f)
-                b.add(0f, band(0.25f, { t -> 900f + 3600f * t }, 2f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 14f) }, 0.4f)
+                // A push off the roof and the air that follows.
+                b = Buffer(0.36f)
+                b.add(0f, rumble(0.07f, { 520f }, random) { t -> (t / 0.003f).coerceAtMost(1f) * exp(-t * 55f) }, 0.55f)
+                b.add(0.015f, rumble(0.33f, { t -> 700f + 1900f * exp(-(t - 0.1f) * (t - 0.1f) * 130f) }, random) { t -> (t / 0.07f).coerceAtMost(1f) * exp(-t * 9f) }, 0.75f)
             }
             Sfx.RunSlide -> {
-                b = Buffer(0.5f)
-                b.add(0f, band(0.48f, { t -> 2600f - 2600f * t }, 1.6f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 6f) })
+                // Cloth and shoes over rough concrete.
+                b = Buffer(0.62f)
+                b.add(0f, rumble(0.6f, { t -> 2300f - 1700f * t }, random) { t -> (t / 0.025f).coerceAtMost(1f) * exp(-t * 4.5f) }, 0.8f)
+                b.add(0f, crackle(0.5f, 90f, random), 0.3f)
+                b.add(0f, rumble(0.09f, { 380f }, random) { t -> exp(-t * 40f) }, 0.5f)
             }
             Sfx.RunSwerve -> {
-                b = Buffer(0.18f)
-                b.add(0f, band(0.17f, { t -> 1200f + 5000f * t }, 1.8f, random) { t -> (t / 0.04f).coerceAtMost(1f) * exp(-t * 18f) })
+                b = Buffer(0.22f)
+                b.add(0f, rumble(0.21f, { t -> 600f + 1700f * exp(-(t - 0.07f) * (t - 0.07f) * 300f) }, random) { t -> (t / 0.05f).coerceAtMost(1f) * exp(-t * 14f) })
             }
             Sfx.RunPower -> {
-                b = Buffer(0.8f)
-                listOf(523f, 784f, 1047f, 1319f, 1568f).forEachIndexed { i, f -> b.add(i * 0.055f, bell(f, 0.5f, decay = 8f), 0.55f) }
+                // One deep, open chord that swells, with a breath of air over it.
+                b = Buffer(1.1f)
+                listOf(220f to 0.4f, 330f to 0.4f, 440f to 0.4f, 659f to 0.28f, 988f to 0.14f).forEach { (f, v) ->
+                    b.add(0f, tone(f, f, 1.05f, Wave.Triangle, decay = 3.4f, attack = 0.05f), v)
+                    b.add(0f, tone(f * 1.004f, f * 1.004f, 1.05f, decay = 3.4f, attack = 0.07f), v * 0.7f)
+                }
+                b.add(0f, rumble(0.7f, { t -> 900f + 3200f * t }, random) { t -> (t / 0.18f).coerceAtMost(1f) * exp(-t * 4.5f) }, 0.45f)
             }
             Sfx.RunStumble -> {
-                b = Buffer(0.35f)
-                b.add(0f, tone(190f, 90f, 0.16f, decay = 18f, attack = 0.001f))
-                b.add(0f, noise(0.06f, 0.35f, 60f, random), 0.7f)
-                b.add(0.12f, tone(160f, 80f, 0.12f, decay = 24f, attack = 0.001f), 0.6f)
+                b = Buffer(0.4f)
+                b.add(0f, rumble(0.16f, { t -> 1700f * exp(-t * 12f) + 420f }, random) { t -> (t / 0.002f).coerceAtMost(1f) * exp(-t * 22f) })
+                b.add(0f, tone(190f, 95f, 0.14f, decay = 20f, attack = 0.002f), 0.3f)
+                b.add(0.11f, rumble(0.2f, { 1500f }, random) { t -> (t / 0.02f).coerceAtMost(1f) * exp(-t * 18f) }, 0.4f)
             }
             Sfx.RunCrash -> {
-                b = Buffer(0.9f)
-                b.add(0f, tone(140f, 42f, 0.35f, decay = 9f, attack = 0.001f))
-                b.add(0f, noise(0.2f, 0.3f, 22f, random), 0.9f)
-                listOf(392f, 330f, 262f).forEachIndexed { i, f -> b.add(0.28f + i * 0.13f, tone(f, f * 0.96f, 0.2f, Wave.Triangle, decay = 9f), 0.45f) }
+                // The knock, the weight behind it, and bits that fall after.
+                b = Buffer(1.1f)
+                b.add(0f, noise(0.02f, 0.7f, 120f, random), 0.6f)
+                b.add(0f, rumble(0.5f, { t -> 2600f * exp(-t * 10f) + 420f }, random) { t -> (t / 0.002f).coerceAtMost(1f) * exp(-t * 9f) })
+                b.add(0f, tone(170f, 70f, 0.35f, decay = 10f, attack = 0.002f), 0.3f)
+                b.add(0.02f, clang(listOf(410f, 655f, 1130f), 0.4f, 12f), 0.18f)
+                b.add(0.1f, crackle(0.8f, 26f, random), 0.3f)
             }
             Sfx.RunFall -> {
-                b = Buffer(0.95f)
-                b.add(0f, tone(980f, 170f, 0.85f, decay = 1.6f, attack = 0.02f), 0.8f)
-                b.add(0f, band(0.9f, { t -> 600f + 900f * t }, 1.4f, random) { t -> (t / 0.2f).coerceAtMost(1f) * exp(-t * 2f) }, 0.35f)
+                // Only the wind, louder and higher.
+                b = Buffer(1.2f)
+                b.add(0f, rumble(1.18f, { t -> 420f + 1500f * t }, random) { t -> (t / 0.55f).coerceAtMost(1f) * ((1.18f - t) / 0.35f).coerceIn(0f, 1f) })
+            }
+            Sfx.RunStep -> {
+                b = Buffer(0.09f)
+                b.add(0f, rumble(0.085f, { t -> 1100f * exp(-t * 60f) + 260f }, random) { t -> (t / 0.0015f).coerceAtMost(1f) * exp(-t * 52f) })
+                b.add(0.004f, noise(0.02f, 0.4f, 160f, random), 0.18f)
+            }
+            Sfx.RunLand -> {
+                b = Buffer(0.2f)
+                b.add(0f, rumble(0.18f, { t -> 900f * exp(-t * 30f) + 190f }, random) { t -> (t / 0.002f).coerceAtMost(1f) * exp(-t * 26f) })
+                b.add(0.035f, rumble(0.1f, { 700f }, random) { t -> exp(-t * 45f) }, 0.4f)
+            }
+            Sfx.RunWind -> {
+                // Three seconds whose end runs into its beginning, so that it can go round and round.
+                val more = RATE / 2
+                val raw = rumble(3.5f, { t -> 720f + 180f * sin(2f * PI.toFloat() * t / 3f) }, random) { 1f }
+                b = Buffer(3f)
+                for (i in b.data.indices) {
+                    val k = (i.toFloat() / more).coerceAtMost(1f)
+                    // As loud in the middle of the change as on either side.
+                    b.data[i] = raw[i] * kotlin.math.sqrt(k) + (if (i < more) raw.getOrElse(i + 3 * RATE) { 0f } * kotlin.math.sqrt(1f - k) else 0f)
+                }
             }
             Sfx.CarromLose -> {
                 b = Buffer(1.3f)

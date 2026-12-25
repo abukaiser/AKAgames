@@ -85,11 +85,14 @@ private class ShapeKit(private val engine: Engine, private val scene: Scene, pri
             return e
         }
 
+        /** Has [n] copies waiting. */
+        fun stock(n: Int) {
+            if (n > copies.size) copies = copies.copyOf(n)
+            while (made < n) copies[made++] = copy()
+        }
+
         fun put(m: FloatArray) {
-            if (used == made) {
-                if (made == copies.size) copies = copies.copyOf(made * 2)
-                copies[made++] = copy()
-            }
+            if (used == made) stock(made + 1)
             val tm = engine.transformManager
             tm.setTransform(tm.getInstance(copies[used]), m)
             used++
@@ -118,6 +121,9 @@ private class ShapeKit(private val engine: Engine, private val scene: Scene, pri
     private val m = FloatArray(16)
 
     private fun model(shape: Shape) = models[shape] ?: Model(shape).also { models[shape] = it; list += it }
+
+    /** Makes [n] copies of [shape] now, for a run to use. */
+    fun stock(shape: Shape, n: Int) = model(shape).stock(n)
 
     /** Sends [shapes] to the chip now, so that the first one seen doesn't cost a frame. */
     fun ready(shapes: List<Shape>) = shapes.forEach { model(it) }
@@ -183,12 +189,51 @@ internal abstract class ShapeStage(context: Context, private val first: SceneLoo
         }
         dome = DynamicMesh(engine, 4000, unlit, scene, receiveShadows = false, fog = false, priority = 0)
         shapes.ready(shapesNeeded())
+        stock { shape, n -> shapes.stock(shape, n) }
     }
 
     protected lateinit var dome: DynamicMesh
         private set
 
     protected abstract fun shapesNeeded(): List<Shape>
+
+    /** Says how many copies of a shape to have ready before the first frame. */
+    protected open fun stock(have: (Shape, Int) -> Unit) = Unit
+
+    // Frames that came late, out of the last hundred or so; and how much has been given up for speed.
+    private var counted = 0
+    private var slow = 0f
+    protected var eased = 0
+        private set
+
+    /**
+     * Keeps it smooth on a slower phone: if frames keep coming late, the glow goes first, then the
+     * finest dots, and last the shadows. Each is hard to miss at speed; a jerk is not.
+     */
+    private fun keepUp() {
+        if (dt <= 0f || dt >= 0.1f || eased == EASES) return
+        slow += dt
+        if (++counted < 90) return
+        val mean = slow / counted
+        counted = 0; slow = 0f
+        if (mean < LATE) return
+        eased++
+        when (eased) {
+            1 -> glow(0f)
+            2 -> view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { minScale = 0.4f; maxScale = 0.7f }
+            3 -> view.setShadowingEnabled(false)
+        }
+    }
+
+    private fun glow(strength: Float) {
+        view.bloomOptions = View.BloomOptions().apply {
+            enabled = strength > 0f && eased == 0
+            this.strength = strength
+            threshold = true
+            resolution = 256
+            levels = 5
+        }
+    }
     protected fun swap(old: List<Shape>, new: List<Shape>) { shapes.forget(old); shapes.ready(new) }
 
     /** Lays out this frame. */
@@ -197,18 +242,19 @@ internal abstract class ShapeStage(context: Context, private val first: SceneLoo
     protected fun expose(look: SceneLook) {
         camera.setExposure(1f, 2f.pow(-look.ev100), 100f)
         if (look.night) lamp.emissive(0.62f, 0.36f, 0.1f) else lamp.emissive(0f, 0f, 0f)
-        view.bloomOptions = View.BloomOptions().apply {
-            enabled = true
-            strength = look.bloom
-            threshold = true
-            resolution = 256
-            levels = 5
-        }
+        glow(look.bloom)
+    }
+
+    private companion object {
+        const val EASES = 3
+        /** Seconds a frame when it can be seen to jerk: under 50 a second. */
+        const val LATE = 1f / 50f
     }
 
     override fun update(frameTimeNanos: Long) {
         dt = if (last == 0L) 0.016f else ((frameTimeNanos - last) / 1e9f).coerceIn(0f, 0.1f)
         last = frameTimeNanos
+        keepUp()
         draw()
         shapes.settle()
     }
@@ -233,10 +279,16 @@ internal class RunStage(context: Context, private val simNow: () -> RunSim?, loo
 
     override fun shapesNeeded() = layout.body.shapes + Thing.entries.filter { it != Thing.Stand && it != Thing.Shade }.map { it.shape }
 
+    override fun stock(have: (Shape, Int) -> Unit) {
+        // Made before the run, not in it: the light of each sky, and as many of each thing as a run ever shows.
+        sky.ready(RunSky.entries.map { it.look })
+        STOCK.forEach { (thing, n) -> have(thing.shape, n) }
+    }
+
     override fun draw() {
         val sim = simNow() ?: return
         if (sim !== following) { following = sim; eye.reset(); layout.body.rest() }
-        RunSky.at(sim.s) { a, b, t -> sky.set(a.look, b.look, t) }
+        RunSky.at(sim.atS) { a, b, t -> sky.set(a.look, b.look, t) }
         if (painted != sky.version) {
             painted = sky.version
             expose(sky.look)
@@ -256,6 +308,14 @@ internal class RunStage(context: Context, private val simNow: () -> RunSim?, loo
 
     companion object {
         const val FAR = 155f
+        /** The most of each thing at once on many runs. [RunRulesTest] counts them. */
+        val STOCK: Map<Thing, Int> = mapOf(
+            Thing.Vent to 12, Thing.Pipes to 9, Thing.Washing to 12, Thing.Drone to 3, Thing.Tank to 11, Thing.Stairs to 7,
+            Thing.Coin to 45, Thing.Magnet to 1, Thing.Star to 1, Thing.Shield to 1, Thing.Halo to 1, Thing.Spark to 28,
+            Thing.ShieldOrb to 6, Thing.RoofA to 17, Thing.RoofB to 18, Thing.RoofC to 18, Thing.RoofD to 17, Thing.Edge to 3,
+            Thing.BackEdge to 3, Thing.Chimney to 11, Thing.Plant to 11, Thing.Dish to 9, Thing.TowerA to 12, Thing.TowerB to 14,
+            Thing.TowerC to 12, Thing.TowerD to 13, Thing.TowerE to 13, Thing.Street to 1,
+        )
     }
 }
 

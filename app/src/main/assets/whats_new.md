@@ -1,3 +1,8 @@
+## 1.1.84
+- Skyline Sprint runs smoother: every frame shows the runner exactly where it should be, on 60, 90 and 120 Hz screens. Changing lane sets off and arrives gently, and swipes are felt a little sooner.
+- Skyline Sprint no longer stops for a moment when the sky changes. If a phone can't keep up in 3D, the game quietly turns down the glow, sharpness and shadows to stay smooth.
+- New sounds for Skyline Sprint: real footsteps, wind that grows with your speed, and lifelike jumps, slides, coins and knocks instead of beeps and tunes.
+
 ## 1.1.83
 - New game: Skyline Sprint! Run over the rooftops in 3D: change lane, jump, slide and dodge, from morning to sunset to night. It gets quicker the further you go. Find it under Arcade.
 - Collect coins and unlock five more characters. Three new missions every day pay coins too, and power-ups help on the way: a magnet, double points and a shield.

@@ -1,7 +1,6 @@
 package com.akagames.app.games.skyline
 
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -198,31 +197,30 @@ internal class RunBody(look: RunnerLook) {
         val over = sim.status == RunStatus.Over
         air = ease(air, if (sim.grounded || over) 0f else 1f, 18f)
         low = ease(low, if (sim.sliding > 0f && sim.grounded) 1f else 0f, 22f)
-        lean = ease(lean, (RunCourse.laneX(sim.lane) - sim.x) / RunCourse.LANE, 20f)
+        lean = ease(lean, sim.drift, 24f)
         hurt = ease(hurt, if (sim.stumbleAge < 0.5f) 1f else 0f, 14f)
-        root.clear().move(sim.x, sim.s, sim.z)
-        if (sim.status == RunStatus.Ready) return stand(sim.clock, out)
+        root.clear().move(sim.atX, sim.atS, sim.atZ)
+        if (sim.status == RunStatus.Ready) return stand(sim.atClock, out)
 
         val back = if (over && !sim.fell) (sim.overAge / 0.45f).coerceIn(0f, 1f) else 0f
         val tumble = if (sim.fell) sim.overAge * 2.2f else 0f
-        // A stride is longer the faster it goes.
-        val stride = sim.s / (1.05f + RunCourse.speedAt(sim.s) * 0.085f) * PI.toFloat()
+        val stride = RunSim.strideAt(sim.atS)
         val run = (1f - air) * (1f - low) * (1f - back)
-        root.spin(-lean * 0.35f).tip(lean * 0.22f + sin(sim.clock * 34f) * hurt * 0.16f)
-        val bob = abs(cos(stride)) * 0.07f * run
+        root.spin(-lean * 0.35f).tip(lean * 0.22f + sin(sim.atClock * 34f) * hurt * 0.16f)
+        val bob = (0.5f + 0.5f * cos(2f * stride)) * 0.07f * run
         hips.set(root).move(0f, -back * 1.2f, (HIP + bob) * (1f - low * 0.68f) * (1f - back * 0.8f)).nod(-0.2f * run + low * 1.0f + back * 1.35f - tumble + air * -0.12f)
         out.put(torso, hips)
         val headUp = low * -0.75f - back * 0.5f
         out.put(head, p.set(hips).move(0f, 0f, NECK).nod(headUp + 0.16f * run).tip(-lean * 0.1f).grow(HEAD))
-        trail(p, sim.clock, 0.9f + 0.5f * air, out)
+        trail(p, sim.atClock, 0.9f + 0.5f * air, out)
         for (side in intArrayOf(-1, 1)) {
             val a = stride + if (side > 0) PI.toFloat() else 0f
             val swing = sin(a)
             // The knee folds as the leg comes forward.
-            val hipA = run * (0.25f + swing * 0.95f) + air * (if (side > 0) 1.25f else -0.35f) + low * (if (side > 0) 0.45f else 0.15f) + back * 0.5f + (if (sim.fell) sin(sim.clock * 14f + side) * 0.7f else 0f)
-            val knee = run * (0.25f + max(0f, cos(a)) * 1.5f) + air * (if (side > 0) 1.5f else 1.0f) + low * (if (side > 0) 0.1f else 0.7f) + back * 0.5f
+            val hipA = run * (0.25f + swing * 0.95f) + air * (if (side > 0) 1.25f else -0.35f) + low * (if (side > 0) 0.45f else 0.15f) + back * 0.5f + (if (sim.fell) sin(sim.atClock * 14f + side) * 0.7f else 0f)
+            val knee = run * (0.25f + max(0f, cos(a)).let { it * it * (2f - it) } * 1.5f) + air * (if (side > 0) 1.5f else 1.0f) + low * (if (side > 0) 0.1f else 0.7f) + back * 0.5f
             leg(side, hipA, knee, out)
-            val shoulder = run * -swing * 0.95f + air * (if (side > 0) -0.7f else 1.6f) + low * -0.7f + back * 1.5f + hurt * sin(sim.clock * 25f + side) + (if (sim.fell) 2.4f + sin(sim.clock * 16f + side * 2) * 0.5f else 0f)
+            val shoulder = run * -swing * 0.95f + air * (if (side > 0) -0.7f else 1.6f) + low * -0.7f + back * 1.5f + hurt * sin(sim.atClock * 25f + side) + (if (sim.fell) 2.4f + sin(sim.atClock * 16f + side * 2) * 0.5f else 0f)
             arm(side, shoulder, run * 1.5f + air * 0.8f + low * 0.3f + 0.15f, 0.12f + air * 0.45f + low * 0.5f + back * 0.6f + hurt * 0.6f, out)
         }
     }

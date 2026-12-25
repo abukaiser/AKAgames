@@ -257,6 +257,9 @@ internal class SkyRig(private val engine: Engine, private val scene: Scene, look
             .build(engine)
     }.second
 
+    /** Makes the light for [looks] now, so that no frame has to wait for it on the way. */
+    fun ready(looks: List<SceneLook>) = looks.forEach { lightFor(it) }
+
     /** Moves the sky [t] of the way from place [a] to place [b]. */
     fun set(a: SceneLook, b: SceneLook, t: Float) {
         val now = SceneLook.blend(a, b, t)

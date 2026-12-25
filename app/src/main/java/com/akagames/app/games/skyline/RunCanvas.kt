@@ -77,7 +77,7 @@ internal class RunCanvas(look: RunnerLook) : Placer {
         focal = (h / 2) / tan(Math.toRadians(RunCamera.fov((w / h).toDouble()) / 2)).toFloat()
         ex = eye.x; ey = eye.y; ez = eye.z
         cd = cos(eye.down); sd = sin(eye.down)
-        val look = RunSky.at(sim.s) { a, b, t -> night = (if (a == RunSky.Night) 1f - t else 0f) + (if (b == RunSky.Night) t else 0f); SceneLook.blend(a.look, b.look, t) }
+        val look = RunSky.at(sim.atS) { a, b, t -> night = (if (a == RunSky.Night) 1f - t else 0f) + (if (b == RunSky.Night) t else 0f); SceneLook.blend(a.look, b.look, t) }
         light(look)
 
         // The sky, down to the haze at the horizon.

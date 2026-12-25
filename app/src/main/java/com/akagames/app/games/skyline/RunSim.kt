@@ -1,5 +1,7 @@
 package com.akagames.app.games.skyline
 
+import kotlin.math.PI
+import kotlin.math.floor
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -8,7 +10,7 @@ import kotlin.math.sign
 enum class RunStatus { Ready, Running, Paused, Over }
 
 /** What just happened, for the sounds, the sparks and the buzz. */
-enum class RunEvent { Jump, Land, Slide, Swerve, Coin, Power, Stumble, Saved, Crash, Fall, Milestone }
+enum class RunEvent { Step, Jump, Land, Slide, Swerve, Coin, Power, Stumble, Saved, Crash, Fall, Milestone }
 
 /** What a run came to, for the missions. */
 data class RunTally(
@@ -82,6 +84,29 @@ class RunSim(seed: Int) {
     private var slides = 0
     private var powers = 0
     private var left = 0f
+
+    // Sideways speed, and where everything was one step ago.
+    private var vx = 0f
+    private var slip = 0f
+    private var wasS = 0f
+    private var wasX = 0f
+    private var wasZ = 0f
+
+    /**
+     * Where the runner is at the very moment of a frame, between the last two steps. Drawing uses these:
+     * a frame rarely falls just on a step, and the difference would be seen as a tremble.
+     */
+    val atS get() = wasS + (s - wasS) * part
+    val atX get() = wasX + (x - wasX) * part + slip
+    val atZ get() = wasZ + (z - wasZ) * part
+    val atClock get() = (clock - STEP + left).coerceAtLeast(0f)
+    private val part get() = (left / STEP).coerceIn(0f, 1f)
+
+    /** How fast it goes sideways, -1 to 1. */
+    val drift get() = (vx / SIDE_SPEED).coerceIn(-1f, 1f)
+
+    /** Takes the runner somewhere else at once, with nothing drawn in between. */
+    private fun placed() { wasS = s; wasX = x; wasZ = z }
     val speed get() = if (status == RunStatus.Running) RunCourse.speedAt(s) else 0f
     val tally get() = RunTally(s.toInt(), coins, jumps, slides, powers, score)
 
@@ -137,6 +162,8 @@ class RunSim(seed: Int) {
         ghost = 2.5f
         stumbleAge = 99f
         overAge = 0f
+        vx = 0f; slip = 0f
+        placed()
         status = RunStatus.Running
         return true
     }
@@ -155,6 +182,8 @@ class RunSim(seed: Int) {
     }
 
     private fun step() {
+        placed()
+        slip -= slip * SLIP_RATE * STEP
         clock += STEP
         when (status) {
             RunStatus.Running -> run()
@@ -169,7 +198,9 @@ class RunSim(seed: Int) {
     private fun run() {
         val ds = RunCourse.speedAt(s) * STEP
         val before = s.toInt() / MILESTONE
+        val foot = strideAt(s)
         s += ds
+        if (grounded && sliding <= 0f && floor(strideAt(s) / PI.toFloat() + 0.5f) > floor(foot / PI.toFloat() + 0.5f)) onEvent(RunEvent.Step)
         points += ds * (if (double > 0f) 2 else 1)
         if (s.toInt() / MILESTONE > before) onEvent(RunEvent.Milestone)
         course.extend(s + AHEAD)
@@ -181,7 +212,9 @@ class RunSim(seed: Int) {
         stumbleAge += STEP
 
         val target = RunCourse.laneX(lane)
-        x += (target - x).coerceIn(-SIDE_SPEED * STEP, SIDE_SPEED * STEP)
+        // Like a spring without a bounce: it sets off and arrives gently, but is quick on the way.
+        vx += ((target - x) * PULL * PULL - 2f * PULL * vx) * STEP
+        x += vx * STEP
         upAndDown()
         if (status == RunStatus.Running) hits()
         if (status == RunStatus.Running) pickUp()
@@ -259,7 +292,12 @@ class RunSim(seed: Int) {
         lane = back
         from = back
         // Back out of its side at once, so that it is one knock and not many.
+        val old = x
         x = RunCourse.laneX(o.lane) + (HALF + RunCourse.OBSTACLE_HALF + 0.02f) * (if (back < o.lane) -1 else 1)
+        // It is drawn sliding there, not jumping.
+        slip += old - x
+        wasX = x
+        vx = 0f
         if (stumbleAge < STUMBLE_SPAN) {
             if (shield) return saved(false)
             return end(RunEvent.Crash)
@@ -329,7 +367,13 @@ class RunSim(seed: Int) {
         const val AIR_TIME = 0.66f
         const val GRAVITY = 8f * JUMP_HEIGHT / (AIR_TIME * AIR_TIME)
         const val SLIDE_TIME = 0.62f
-        const val SIDE_SPEED = RunCourse.LANE / 0.16f
+        /** How strongly it is pulled into its lane, a second; and the most sideways speed that gives. */
+        const val PULL = 24f
+        const val SIDE_SPEED = RunCourse.LANE * PULL / 2.718f
+        private const val SLIP_RATE = 14f
+
+        /** How far through its strides the runner is at [s] metres, in radians: a foot comes down at each half turn. Longer strides the faster it goes. */
+        fun strideAt(s: Float) = s / (1.05f + RunCourse.speedAt(s) * 0.085f) * PI.toFloat()
         const val STUMBLE_SPAN = 6f
         const val MILESTONE = 500
         const val COIN_POINTS = 5

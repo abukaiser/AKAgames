@@ -119,7 +119,7 @@ internal fun RunPlay(
  * long swipe is one move; turning the finger another way without lifting it is the next.
  */
 private fun Modifier.swipes(vm: RunViewModel) = pointerInput(vm) {
-    val far = 22.dp.toPx()
+    val far = 18.dp.toPx()
     awaitEachGesture {
         val down = awaitFirstDown()
         if (vm.sim?.status == RunStatus.Ready) vm.start()
@@ -159,8 +159,8 @@ private fun Roofs(vm: RunViewModel, look: RunnerLook, hd: Boolean, onFailed: () 
         Canvas(Modifier.fillMaxSize()) {
             vm.frame.longValue
             val sim = vm.sim ?: return@Canvas
-            val dt = (sim.clock - last[0]).coerceIn(0f, 0.1f)
-            last[0] = sim.clock
+            val dt = (sim.atClock - last[0]).coerceIn(0f, 0.1f)
+            last[0] = sim.atClock
             drawIntoCanvas { drawing.draw(it.nativeCanvas, size.width, size.height, sim, dt) }
         }
     }

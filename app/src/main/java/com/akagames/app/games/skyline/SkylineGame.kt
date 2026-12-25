@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.sound.Sfx
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameHaptics
@@ -44,9 +45,9 @@ import com.akagames.app.ui.rememberGameHaptics
 import com.akagames.app.ui.rememberGamePrefs
 import com.akagames.app.ui.rememberGameSound
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.pow
 
 /** Skyline Sprint's own options, kept with its progress. */
 data class RunSettings(val sound: SoundPrefs = SoundPrefs(), val hd: Boolean = true, val buttons: Boolean = false) {
@@ -62,7 +63,7 @@ object SkylineGame {
     const val ID = "skyline"
 
     /** This game's own sounds, loaded when it is opened so that no other game waits for them. */
-    val sounds = listOf(Sfx.RunCoin, Sfx.RunJump, Sfx.RunSlide, Sfx.RunSwerve, Sfx.RunPower, Sfx.RunStumble, Sfx.RunCrash, Sfx.RunFall)
+    val sounds = listOf(Sfx.RunCoin, Sfx.RunJump, Sfx.RunSlide, Sfx.RunSwerve, Sfx.RunPower, Sfx.RunStumble, Sfx.RunCrash, Sfx.RunFall, Sfx.RunStep, Sfx.RunLand, Sfx.RunWind)
 
     val rules = listOf(
         "Run over the rooftops for as long as you can. It gets quicker and quicker.",
@@ -108,7 +109,7 @@ object SkylineGame {
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause(); vm.setActive(false) }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (hd) vm.setActive(true) }
         ImmersiveMode(running)
-        RunSounds(vm, sound, haptics)
+        RunSounds(vm, hud.status == RunStatus.Running, sound, haptics)
 
         val play = {
             vm.load()
@@ -179,33 +180,45 @@ object SkylineGame {
         }
     }
 
-    /** Coins caught one after another climb the scale. */
+    /** Feet, air and metal: no two alike, and the wind grows with the speed. */
     @Composable
-    private fun RunSounds(vm: RunViewModel, sound: GameSound, haptics: GameHaptics) {
+    private fun RunSounds(vm: RunViewModel, running: Boolean, sound: GameSound, haptics: GameHaptics) {
         DisposableEffect(vm, sound, haptics) {
-            var note = 0
-            var lastCoin = 0f
+            var n = 0
+            fun near() = NEAR[n++ % NEAR.size]
             vm.onEvent = { e ->
                 when (e) {
-                    RunEvent.Coin -> {
-                        val now = vm.sim?.clock ?: 0f
-                        note = if (now - lastCoin in 0f..0.7f) (note + 1).coerceAtMost(SCALE.lastIndex) else 0
-                        lastCoin = now
-                        sound.play(Sfx.RunCoin, 2f.pow(SCALE[note] / 12f))
-                    }
-                    RunEvent.Jump -> sound.play(Sfx.RunJump)
-                    RunEvent.Slide -> sound.play(Sfx.RunSlide)
-                    RunEvent.Swerve -> sound.play(Sfx.RunSwerve)
-                    RunEvent.Power, RunEvent.Saved -> sound.play(Sfx.RunPower, if (e == RunEvent.Saved) 0.75f else 1f)
+                    RunEvent.Step -> sound.play(Sfx.RunStep, near())
+                    RunEvent.Land -> sound.play(Sfx.RunLand, near())
+                    RunEvent.Coin -> sound.play(Sfx.RunCoin, near())
+                    RunEvent.Jump -> sound.play(Sfx.RunJump, near())
+                    RunEvent.Slide -> sound.play(Sfx.RunSlide, near())
+                    RunEvent.Swerve -> sound.play(Sfx.RunSwerve, near())
+                    RunEvent.Power -> sound.play(Sfx.RunPower)
+                    RunEvent.Saved -> { sound.play(Sfx.RunStumble); sound.play(Sfx.RunPower, 0.84f) }
                     RunEvent.Stumble -> { sound.play(Sfx.RunStumble); haptics.result() }
                     RunEvent.Crash -> { sound.play(Sfx.RunCrash); haptics.result() }
                     RunEvent.Fall -> { sound.play(Sfx.RunFall); haptics.result() }
-                    RunEvent.Land, RunEvent.Milestone -> Unit
+                    RunEvent.Milestone -> Unit
                 }
             }
             onDispose { vm.onEvent = {} }
         }
+        val stream = remember(sound) { intArrayOf(0) }
+        fun hush() { sound.stopLoop(stream[0]); stream[0] = 0 }
+        LaunchedEffect(sound, running) {
+            try {
+                while (running) {
+                    val s = vm.sim ?: break
+                    val fast = ((s.speed - RunCourse.START_SPEED) / (RunCourse.TOP_SPEED - RunCourse.START_SPEED)).coerceIn(0f, 1f)
+                    val level = 0.35f + 0.5f * fast + if (s.grounded) 0f else 0.15f
+                    if (stream[0] == 0) stream[0] = sound.loop(Sfx.RunWind, level, 1f) else sound.adjustLoop(stream[0], Sfx.RunWind, level, 0.92f + 0.3f * fast)
+                    delay(150)
+                }
+            } finally { hush() }
+        }
+        SilenceOnPause { hush() }
     }
 
-    private val SCALE = intArrayOf(0, 2, 4, 5, 7, 9, 11, 12)
+    private val NEAR = floatArrayOf(1f, 0.95f, 1.04f, 0.98f, 1.06f, 0.93f, 1.02f)
 }

@@ -44,7 +44,7 @@ class SoundPlayer(private val context: Context, private val scope: CoroutineScop
 
     private fun load(sfx: Sfx) {
         val dir = File(context.cacheDir, "sfx").apply { mkdirs() }
-        val file = File(dir, "v$VERSION-${sfx.name}.wav")
+        val file = File(dir, "v$VERSION-${sfx.name}${if (sfx.take > 1) "-${sfx.take}" else ""}.wav")
         if (!file.exists()) {
             val tmp = File(dir, "${file.name}.tmp")
             tmp.writeBytes(SfxSynth.wav(SfxSynth.render(sfx)))

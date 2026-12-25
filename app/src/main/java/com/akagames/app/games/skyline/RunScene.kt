@@ -17,12 +17,14 @@ internal enum class RunSky(val look: SceneLook) {
     companion object {
         private const val EACH = 650f
         private const val BLEND = 90f
+        /** Steps from one sky to the next: too small to see, and the sky is not painted again for every frame. */
+        private const val SHADES = 48f
 
         /** The sky at [s] metres, the one it is turning into, and how far (0 to 1) it has turned. */
         inline fun <T> at(s: Float, use: (RunSky, RunSky, Float) -> T): T {
             val k = floor(s.coerceAtLeast(0f) / EACH).toInt()
             val into = s.coerceAtLeast(0f) - k * EACH
-            return use(entries[k % 3], entries[(k + 1) % 3], ((into - EACH + BLEND) / BLEND).coerceIn(0f, 1f))
+            return use(entries[k % 3], entries[(k + 1) % 3], floor(((into - EACH + BLEND) / BLEND).coerceIn(0f, 1f) * SHADES) / SHADES)
         }
     }
 }
@@ -37,10 +39,10 @@ internal class RunCamera {
 
     fun follow(sim: RunSim, dt: Float) {
         val k = 1f - exp(-dt * 9f)
-        x += (sim.x * 0.72f - x) * k
-        lift += ((if (sim.fell) -1.2f else sim.z * 0.35f) - lift) * k
-        val shake = if (sim.stumbleAge < 0.35f || (sim.status == RunStatus.Over && sim.overAge < 0.35f)) sin(sim.clock * 70f) * 0.05f else 0f
-        y = sim.s - BACK
+        x += (sim.atX * 0.72f - x) * k
+        lift += ((if (sim.fell) -1.2f else sim.atZ * 0.35f) - lift) * k
+        val shake = if (sim.stumbleAge < 0.35f || (sim.status == RunStatus.Over && sim.overAge < 0.35f)) sin(sim.atClock * 46f) * 0.045f * (1f - (if (sim.status == RunStatus.Over) sim.overAge else sim.stumbleAge) / 0.35f) else 0f
+        y = sim.atS - BACK
         z = 3.35f + lift + shake
         down = 0.235f
     }
@@ -77,16 +79,16 @@ internal class RunScene(look: RunnerLook) {
 
     /** Everything from [from] to [to] metres. With [light], fewer far things and flat shadows, for the light drawing. */
     fun lay(sim: RunSim, dt: Float, to: Float, light: Boolean, out: Placer) {
-        val from = sim.s - 9f
-        val end = sim.s + to
+        val from = sim.atS - 9f
+        val end = sim.atS + to
         roofs(sim, from, end, out)
-        towers(sim.s, to, light, out)
+        towers(sim.atS, to, light, out)
         for (i in sim.course.obstacles.indices) {
             val o = sim.course.obstacles[i]
             if (o.s > end) break
             if (o.end < from) continue
-            val hover = if (o.kind == Hurdle.Drone) sin(sim.clock * 5f + o.s) * 0.06f else 0f
-            val at = o.at(sim.s)
+            val hover = if (o.kind == Hurdle.Drone) sin(sim.atClock * 5f + o.s) * 0.06f else 0f
+            val at = o.at(sim.atS)
             if (at < end) out.put(THINGS[o.kind.ordinal].shape, pose.clear().move(RunCourse.laneX(o.lane), at, hover))
         }
         coins(sim, end, out)
@@ -119,7 +121,7 @@ internal class RunScene(look: RunnerLook) {
             if (r.start > from) out.put(Thing.Edge.shape, pose.clear().move(0f, r.start, 0f))
             if (r.end < end) out.put(Thing.BackEdge.shape, pose.clear().move(0f, r.end, 0f))
         }
-        out.put(Thing.Street.shape, pose.clear().move(0f, sim.s, -34f))
+        out.put(Thing.Street.shape, pose.clear().move(0f, sim.atS, -34f))
     }
 
     /** Two rows of buildings on each side, some lower than the roofs and some higher. */
@@ -143,11 +145,11 @@ internal class RunScene(look: RunnerLook) {
 
     private fun coins(sim: RunSim, end: Float, out: Placer) {
         val coin = Thing.Coin.shape
-        val turn = sim.clock * 3.4f
+        val turn = sim.atClock * 3.4f
         for (i in sim.course.coins.indices) {
             val c = sim.course.coins[i]
             if (c.s > end - 30f) break
-            if (c.taken) { if (abs(c.s - sim.s) < 3f && taken.add(c)) burst(c.x, c.s, c.z, 3); continue }
+            if (c.taken) { if (abs(c.s - sim.atS) < 3f && taken.add(c)) burst(c.x, c.s, c.z, 3); continue }
             out.put(coin, pose.clear().move(c.x, c.s, c.z).spin(turn + c.s * 0.35f))
         }
         if (taken.size > 60) taken.clear()
@@ -157,10 +159,10 @@ internal class RunScene(look: RunnerLook) {
         for (i in sim.course.powers.indices) {
             val p = sim.course.powers[i]
             if (p.s > end) break
-            if (p.taken) { if (abs(p.s - sim.s) < 3f && taken.add(p)) burst(RunCourse.laneX(p.lane), p.s, 1f, 14); continue }
-            val z = 1f + sin(sim.clock * 3f) * 0.08f
-            out.put(POWERS[p.power.ordinal].shape, pose.clear().move(RunCourse.laneX(p.lane), p.s, z).spin(sin(sim.clock * 2f) * 0.6f))
-            out.put(Thing.Halo.shape, pose.clear().move(RunCourse.laneX(p.lane), p.s, z).tip(sim.clock))
+            if (p.taken) { if (abs(p.s - sim.atS) < 3f && taken.add(p)) burst(RunCourse.laneX(p.lane), p.s, 1f, 14); continue }
+            val z = 1f + sin(sim.atClock * 3f) * 0.08f
+            out.put(POWERS[p.power.ordinal].shape, pose.clear().move(RunCourse.laneX(p.lane), p.s, z).spin(sin(sim.atClock * 2f) * 0.6f))
+            out.put(Thing.Halo.shape, pose.clear().move(RunCourse.laneX(p.lane), p.s, z).tip(sim.atClock))
         }
     }
 
@@ -185,13 +187,13 @@ internal class RunScene(look: RunnerLook) {
     }
 
     private fun runner(sim: RunSim, dt: Float, light: Boolean, out: Placer) {
-        if (light && !sim.fell && sim.course.roofAt(sim.s)) out.put(Thing.Shade.shape, pose.clear().move(sim.x, sim.s, 0f))
+        if (light && !sim.fell && sim.course.roofAt(sim.atS)) out.put(Thing.Shade.shape, pose.clear().move(sim.atX, sim.atS, 0f))
         // Blinks while nothing can hurt it.
-        val hidden = sim.ghost > 0f && sim.status == RunStatus.Running && (sim.clock * 12f).toInt() % 2 == 1
+        val hidden = sim.ghost > 0f && sim.status == RunStatus.Running && (sim.atClock * 12f).toInt() % 2 == 1
         if (!hidden) body.run(sim, dt, out)
         if (sim.shield) for (k in 0 until 6) {
-            val a = sim.clock * 3f + k * 1.0472f
-            out.put(Thing.ShieldOrb.shape, pose.clear().move(sim.x + cos(a) * 0.72f, sim.s + sin(a) * 0.72f, sim.z + 0.9f + sin(a * 2f) * 0.25f))
+            val a = sim.atClock * 3f + k * 1.0472f
+            out.put(Thing.ShieldOrb.shape, pose.clear().move(sim.atX + cos(a) * 0.72f, sim.atS + sin(a) * 0.72f, sim.atZ + 0.9f + sin(a * 2f) * 0.25f))
         }
     }
 

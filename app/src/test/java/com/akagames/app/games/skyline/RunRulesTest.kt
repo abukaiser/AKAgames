@@ -98,6 +98,49 @@ class RunRulesTest {
         sim.start(); sim.go(0.1f); assertTrue(sim.s > s)
     }
 
+    @Test fun `what is drawn moves evenly on any screen`() {
+        for (rate in listOf(60f, 90f, 120f, 144f)) {
+            val sim = RunSim(3)
+            sim.start()
+            val at = ArrayList<Float>()
+            // Frames are never timed quite evenly: up to a hundredth out.
+            repeat(100) { i -> sim.advance((1f + 0.01f * (i % 3 - 1)) / rate); at += sim.atS }
+            val moves = at.zipWithNext { a, b -> b - a }.drop(3)
+            val middle = moves.average().toFloat()
+            assertTrue("$rate: ${moves.min()} to ${moves.max()}", moves.all { abs(it - middle) < middle * 0.04f })
+        }
+    }
+
+    @Test fun `a change of lane sets off and arrives gently, and is quick`() {
+        val sim = RunSim(3)
+        sim.start()
+        sim.swerve(1)
+        val x = ArrayList<Float>()
+        repeat(40) { sim.advance(1 / 60f); x += sim.atX }
+        val moves = x.zipWithNext { a, b -> b - a }
+        assertTrue("never back", moves.all { it >= -1e-4f })
+        assertTrue("no jerk: $moves", moves.zipWithNext { a, b -> abs(b - a) }.all { it < RunCourse.LANE * 0.06f })
+        assertTrue("clear of its old lane in a fifth of a second: ${x[11]}", x[11] > RunCourse.LANE * 0.9f)
+    }
+
+    @Test fun `enough of everything is made before a run`() {
+        val most = HashMap<Shape, Int>()
+        for (seed in 1..12) {
+            val sim = RunSim(seed)
+            val player = AutoRunner(sim)
+            val scene = RunScene(RunnerLook.Rafi)
+            sim.start()
+            while (sim.s < 3_000f && sim.status == RunStatus.Running) {
+                repeat(6) { player.think(); sim.advance(1 / 60f) }
+                val now = HashMap<Shape, Int>()
+                scene.lay(sim, 0.1f, RunStage.FAR, light = false, { s, _ -> now.merge(s, 1, Int::plus) })
+                now.forEach { (s, n) -> most.merge(s, n, ::maxOf) }
+            }
+        }
+        println("Skyline most: " + Thing.entries.filter { it.shape in most }.joinToString { "Thing.${it.name} to ${most[it.shape]}" })
+        for (t in Thing.entries) assertTrue("${t.name}: ${most[t.shape]}", (most[t.shape] ?: 0) <= (RunStage.STOCK[t] ?: 1) + 2)
+    }
+
     @Test fun `jumping, dropping and sliding`() {
         val sim = RunSim(1).apply { start() }
         sim.jump(); sim.go(RunSim.AIR_TIME / 2)
@@ -118,9 +161,9 @@ class RunRulesTest {
     @Test fun `three lanes and no more`() {
         val sim = RunSim(1).apply { start() }
         sim.swerve(-1); sim.swerve(-1); sim.go(0.3f)
-        assertEquals(0, sim.lane); assertEquals(-RunCourse.LANE, sim.x, 0.01f)
+        assertEquals(0, sim.lane); assertEquals(-RunCourse.LANE, sim.x, 0.05f)
         sim.swerve(1); sim.swerve(1); sim.swerve(1); sim.go(0.5f)
-        assertEquals(2, sim.lane); assertEquals(RunCourse.LANE, sim.x, 0.01f)
+        assertEquals(2, sim.lane); assertEquals(RunCourse.LANE, sim.x, 0.05f)
     }
 
     /** A run that goes straight ahead from the start until something happens. */
