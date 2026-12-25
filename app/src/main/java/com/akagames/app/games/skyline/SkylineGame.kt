@@ -210,6 +210,8 @@ object SkylineGame {
             try {
                 while (running) {
                     val s = vm.sim ?: break
+                    // Paused as the screen went off: no frame may come to say so, and the wind must not start again.
+                    if (s.status != RunStatus.Running) break
                     val fast = ((s.speed - RunCourse.START_SPEED) / (RunCourse.TOP_SPEED - RunCourse.START_SPEED)).coerceIn(0f, 1f)
                     val level = 0.35f + 0.5f * fast + if (s.grounded) 0f else 0.15f
                     if (stream[0] == 0) stream[0] = sound.loop(Sfx.RunWind, level, 1f) else sound.adjustLoop(stream[0], Sfx.RunWind, level, 0.92f + 0.3f * fast)

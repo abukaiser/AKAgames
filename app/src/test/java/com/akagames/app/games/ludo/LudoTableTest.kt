@@ -129,6 +129,29 @@ class LudoTableTest {
         assertEquals(1, LudoStats.parse(stored).played)
     }
 
+    @Test fun yourGameCountsOnceYouAreHomeWhileFriendsPlayOn() = runTest {
+        val records = FakeRecordStore()
+        var stored: String? = null
+        val t = countedTable(backgroundScope, Random(1), records, LudoStatsStore({ stored }, { stored = it }))
+        t.dice = { 1 }
+        val seats = LudoTable.computerSeats(you, 3, Random(1)).mapIndexed { i, s -> if (i == 0) s else s.copy(by = LudoBy.Away) }
+        val s = LudoState.new(LudoRules(), 3).copy(tokens = listOf(listOf(55, 56, 56, 56), listOf(3, -1, -1, -1), listOf(4, -1, -1, -1)), turn = 0, step = 9)
+        t.restore(LudoSave(s, seats, LudoLevel.Easy, 0)); runCurrent()
+        t.roll(); advanceTimeBy(5_000)
+        assertFalse("the friends play on", t.ui.value.state.isOver)
+        assertEquals(1, LudoStats.parse(stored).played)
+        assertEquals(1, records.bests["ludo"])
+    }
+
+    @Test fun aFriendWhoDroppedOutKeepsTheGameGoing() = runTest {
+        val t = table(1, computer = true, seats = 3)
+        val seats = t.ui.value.seats.mapIndexed { i, s -> if (i == 1) s.copy(connected = false) else s }
+        val s = LudoState.new(LudoRules(), 3).copy(tokens = listOf(listOf(55, 56, 56, 56), listOf(3, -1, -1, -1), listOf(4, -1, -1, -1)), turn = 0, step = 9)
+        t.restore(LudoSave(s, seats, LudoLevel.Easy, 0)); runCurrent()
+        t.roll(); advanceTimeBy(3_000)
+        assertFalse("they may be back", t.ui.value.state.isOver)
+    }
+
     @Test fun aFriendWhoTakesTooLongIsPlayedFor() = runTest {
         val t = table(6, 1)
         t.turnMillis = 1_000

@@ -78,7 +78,7 @@ object TicTacToeGame {
             result = resultFor(ui),
             onRestart = vm::restart,
             onExit = onExit,
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
             hint = turnText(ui),
             stats = {
                 StatChip("X", if (ui.mode == TicTacToeMode.VsComputer) "You" else "Player 1", accent)

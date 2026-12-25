@@ -246,10 +246,11 @@ class SpadesFriendsViewModel(
     private fun join(address: String, port: Int, name: String, clientId: String) {
         discovery?.stopBrowsing()
         joinJob?.cancel()
+        // Back at the same table, the game that ended there has been counted.
+        if (target != address to port) counted = false
         target = address to port
         myName = name.trim().ifEmpty { "Friend" }
         this.clientId = clientId
-        counted = false
         lastTable = null
         _state.value = FriendsUi(step = FriendsStep.Connecting)
         joinJob = viewModelScope.launch { connect(first = true) }
@@ -345,6 +346,8 @@ class SpadesFriendsViewModel(
     /** Adds a win to the game records once, when the game ends with this phone's team ahead. */
     private fun countWin() {
         val t = _state.value.table ?: return
+        // A game going on is a new one: after a rematch, too.
+        if (t.game.phase != SpadesPhase.GameOver) counted = false
         if (counted || t.game.phase != SpadesPhase.GameOver) return
         counted = true
         if (t.game.winner != 0) return

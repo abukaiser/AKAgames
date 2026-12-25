@@ -62,6 +62,7 @@ class RunSim(seed: Int) {
     var overAge = 0f
         private set
     var fell = false
+    private var fellAt = 0f
         private set
     var continued = false
         private set
@@ -155,7 +156,8 @@ class RunSim(seed: Int) {
     fun carryOn(): Boolean {
         if (status != RunStatus.Over || continued) return false
         continued = true
-        if (fell) course.roofs.firstOrNull { it.start > s - 1f }?.let { s = it.start + 1.5f }
+        // The next roof after the edge: the runner drifts on while falling, maybe past where it begins.
+        if (fell) course.roofs.firstOrNull { it.start > fellAt - 1f }?.let { s = it.start + 1.5f }
         fell = false
         z = 0f; vz = 0f; grounded = true; sliding = 0f
         lane = nearestLane(); from = lane; x = RunCourse.laneX(lane)
@@ -227,7 +229,7 @@ class RunSim(seed: Int) {
                 // Off the end of the roof: a jump asked for just now still counts.
                 if (wantJump > 0f) return leap()
                 if (shield || ghost > 0f) return saved(true)
-                fell = true
+                fell = true; fellAt = s
                 vz = -1f
                 return end(RunEvent.Fall)
             }
@@ -247,7 +249,7 @@ class RunSim(seed: Int) {
                     onEvent(RunEvent.Land)
                 } else if (z < -0.35f) {
                     if (shield || ghost > 0f) return saved(true)
-                    fell = true
+                    fell = true; fellAt = s
                     end(RunEvent.Fall)
                 }
             }

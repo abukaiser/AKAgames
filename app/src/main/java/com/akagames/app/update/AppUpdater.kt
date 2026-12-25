@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -148,6 +150,8 @@ class AppUpdater(private val context: Context) {
         partial.delete()
         if (asset.sizeBytes > UpdateLogic.MAX_APK_BYTES) throw UpdateException(UpdateException.Reason.INCOMPLETE)
         val conn = open(asset.url, 30_000)
+        // A read waiting on a lost connection doesn't notice a Cancel: closing the connection wakes it.
+        val closer = launch { try { awaitCancellation() } finally { conn.disconnect() } }
         try {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) throw UpdateException(UpdateException.Reason.SERVER, conn.responseCode)
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: asset.sizeBytes
@@ -191,8 +195,10 @@ class AppUpdater(private val context: Context) {
             target
         } catch (e: Throwable) {
             partial.delete()
+            currentCoroutineContext().ensureActive()
             throw e
         } finally {
+            closer.cancel()
             conn.disconnect()
         }
     }

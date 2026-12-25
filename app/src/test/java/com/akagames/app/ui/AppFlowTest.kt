@@ -618,6 +618,28 @@ class AppFlowTest {
         compose.waitForTag("game_library")
     }
 
+    @Test fun aRoundIsKeptWhileTheAppIsOutOfSight() {
+        fun saved() = runBlocking { container.gamePrefs.prefs("numberslide").first() }["save"]
+        compose.openGameFromLibrary("numberslide", grid = true)
+        val movable = (1..8).first { compose.onNodeWithTag("slide_tile_$it").description().endsWith("can move") }
+        compose.onNodeWithTag("slide_tile_$movable").performClick()
+        compose.waitForIdle()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        compose.waitUntil(5_000) { saved() != null }
+        // Back again it simply goes on, turned round as well.
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithTag("continue_saved_game").assertDoesNotExist()
+        scenario.recreate()
+        compose.waitForTag("slide_tile_$movable")
+        compose.onNodeWithTag("continue_saved_game").assertDoesNotExist()
+        // Left without saving, nothing of it stays behind.
+        compose.onNodeWithContentDescription("Back to games").performClick()
+        compose.onNodeWithText("Don't save").performClick()
+        compose.waitForTag("game_library")
+        compose.waitUntil(5_000) { compose.waitForIdle(); saved() == null }
+    }
+
     @Test fun savedGameIsOfferedOnceAndNewGameStartsAfresh() {
         compose.openGameFromLibrary("numberslide", grid = true)
         fun tiles() = (1..8).map { compose.onNodeWithTag("slide_tile_$it").description() }

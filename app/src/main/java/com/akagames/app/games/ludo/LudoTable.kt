@@ -254,7 +254,8 @@ class LudoTable(
     private suspend fun play() {
         while (!state.isOver) {
             _ui.first { !it.paused }
-            if (_ui.value.seats.withIndex().none { (i, s) -> s.by != LudoBy.Computer && i !in state.finished }) {
+            // A friend whose phone has dropped out may be back at any moment: the computer only fills in.
+            if (_ui.value.seats.withIndex().none { (i, s) -> (s.by != LudoBy.Computer || !s.connected) && i !in state.finished }) {
                 // Only computers are left: no need to watch them out.
                 _ui.update { it.copy(state = it.state.finishNow()) }
                 link?.onEnded()

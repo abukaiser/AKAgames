@@ -52,6 +52,7 @@ internal class RacerRideStage(
     private val viewNow: () -> RacerView,
     private val car: RacerCar,
 ) : RoadStage(context) {
+    override val still: Any? get() = if (stateNow()?.status == RacerStatus.Paused) viewNow() else null
     override val sceneries = listOf(Scenery.Countryside, Scenery.Desert, Scenery.Snow, Scenery.CityDusk)
     override fun sceneryAt(s: Float) = sceneryOf(RoadScene.at(ruleKm(s)))
     override fun nextChange(s: Float): Float {

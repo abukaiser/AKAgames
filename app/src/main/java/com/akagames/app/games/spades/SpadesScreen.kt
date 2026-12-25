@@ -258,7 +258,7 @@ object SpadesGame {
             onExit = onExit,
             fullBleed = true,
             topBar = { controls -> SideEffect { controlsRef = controls } },
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
         ) { _ ->
             val controls = controlsRef
             // Text on the table follows the system font size up to 1.3×, so a large font can't push
@@ -307,7 +307,7 @@ object SpadesGame {
                 onStats = { sheet = Sheet.Stats },
                 onHelp = { sheet = null; controlsRef?.showHelp?.invoke() },
                 onNewGame = { sheet = null; controlsRef?.requestRestart?.invoke() },
-                onLobby = { sheet = null; vm.toLobby() },
+                onLobby = { sheet = null; controlsRef?.requestEnd?.invoke { vm.toLobby() } },
                 onLeave = { sheet = null; controlsRef?.requestLeave?.invoke() },
                 onDismiss = { sheet = null },
             )

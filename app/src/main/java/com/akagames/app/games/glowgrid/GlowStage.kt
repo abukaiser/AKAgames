@@ -320,10 +320,12 @@ internal fun GlowStage(
             Box(
                 Modifier.fillMaxSize().graphicsLayer {}.drawBehind {
                     val piece = game.tray.getOrNull(hand.slot) ?: return@drawBehind
+                    // The level may have just been won by this very piece, and its tray put away.
+                    val slot = layout.slots.getOrNull(hand.slot) ?: return@drawBehind
                     val up = lift.value
                     val small = layout.trayCell(piece.outline)
                     val held = Offset(hand.finger.x, hand.finger.y - above - piece.outline.height * layout.cell / 2)
-                    piece(piece, sprites, lerp(layout.slots[hand.slot].center, held, up), small + (layout.cell - small) * up, 1f)
+                    piece(piece, sprites, lerp(slot.center, held, up), small + (layout.cell - small) * up, 1f)
                 },
             )
             Labels(game, layout, hand.chosen) { slot -> hand.chosen = if (hand.chosen == slot) -1 else slot }

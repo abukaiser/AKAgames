@@ -75,7 +75,7 @@ object MemoryMatchGame {
             } else null,
             onRestart = vm::restart,
             onExit = onExit,
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
             hint = if (game.isComplete) null else "Tap two cards to find a matching pair.",
             stats = {
                 StatChip("Moves", game.moves.toString(), accent)

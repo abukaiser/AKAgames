@@ -183,7 +183,7 @@ internal fun SpadesFriendsScreen(
         FriendsSheet.Menu -> GameSettingsDialog(onDismiss = { sheet = null }, title = "Menu") {
             SettingLinkRow("Settings", { sheet = FriendsSheet.Settings })
             SettingLinkRow("How to play", { sheet = null; controlsRef?.showHelp?.invoke() })
-            if (ui.isHost) SettingLinkRow("Back to the lobby", { sheet = null; vm.toLobby() })
+            if (ui.isHost) SettingLinkRow("Back to the lobby", { sheet = null; controlsRef?.requestEnd?.invoke { vm.toLobby() } })
             SettingLinkRow(if (ui.isHost) "Close the table" else "Leave the table", { sheet = null; controlsRef?.requestLeave?.invoke() ?: vm.close() })
         }
         FriendsSheet.Settings -> onSettingsDialog { sheet = null }

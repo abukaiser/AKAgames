@@ -101,7 +101,7 @@ class CarromFlowTest {
     private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun prefs() = runBlocking { container.gamePrefs.prefs("carrom").first() }
     private fun turn() = compose.onNodeWithTag("carrom_turn").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.joinToString()
-    private fun tap(tag: String) { compose.onNodeWithTag(tag).performScrollTo().performClick(); compose.waitForIdle() }
+    private fun tap(tag: String) { compose.waitForTag(tag); compose.onNodeWithTag(tag).performScrollTo().performClick(); compose.waitForIdle() }
     private fun until(what: String, seconds: Int = 40, done: () -> Boolean) {
         repeat(seconds * 10) { if (done()) return; compose.advance(100, 50); compose.mainClock.advanceTimeBy(100) }
         throw AssertionError("waited in vain: $what; ${if (shown("carrom_turn")) turn() else ""}")

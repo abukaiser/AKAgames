@@ -68,7 +68,7 @@ object LudoGame {
     fun Screen(onExit: () -> Unit) {
         val container = appContainer()
         val context = LocalContext.current.applicationContext
-        val vm = gameViewModel { LudoViewModel(it.records, LudoStatsStore.of(it.gamePrefs), it.random) }
+        val vm = gameViewModel { LudoViewModel(it.records, LudoStatsStore.of(it.gamePrefs), it.random) { container.background.launch { SavedGame.clear(container.gamePrefs, ID) } } }
         val friendsVm = gameViewModel { LudoFriendsViewModel(it.records, LudoStatsStore.of(it.gamePrefs), it.random, LanDiscovery(context, LUDO_SERVICE)) }
         val ui by vm.table.ui.collectAsStateWithLifecycle()
         val definition = GameRegistry.find(ID)!!

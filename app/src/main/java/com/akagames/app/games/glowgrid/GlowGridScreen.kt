@@ -136,7 +136,7 @@ object GlowGridGame {
                 }
                 onExit()
             },
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
             actions = {
                 IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }
             },

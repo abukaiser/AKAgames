@@ -271,6 +271,8 @@ internal abstract class ShapeStage(context: Context, private val first: SceneLoo
 
 /** A run over the roofs in full 3D. */
 internal class RunStage(context: Context, private val simNow: () -> RunSim?, look: RunnerLook) : ShapeStage(context, RunSky.Morning.look, null) {
+    override val still: Any? get() = simNow()?.takeIf { it.status == RunStatus.Paused || it.status == RunStatus.Over && it.overAge > RunViewModel.SETTLED }?.let { it to it.status }
+
     private val layout = RunScene(look)
     private val eye = RunCamera()
     private val m = FloatArray(16)

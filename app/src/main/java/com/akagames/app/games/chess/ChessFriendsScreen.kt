@@ -90,7 +90,7 @@ internal fun ChessFriendsScreen(
     var leaving by rememberSaveable { mutableStateOf(false) }
     var resigning by rememberSaveable { mutableStateOf(false) }
     val exit = { vm.back(); onExit() }
-    val join: (FoundTable) -> Unit = { vm.join(it, you.name, you.avatar, settings.clientId) }
+    val join: (FoundTable) -> Unit = { vm.join(it, settings.name, you.avatar, settings.clientId) }
 
     when (ui.step) {
         ChessFriendsStep.Menu -> {
@@ -104,7 +104,7 @@ internal fun ChessFriendsScreen(
                 CarromPanel {
                     PanelTitle("Open a room")
                     TimeChoice(settings.time, onSave)
-                    GoldButton("Create room", { vm.host(you.name, you.avatar, settings.time) }, Modifier.fillMaxWidth().testTag("chess_host"))
+                    GoldButton("Create room", { vm.host(settings.name, you.avatar, settings.time) }, Modifier.fillMaxWidth().testTag("chess_host"))
                 }
                 CarromPanel {
                     PanelTitle("Join a room")
@@ -118,7 +118,7 @@ internal fun ChessFriendsScreen(
         }
         ChessFriendsStep.Joining -> {
             BackHandler(onBack = vm::back)
-            JoinPage(ui, vm::back, join) { vm.join(it, you.name, you.avatar, settings.clientId) }
+            JoinPage(ui, vm::back, join) { vm.join(it, settings.name, you.avatar, settings.clientId) }
         }
         ChessFriendsStep.Connecting -> {
             BackHandler(onBack = vm::back)

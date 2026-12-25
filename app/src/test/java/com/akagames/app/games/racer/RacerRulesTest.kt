@@ -224,6 +224,23 @@ class RacerRulesTest {
         assertTrue(RacerRules.pairChance(1000f) <= 0.35f)
     }
 
+    @Test fun `a vehicle you hit is no close pass`() {
+        val s = quiet().copy(speed = 150f)
+        val gapX = (RacerRules.PLAYER_WIDTH + VehicleKind.Car.width) / 2 + 1.5f
+        val hit = Vehicle(1, VehicleKind.Car, 1, s.playerX - gapX, s.playerY + RacerRules.PLAYER_LENGTH - 0.5f, 60f, false, 0, hit = true)
+        val t = RacerRules.step(s.copy(vehicles = listOf(hit)), Random(1))
+        assertEquals(0, t.closePasses)
+        assertTrue(t.vehicles.single().passed)
+    }
+
+    @Test fun `with both arrows held, letting one go steers the other way`() {
+        val arrows = HeldArrows()
+        assertEquals(-1f, arrows.press(-1f, true), 0f)
+        assertEquals(0f, arrows.press(1f, true), 0f)
+        assertEquals(1f, arrows.press(-1f, false), 0f)
+        assertEquals(0f, arrows.press(1f, false), 0f)
+    }
+
     @Test fun `close passes score a bonus that builds into a combo`() {
         val s = quiet().copy(speed = 150f)
         // A car just beside the player, about to drop behind it.

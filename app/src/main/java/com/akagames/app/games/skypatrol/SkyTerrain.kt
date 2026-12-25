@@ -6,6 +6,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -457,7 +461,11 @@ object SkyTerrain {
  * Keeps the strips of ground drawn so far as pictures, so each is drawn once and then only moved.
  * A new round (a new seed), a new scene or a new size starts afresh.
  */
-class TerrainCache(private val keep: Int = 9) {
+class TerrainCache(
+    private val keep: Int = 9,
+    /** Where the next strip is painted before it is needed (away from the main thread); null to paint each as it comes. */
+    private val ahead: CoroutineScope? = null,
+) {
     private val strips = LinkedHashMap<Int, ImageBitmap>()
     private var key: Triple<SkyScene, Int, Int>? = null
 
@@ -465,6 +473,7 @@ class TerrainCache(private val keep: Int = 9) {
         val wanted = Triple(scene, seed, (k * 100).toInt())
         if (wanted != key) {
             strips.clear()
+            preparing = null
             key = wanted
         }
         strips[index]?.let {
@@ -473,14 +482,36 @@ class TerrainCache(private val keep: Int = 9) {
             strips[index] = it
             return it
         }
+        return paint(scene, seed, index, k).also { add(index, it) }
+    }
+
+    /** Has strip [index] painted in the background, so that the frame that first shows it is not held up. */
+    fun prepare(scene: SkyScene, seed: Int, index: Int, k: Float) {
+        val scope = ahead ?: return
+        if (index in strips || preparing == index) return
+        preparing = index
+        val wanted = key
+        scope.launch {
+            val image = withContext(Dispatchers.Default) { paint(scene, seed, index, k) }
+            if (preparing == index) preparing = null
+            if (key == wanted && index !in strips) add(index, image)
+        }
+    }
+
+    private var preparing: Int? = null
+
+    private fun add(index: Int, image: ImageBitmap) {
+        strips[index] = image
+        while (strips.size > keep) strips.remove(strips.keys.first())
+    }
+
+    private fun paint(scene: SkyScene, seed: Int, index: Int, k: Float): ImageBitmap {
         val w = (SkyRules.WIDTH * k).toInt().coerceAtLeast(1)
         val h = (SkyTerrain.CHUNK * k).toInt().coerceAtLeast(1)
         val image = ImageBitmap(w, h)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(w.toFloat(), h.toFloat())) {
             with(SkyTerrain) { drawChunk(scene, seed, index * SkyTerrain.CHUNK, k) }
         }
-        strips[index] = image
-        while (strips.size > keep) strips.remove(strips.keys.first())
         return image
     }
 }
@@ -505,6 +536,7 @@ fun DrawScope.drawTerrain(scene: SkyScene, seed: Int, time: Float, height: Float
         // One pixel of overlap hides any seam.
         drawImage(image, dstOffset = IntOffset(0, kotlin.math.round(top).toInt()), dstSize = IntSize(px, (SkyTerrain.CHUNK * k).toInt() + 1))
     }
+    cache.prepare(scene, seed, last + 1, k)
 }
 
 /**

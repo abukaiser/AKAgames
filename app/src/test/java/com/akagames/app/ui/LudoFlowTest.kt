@@ -86,6 +86,7 @@ class LudoFlowTest {
     private val middle = arrayOf(listOf(14, 30, 52, -1), listOf(5, 5, 21, -1), listOf(8, 56, -1, -1), listOf(-1, 12, 33, 56))
 
     private fun tap(tag: String) {
+        compose.waitForTag(tag)
         runCatching { compose.onNodeWithTag(tag).performScrollTo() }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()

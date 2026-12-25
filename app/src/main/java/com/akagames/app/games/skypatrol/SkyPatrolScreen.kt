@@ -482,7 +482,8 @@ internal fun Sky(
 ) {
     val scene = SkyScene.forLevel(game.level)
     val sprites = rememberSkySprites()
-    val terrain = remember { TerrainCache() }
+    val scope = rememberCoroutineScope()
+    val terrain = remember { TerrainCache(ahead = scope) }
     val reduceMotion = LocalReducedMotion.current
     // A new level opens with a bright flash as the scenery changes.
     val flash = remember { Animatable(0f) }

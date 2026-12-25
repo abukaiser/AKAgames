@@ -61,6 +61,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -190,10 +192,12 @@ object HighwayDashGame {
     @Composable
     internal fun HighwayRun(onExit: () -> Unit) {
         val vm = gameViewModel { RacerViewModel(it.records, it.random) }
-        val ui by vm.state.collectAsStateWithLifecycle()
+        // Changes every frame: only the road, the dials and the sounds may read it.
+        val live = vm.state.collectAsStateWithLifecycle()
+        val game by remember(live) { derivedStateOf { live.value.game.stand() } }
+        val newBest by remember(live) { derivedStateOf { live.value.newBest } }
         val definition = GameRegistry.find(ID)!!
         val accent = definition.accent.resolve(LocalDarkTheme.current)
-        val game = ui.game
         val best by rememberBest(recordId(game.mode))
         val bestShown = maxOf(best ?: 0, if (game.isOver) game.score else 0)
 
@@ -213,9 +217,11 @@ object HighwayDashGame {
         val tiltAvailable = rememberHasTiltSensor()
         val tilt = settings.controls == RacerControls.Tilt && tiltAvailable
         PhoneTilt(active = tilt && game.status == RacerStatus.Running && !showSettings, speed = settings.tiltSpeed, onSteer = vm::steering)
-        RacerSoundEffects(game, sound, haptics)
-        EngineSound(game, sound, settings.car)
+        RacerSoundEffects(live, sound, haptics)
+        EngineSound(live, sound, settings.car)
 
+        // Leaving ends the run: left alone it would drive on unseen, or be waiting here the next time.
+        val leave = { vm.restart(); onExit() }
         var controlsRef by remember { mutableStateOf<GameControls?>(null) }
         val running = game.status == RacerStatus.Running || game.status == RacerStatus.Paused
 
@@ -226,7 +232,7 @@ object HighwayDashGame {
             roundActive = running,
             result = null,
             onRestart = vm::restart,
-            onExit = onExit,
+            onExit = leave,
             onInterrupt = vm::pause,
             fullBleed = true,
             edgeToEdge = true,
@@ -237,12 +243,13 @@ object HighwayDashGame {
             CompositionLocalProvider(LocalHorn provides rememberHorn(sound, { settings.car.horn() }) { vm.honk() }) {
                 Stage(
                     game = game,
-                    drawn = ui.drawn,
+                    state = live,
                     live = { vm.state.value.drawn },
                     settings = settings,
+                    settled = prefs != null,
                     accent = accent,
                     best = bestShown,
-                    newBest = ui.newBest,
+                    newBest = newBest,
                     tilt = tilt,
                     onSteer = vm::steer,
                     onSteering = vm::steering,
@@ -256,7 +263,7 @@ object HighwayDashGame {
                     onHelp = { controls?.showHelp?.invoke() },
                     onSettings = { vm.pause(); showSettings = true },
                     onCamera = { save(RacerSettings.VIEW, (if (settings.view == RacerView.Cockpit) RacerView.Chase else RacerView.Cockpit).name) },
-                    onExit = onExit,
+                    onExit = leave,
                 )
             }
         }
@@ -293,7 +300,8 @@ internal fun racerSounds(before: RacerState, after: RacerState): List<Sfx> = bui
 }
 
 @Composable
-private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameHaptics) {
+private fun RacerSoundEffects(live: State<RacerUiState>, sound: GameSound, haptics: GameHaptics) {
+    val game = live.value.game
     val last = remember { arrayOfNulls<RacerState>(1) }
     SideEffect {
         val before = last[0]
@@ -311,15 +319,17 @@ private fun RacerSoundEffects(game: RacerState, sound: GameSound, haptics: GameH
  * live sound can't play, a loop whose pitch follows the revs.
  */
 @Composable
-private fun EngineSound(game: RacerState, sound: GameSound, car: RacerCar) {
+private fun EngineSound(state: State<RacerUiState>, sound: GameSound, car: RacerCar) {
+    val stand by remember(state) { derivedStateOf { state.value.game.stand() } }
     val live = liveCarEngine(
         car.engine(),
         topKmh = RacerRules.BOOST_MAX,
-        running = game.status == RacerStatus.Running,
-        idling = game.status == RacerStatus.Ready,
+        running = stand.status == RacerStatus.Running,
+        idling = stand.status == RacerStatus.Ready,
         sound = sound,
-    ) { Pedals(game.speed, throttle = !game.braking, brake = game.braking) }
+    ) { state.value.game.let { Pedals(it.speed, throttle = !it.braking, brake = it.braking) } }
     if (live) return
+    val game = state.value.game
     val stream = remember { intArrayOf(0) }
     SilenceOnPause {
         sound.stopLoop(stream[0])
@@ -370,12 +380,15 @@ private class CameraFollow { var lat = Float.NaN }
 
 @Composable
 private fun Stage(
+    /** How the run stands: see [RacerState.stand]. */
     game: RacerState,
-    /** What to draw this frame: [game], a little way back towards the step before (see [RacerRules.between]). */
-    drawn: RacerState,
-    /** The same, read when the 3D view draws a frame, without waiting for the screen to be redrawn. */
+    /** The run at this frame. Read only while drawing and by the dials. */
+    state: State<RacerUiState>,
+    /** What to draw: the run a little way back towards the step before (see [RacerRules.between]), read when the 3D view draws a frame, without waiting for the screen to be redrawn. */
     live: () -> RacerState,
     settings: RacerSettings,
+    /** The settings have been read: before that, the 3D view would be built for the wrong car. */
+    settled: Boolean,
     accent: Color,
     best: Int,
     newBest: Boolean,
@@ -394,15 +407,6 @@ private fun Stage(
     onCamera: () -> Unit,
     onExit: () -> Unit,
 ) {
-    val description = "Highway Dash. Score ${game.score}, ${game.speed.toInt()} kilometres an hour, ${formatKm(game.kilometres)}, " +
-        "lane ${RacerRules.laneOf(game.playerX) + 1} of ${RacerRules.LANES}, ${game.vehicles.size} vehicles ahead, " +
-        "${plural(game.lives.coerceAtLeast(0), "life", "lives")} left, " +
-        "${settings.view.label.lowercase()} view." + when (game.status) {
-            RacerStatus.Ready -> " Press Start to begin."
-            RacerStatus.Paused -> " Paused."
-            RacerStatus.Crashed -> " Crashed."
-            else -> ""
-        }
     val steer by rememberUpdatedState(onSteer)
     val follow = remember { CameraFollow() }
     // 3D unless it is turned off, cannot start here, or has failed during this drive.
@@ -412,14 +416,16 @@ private fun Stage(
         val roadModifier = Modifier
             .fillMaxSize()
             .testTag("racer_road")
-            .semantics { contentDescription = description }
+            .semantics { contentDescription = describe(state.value.game, settings.view) }
             .pointerInput(Unit) {
                 detectDragGestures { change, amount ->
                     change.consume()
                     steer(amount.x / (size.width / RacerRules.WIDTH))
                 }
             }
-        if (hd) RacerRoad3D(drawn, live, settings.view, settings.car, onFailed = { hdFailed = true }, modifier = roadModifier) else Canvas(roadModifier) {
+        if (!settled) Box(roadModifier) else if (hd) RacerRoad3D({ state.value.drawn }, live, settings.view, settings.car, onFailed = { hdFailed = true }, modifier = roadModifier) else Canvas(roadModifier) {
+            // Read here, while drawing: a new frame draws the road again and nothing else.
+            val drawn = state.value.drawn
             val playerLat = (drawn.playerX - RacerRules.CENTER_LINE) * LAT
             if (follow.lat.isNaN() || drawn.status == RacerStatus.Ready) follow.lat = playerLat
             follow.lat += (playerLat * 0.85f - follow.lat) * 0.12f
@@ -439,7 +445,7 @@ private fun Stage(
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
-                Hud(game, settings.view, accent, best, onBack, onPause, onAskRestart, onHelp, onSettings, onCamera)
+                Hud(state, settings.view, accent, best, onBack, onPause, onAskRestart, onHelp, onSettings, onCamera)
             }
 
             if (game.status == RacerStatus.Running || game.status == RacerStatus.Paused) {
@@ -453,12 +459,24 @@ private fun Stage(
 
             when (game.status) {
                 RacerStatus.Ready, RacerStatus.Paused -> StartPanel(game, tilt, accent, onStart, Modifier.align(Alignment.Center))
-                RacerStatus.Crashed -> if (game.crashAge >= 0.8f) CrashPanel(game, newBest, accent, onRestart, onExit, Modifier.align(Alignment.Center))
+                RacerStatus.Crashed -> if (game.crashAge >= RacerState.CRASH_PANEL) CrashPanel(game, newBest, accent, onRestart, onExit, Modifier.align(Alignment.Center))
                 else -> Unit
             }
         }
     }
 }
+
+/** The road in words, for a screen reader. */
+private fun describe(game: RacerState, view: RacerView): String =
+    "Highway Dash. Score ${game.score}, ${game.speed.toInt()} kilometres an hour, ${formatKm(game.kilometres)}, " +
+        "lane ${RacerRules.laneOf(game.playerX) + 1} of ${RacerRules.LANES}, ${game.vehicles.size} vehicles ahead, " +
+        "${plural(game.lives.coerceAtLeast(0), "life", "lives")} left, " +
+        "${view.label.lowercase()} view." + when (game.status) {
+            RacerStatus.Ready -> " Press Start to begin."
+            RacerStatus.Paused -> " Paused."
+            RacerStatus.Crashed -> " Crashed."
+            else -> ""
+        }
 
 internal val Glass = Color(0xB3101620)
 internal val GlassEdge = Color.White.copy(alpha = 0.14f)
@@ -477,7 +495,7 @@ internal fun GlassIcon(description: String, onClick: () -> Unit, content: @Compo
 
 @Composable
 private fun BoxScope.Hud(
-    game: RacerState,
+    state: State<RacerUiState>,
     view: RacerView,
     accent: Color,
     best: Int,
@@ -488,6 +506,7 @@ private fun BoxScope.Hud(
     onSettings: () -> Unit,
     onCamera: () -> Unit,
 ) {
+    val game by remember(state) { derivedStateOf { state.value.game.dials() } }
     val look = darkLook()
     // Left: back, pause, restart, help, and the score under them.
     Column(Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 4.dp)) {
@@ -612,10 +631,23 @@ internal fun HudValue(label: String, value: String, color: Color) {
     }
 }
 
+/** The steering arrows held down now: with one let go, the other still steers. */
+internal class HeldArrows {
+    private var left = false
+    private var right = false
+
+    /** The arrow on side [dir] is pressed or let go; returns where to steer, -1 left to 1 right. */
+    fun press(dir: Float, on: Boolean): Float {
+        if (dir < 0f) left = on else right = on
+        return (if (right) 1f else 0f) - (if (left) 1f else 0f)
+    }
+}
+
 /** Two round buttons on the left: hold one to steer that way. */
 @Composable
 private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
     val steering by rememberUpdatedState(onSteering)
+    val arrows = remember { HeldArrows() }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         for (dir in listOf(-1f, 1f)) {
             var down by remember { mutableStateOf(false) }
@@ -631,7 +663,7 @@ private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
                     .pointerInput(dir) {
                         holdToPress { held ->
                             down = held
-                            steering(if (held) dir else 0f)
+                            steering(arrows.press(dir, held))
                         }
                     },
                 contentAlignment = Alignment.Center,

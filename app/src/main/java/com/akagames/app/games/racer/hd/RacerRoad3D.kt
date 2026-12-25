@@ -24,7 +24,8 @@ import com.akagames.app.games.racer.drawSpeedStreaks
  */
 @Composable
 internal fun RacerRoad3D(
-    game: RacerState,
+    /** What to draw over the road, read while drawing. */
+    drawn: () -> RacerState,
     /** The game as it is right now, read by the 3D view on each of its frames. */
     live: () -> RacerState,
     view: RacerView,
@@ -42,6 +43,7 @@ internal fun RacerRoad3D(
             modifier = Modifier.fillMaxSize(),
         )
         Canvas(Modifier.fillMaxSize()) {
+            val game = drawn()
             val frame = buildFrame(game, view, car, size.width, size.height, 0f)
             drawSpeedStreaks(frame)
             if (game.isOver) {

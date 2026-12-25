@@ -212,6 +212,14 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     /** Views drawn over the main one this frame, each in its own part of the screen (mirrors, say). */
     protected open val overlays: List<View> get() = emptyList()
 
+    /**
+     * What a scene that is standing still shows (paused, say), or null while anything in it moves.
+     * Once drawn it is left on the screen as it is, until this changes.
+     */
+    protected open val still: Any? get() = null
+    private var stillAs: Any? = null
+    private var stillFrames = 0
+
     /** Called when the drawing area changes size. */
     protected open fun resized(width: Int, height: Int) = Unit
 
@@ -272,6 +280,12 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
                 // Loading can take a while on a slow phone: the wait for a frame starts now.
                 waitingSince = SystemClock.uptimeMillis()
             }
+            val now = still
+            if (now != stillAs) {
+                stillAs = now
+                stillFrames = 0
+            }
+            if (now != null && stillFrames >= STILL_FRAMES) return
             update(frameTimeNanos)
             if (!renderer.beginFrame(sc, frameTimeNanos)) {
                 skipped++
@@ -279,6 +293,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
                 renderer.render(view)
                 for (v in overlays) renderer.render(v)
                 frames++
+                stillFrames++
                 waitingSince = 0L
                 if (frames == FIRST_LOOK || frames == SECOND_LOOK) lookForBlack()
                 renderer.endFrame()
@@ -323,6 +338,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         swapChain?.let { engine.destroySwapChain(it) }
         swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags or SwapChainFlags.CONFIG_READABLE)
         surfaceView?.display?.let { displayHelper.attach(renderer, it) }
+        stillFrames = 0
     }
 
     override fun onDetachedFromSurface() {
@@ -335,6 +351,7 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     }
 
     override fun onResized(width: Int, height: Int) {
+        stillFrames = 0
         this.width = width.coerceAtLeast(1)
         this.height = height.coerceAtLeast(1)
         view.viewport = Viewport(0, 0, this.width, this.height)
@@ -401,6 +418,9 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
         /** The frames read back to check the picture is not black: about one and ten seconds in. */
         private const val FIRST_LOOK = 60
         private const val SECOND_LOOK = 600
+
+        /** Frames drawn of a scene standing still before it is left alone: a second or so, for what settles or is still being loaded. */
+        private const val STILL_FRAMES = 90
 
         /** How long to wait for the first frame before showing the classic drawing instead. */
         private const val NO_FRAME_MS = 4_000L

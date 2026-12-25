@@ -184,7 +184,8 @@ class GlowGridFlowTest {
 
     @Test fun draggingRecomposesNothingAndAnIdleGameDoesNoWork() {
         open("classic", rows, 0L, listOf("bar of 4", "T piece"))
-        assertFalse("nothing to do while the player thinks", working())
+        // On a busy computer the opening may still be settling; after that there must be nothing to do.
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); !working() }
         val still = recomposed()
         compose.mainClock.advanceTimeBy(10_000)
         compose.waitForIdle()

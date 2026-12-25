@@ -73,7 +73,7 @@ object NumberSlideGame {
             } else null,
             onRestart = vm::restart,
             onExit = onExit,
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
             hint = if (game.isSolved) null else "Tap a tile next to the gap to slide it.",
             stats = {
                 StatChip("Moves", game.moves.toString(), accent)

@@ -192,6 +192,8 @@ class CitySim(val mission: Mission, val spec: CarSpec, seed: Int = 1) {
     }
 
     fun step(dt: Float) {
+        // Paused, the lights and the traffic wait as well.
+        if (status == CityStatus.Paused) return
         // Traffic keeps moving behind the result panel and the start card, so the town feels alive.
         clock += dt
         stepTraffic(dt)

@@ -198,6 +198,17 @@ class RunRulesTest {
         assertTrue(sim.course.roofAt(sim.s)); assertEquals(0f, sim.z, 0f)
     }
 
+    @Test fun `however long the fall, no roof is skipped`() {
+        val sim = RunSim(5).apply { start() }
+        val player = AutoRunner(sim)
+        while (sim.s < sim.course.roofs[0].end - 3f) { player.think(); sim.advance(1 / 60f) }
+        while (sim.status == RunStatus.Running) sim.go(0.02f)
+        val next = sim.course.roofs.first { it.start > sim.s - 1f }
+        repeat(20) { sim.go(0.1f) }
+        assertTrue(sim.carryOn())
+        assertTrue("on the very next roof", sim.s >= next.start && sim.s <= next.end)
+    }
+
     @Test fun `clipping the side of something is a stumble, twice is a crash`() {
         var tried = 0
         for (seed in 1..200) {

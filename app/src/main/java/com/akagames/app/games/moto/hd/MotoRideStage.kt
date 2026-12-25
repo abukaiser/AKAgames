@@ -94,6 +94,8 @@ internal class MotoRideStage(
     private var shownKmh = -1f
     private var shownRevs = 0f
 
+    override val still: Any? get() = if (simNow()?.status == MotoStatus.Paused) viewNow() else null
+
     override fun readFrame(): Boolean {
         sim = simNow() ?: return false
         viewMode = viewNow()

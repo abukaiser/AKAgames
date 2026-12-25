@@ -101,6 +101,30 @@ data class RacerState(
     val inOncoming: Boolean get() = mode == RoadMode.TwoWay && playerX < RacerRules.CENTER_LINE
     /** True just after a knock, while you can't be hit again (the car flashes). */
     val shielded: Boolean get() = status != RacerStatus.Crashed && hitAge < RacerRules.SAFE_SECONDS
+
+    /**
+     * How the run stands: what decides which panels and buttons are on the screen. It stays equal
+     * from frame to frame while you drive, so they are not built again for every frame of the road.
+     */
+    fun stand() = RacerState(
+        status = status, mode = mode, height = height, playerX = 0f, speed = 0f, braking = braking, gas = gas,
+        distance = if (status == RacerStatus.Running) 0f else distance, points = if (isOver) points else 0f,
+        closePasses = if (isOver) closePasses else 0, crashAge = if (crashAge >= CRASH_PANEL) CRASH_PANEL else 0f,
+    )
+
+    /** What the dials show, changing only when a figure on them does. */
+    fun dials() = RacerState(
+        status = status, mode = mode, playerX = RacerRules.laneCenter(if (inOncoming) 0 else RacerRules.LANES - 1),
+        speed = speed.toInt().toFloat(), points = score.toFloat(), lives = lives,
+        // To the hundredth of a kilometre; the dial shows tenths.
+        distance = (distance / 20f).toInt() * 20f,
+        combo = combo, popups = popups.takeLast(1), hitAge = if (hitAge < 1.4f) hitAge else 99f,
+    )
+
+    companion object {
+        /** Seconds after the crash before its panel comes up. */
+        const val CRASH_PANEL = 0.8f
+    }
 }
 
 object RacerRules {
@@ -431,7 +455,8 @@ object RacerRules {
         vehicles = vehicles.map { v ->
             if (v.passed || v.y - v.kind.length / 2 <= py + PLAYER_LENGTH / 2) return@map v
             val gap = abs(v.x - steered.playerX) - (v.kind.width + PLAYER_WIDTH) / 2
-            if (gap < CLOSE_GAP && speed >= 80f) {
+            // One you have just knocked into was no close pass.
+            if (!v.hit && gap < CLOSE_GAP && speed >= 80f) {
                 combo++
                 comboTime = COMBO_SECONDS
                 closePasses++

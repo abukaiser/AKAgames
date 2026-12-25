@@ -243,7 +243,8 @@ class MotoSim(
             if (c.passed || c.s + c.kind.length / 2 > s - BIKE_HALF_LENGTH) continue
             c.passed = true
             val gap = abs(c.d - d) - c.kind.width / 2 - BIKE_HALF_WIDTH
-            if (gap < NEAR_MISS_GAP && kmhNow >= NEAR_MISS_KMH) {
+            // One you have just ridden into was no miss.
+            if (!c.hit && gap < NEAR_MISS_GAP && kmhNow >= NEAR_MISS_KMH) {
                 combo++
                 comboTime = COMBO_SECONDS
                 nearMisses++

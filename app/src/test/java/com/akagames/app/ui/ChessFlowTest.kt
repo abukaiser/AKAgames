@@ -94,7 +94,7 @@ class ChessFlowTest {
     private fun prefs() = runBlocking { container.gamePrefs.prefs("chess").first() }
     private fun line() = compose.onNodeWithTag("chess_turn").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.joinToString()
     private fun square(s: String) = compose.onNodeWithTag("chess_$s").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.joinToString()
-    private fun tap(tag: String) { compose.onNodeWithTag(tag).performScrollTo().performClick(); compose.waitForIdle() }
+    private fun tap(tag: String) { compose.waitForTag(tag); compose.onNodeWithTag(tag).performScrollTo().performClick(); compose.waitForIdle() }
     private fun touch(tag: String) { compose.onNodeWithTag(tag).performClick(); compose.waitForIdle() }
     private fun play(from: String, to: String) { touch("chess_$from"); touch("chess_$to") }
     private fun until(what: String, done: () -> Boolean) {

@@ -74,6 +74,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import com.akagames.app.data.SavedGame
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.akagames.app.theme.LocalDarkTheme
 import kotlinx.coroutines.launch
 import com.akagames.app.theme.currentLook
@@ -95,6 +98,8 @@ class GameControls internal constructor(
     val requestLeave: () -> Unit,
     val requestRestart: () -> Unit,
     val showHelp: () -> Unit,
+    /** Does something that ends the round, first asking if one is in progress. */
+    val requestEnd: (() -> Unit) -> Unit,
 )
 
 /**
@@ -143,13 +148,44 @@ fun GameScaffold(
     val ended = result != null
     LaunchedEffect(ended) { if (ended) haptics.result() }
 
+    val container = appContainer()
+    val autoSave = rememberUpdatedState(save?.takeIf { it.auto })
+    // Whether this round has been kept by itself, and whether the player has settled what becomes of it.
+    var kept by rememberSaveable { mutableStateOf(false) }
+    val settled = remember { booleanArrayOf(false) }
+    fun keep(): Boolean {
+        val s = autoSave.value ?: return false
+        val (values, about) = s.snapshot() ?: return false
+        container.background.launch { SavedGame.save(container.gamePrefs, s.gameId, values, about) }
+        kept = true
+        return true
+    }
+    fun drop() {
+        val s = autoSave.value ?: return
+        if (kept) container.background.launch { SavedGame.clear(container.gamePrefs, s.gameId) }
+        kept = false
+    }
+    val roundOn = rememberUpdatedState(roundActive)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (roundOn.value && !settled[0]) keep() }
+    val wasOn = remember { booleanArrayOf(false) }
+    LaunchedEffect(roundActive) {
+        if (roundActive) settled[0] = false
+        // The round is over: nothing of it to carry on with (but a game may have another one waiting).
+        else if (wasOn[0] && !settled[0] && kept && !keep()) drop()
+        wasOn[0] = roundActive
+    }
+    fun leave() { drop(); settled[0] = true; onExit() }
+    fun restart() { drop(); onRestart() }
+
+    var ending by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun request(action: PendingAction) {
         if (roundActive && confirmLeave) {
             onInterrupt()
             pending = action
         } else when (action) {
-            PendingAction.Leave -> onExit()
-            PendingAction.Restart -> onRestart()
+            // Not asked: the round is kept, as in the games with a front page of their own.
+            PendingAction.Leave -> if (roundActive && keep()) { settled[0] = true; onExit() } else if (roundActive) leave() else onExit()
+            PendingAction.Restart -> restart()
         }
     }
 
@@ -159,6 +195,7 @@ fun GameScaffold(
             requestLeave = { request(PendingAction.Leave) },
             requestRestart = { request(PendingAction.Restart) },
             showHelp = { onInterrupt(); showHelp = true },
+            requestEnd = { end -> if (roundActive && confirmLeave) { onInterrupt(); ending = end } else end() },
         )
     }
 
@@ -247,7 +284,6 @@ fun GameScaffold(
         }
     }
 
-    val container = appContainer()
     val saving = pending == PendingAction.Leave && save != null
     if (saving && save != null) {
         AlertDialog(
@@ -266,6 +302,7 @@ fun GameScaffold(
                                 val (values, about) = snapshot
                                 container.background.launch { SavedGame.save(container.gamePrefs, save.gameId, values, about) }
                             }
+                            settled[0] = true
                             onExit()
                         },
                         shape = RoundedCornerShape(8.dp),
@@ -274,7 +311,7 @@ fun GameScaffold(
                     ) { Text("Save") }
                     TextButton(onClick = {
                         pending = null
-                        onExit()
+                        leave()
                     }) { Text("Don't save") }
                     TextButton(onClick = { pending = null }) { Text("Keep playing") }
                 }
@@ -290,10 +327,21 @@ fun GameScaffold(
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
-                    if (action == PendingAction.Leave) onExit() else onRestart()
+                    if (action == PendingAction.Leave) leave() else restart()
                 }) { Text(if (action == PendingAction.Leave) "Leave" else "Restart") }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep playing") } },
+        )
+    }
+
+    ending?.let { end ->
+        AlertDialog(
+            modifier = Modifier.testTag("end_round"),
+            onDismissRequest = { ending = null },
+            title = { Text("End this round?") },
+            text = { Text("Your current progress will be lost.") },
+            confirmButton = { TextButton(onClick = { ending = null; end() }) { Text("End") } },
+            dismissButton = { TextButton(onClick = { ending = null }) { Text("Keep playing") } },
         )
     }
 

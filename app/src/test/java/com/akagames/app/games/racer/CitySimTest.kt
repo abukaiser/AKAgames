@@ -65,6 +65,16 @@ class CitySimTest {
     }
 
     @Test
+    fun pausedTheLightsAndTrafficWaitToo() {
+        val sim = CitySim(CityMissions.all.first(), hatch, seed = 3).also { it.start() }
+        repeat(30) { sim.step(1 / 60f) }
+        val at = sim.clock
+        sim.pause()
+        repeat(60) { sim.step(1 / 60f) }
+        assertEquals(at, sim.clock, 0f)
+    }
+
+    @Test
     fun reverseGearBacksUpSlowly() {
         val sim = quiet(CityMissions.get(1))
         // Mid-block, with a clear street behind.

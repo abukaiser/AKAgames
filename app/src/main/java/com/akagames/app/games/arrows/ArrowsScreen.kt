@@ -250,7 +250,7 @@ object ArrowOutGame {
                 result = null,
                 onRestart = vm::retry,
                 onExit = onExit,
-                save = GameSave(ID, vm::snapshot),
+                save = GameSave(ID, auto = true, vm::snapshot),
                 fullBleed = full,
                 actions = {
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Game settings") }

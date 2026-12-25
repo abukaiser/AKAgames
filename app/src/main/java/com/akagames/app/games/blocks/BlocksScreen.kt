@@ -87,6 +87,7 @@ import com.akagames.app.sound.Sfx
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.LocalReducedMotion
 import com.akagames.app.ui.ContinueSavedGame
+import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameSave
 import com.akagames.app.ui.GameScaffold
 import com.akagames.app.ui.SoundPrefs
@@ -197,6 +198,7 @@ object BlockEscapeGame {
         }
 
         ContinueSavedGame(ID) { vm.resume(it) }
+        var controlsRef by remember { mutableStateOf<GameControls?>(null) }
         GameScaffold(
             title = definition.title,
             accent = accent,
@@ -205,8 +207,9 @@ object BlockEscapeGame {
             result = null,
             onRestart = { if (game != null) vm.reset() },
             onExit = onExit,
-            save = GameSave(ID, vm::snapshot),
+            save = GameSave(ID, auto = true, vm::snapshot),
             actions = {
+                SideEffect { controlsRef = it }
                 IconButton(onClick = { showSettings = true }, modifier = Modifier.testTag("blocks_settings")) {
                     Icon(Icons.Filled.Settings, contentDescription = "Game settings")
                 }
@@ -235,7 +238,7 @@ object BlockEscapeGame {
                         val next = vm.nextLevel()?.takeIf { unlocked(withThis, it) }
                         LevelComplete(game, accent, next, onNext = vm::play, onReplay = vm::reset, onLevels = vm::showLevels)
                     }
-                    else -> PlayButtons(game, accent, vm::undo, vm::hint, vm::showLevels)
+                    else -> PlayButtons(game, accent, vm::undo, vm::hint) { controlsRef?.requestEnd?.invoke(vm::showLevels) }
                 }
             },
         ) { side ->

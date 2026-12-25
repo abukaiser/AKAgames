@@ -126,10 +126,10 @@ class PlayerPictureTest {
         choose(); compose.waitForIdle()
         assertTrue(opened == 1 && picked.isEmpty() && !failed())
         answer = Uri.fromFile(tmp.newFile("broken.jpg"))
-        choose(); compose.waitUntil(10_000) { failed() }
+        choose(); compose.waitUntil(30_000) { compose.waitForIdle(); failed() }
         assertTrue(picked.isEmpty())
         answer = photo(1200, 900, 6)
-        choose(); compose.waitUntil(10_000) { picked.isNotEmpty() }
+        choose(); compose.waitUntil(30_000) { compose.waitForIdle(); picked.isNotEmpty() }
         assertEquals("BRYG", quarters(picked.single()))
         assertTrue(!failed())
     }

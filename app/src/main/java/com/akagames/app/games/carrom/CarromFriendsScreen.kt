@@ -97,7 +97,7 @@ internal fun CarromFriendsScreen(
     when (friends.step) {
         CarromFriendsStep.Menu -> {
             BackHandler(onBack = exit)
-            FriendsMenu(settings, you, onSave, exit, onHost = { vm.host(you.name, you.avatar, settings.players, settings.rules(settings.lastMode), settings.level) }, onJoin = vm::browse)
+            FriendsMenu(settings, you, onSave, exit, onHost = { vm.host(settings.name, you.avatar, settings.players, settings.rules(settings.lastMode), settings.level) }, onJoin = vm::browse)
         }
         CarromFriendsStep.Hosting -> {
             BackHandler { leaving = true }
@@ -105,7 +105,7 @@ internal fun CarromFriendsScreen(
         }
         CarromFriendsStep.Joining -> {
             BackHandler(onBack = vm::back)
-            JoinPage(friends, vm::back, { vm.join(it, you.name, you.avatar, settings.clientId) }, { vm.join(it, you.name, you.avatar, settings.clientId) })
+            JoinPage(friends, vm::back, { vm.join(it, settings.name, you.avatar, settings.clientId) }, { vm.join(it, settings.name, you.avatar, settings.clientId) })
         }
         CarromFriendsStep.Connecting -> {
             BackHandler(onBack = vm::back)

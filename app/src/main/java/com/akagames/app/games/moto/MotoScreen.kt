@@ -1,5 +1,6 @@
 package com.akagames.app.games.moto
 
+import com.akagames.app.games.racer.HeldArrows
 import com.akagames.app.games.racer.clearOfHomeSwipe
 import androidx.compose.foundation.systemGestureExclusion
 import com.akagames.app.sound.HornDuck
@@ -265,6 +266,7 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
             MotoHub(
                 vm = vm,
                 settings = settings,
+                settled = prefs != null,
                 accent = accent,
                 onBack = { controls?.requestLeave?.invoke() },
                 onHelp = { controls?.showHelp?.invoke() },
@@ -299,6 +301,8 @@ private fun MotoPages(vm: MotoViewModel, riding: Boolean, onRiding: (Boolean) ->
 private fun MotoHub(
     vm: MotoViewModel,
     settings: MotoSettings,
+    /** The settings have been read, so the graphics are what the player chose. */
+    settled: Boolean,
     accent: Color,
     onBack: () -> Unit,
     onHelp: () -> Unit,
@@ -323,7 +327,7 @@ private fun MotoHub(
                 }
                 val standModifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .semantics { contentDescription = "${shown.label}, turning on the stand" }
-                if (settings.graphics == MotoGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed) {
+                if (!settled) Box(standModifier) else if (settings.graphics == MotoGraphics.HD && Filament3D.available(LocalContext.current) && !hdFailed) {
                     val bikeNow by rememberUpdatedState(shown)
                     FilamentSurface(
                         key = Unit,
@@ -707,6 +711,7 @@ private fun HudNumber(label: String, value: String, color: Color) {
 @Composable
 private fun SteerButtons(onSteer: (Float) -> Unit, modifier: Modifier) {
     val steer by rememberUpdatedState(onSteer)
+    val arrows = remember { HeldArrows() }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         for (dir in listOf(-1f, 1f)) {
             var down by remember { mutableStateOf(false) }
@@ -722,7 +727,7 @@ private fun SteerButtons(onSteer: (Float) -> Unit, modifier: Modifier) {
                     .pointerInput(dir) {
                         holdToPress { held ->
                             down = held
-                            steer(if (held) dir else 0f)
+                            steer(arrows.press(dir, held))
                         }
                     },
                 contentAlignment = Alignment.Center,

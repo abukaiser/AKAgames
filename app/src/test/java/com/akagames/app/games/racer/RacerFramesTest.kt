@@ -46,6 +46,14 @@ class RacerFramesTest {
         return worst / average
     }
 
+    /** What is around the road is only built again when it changes, not for every frame. */
+    @Test fun panelsAndDialsStayTheSameBetweenFrames() {
+        val (shown, _) = play(120)
+        assertTrue(shown.distinct().size > 100)
+        assertEquals("panels", 1, shown.map { it.stand() }.distinct().size)
+        assertTrue("dials", shown.map { it.dials() }.distinct().size < shown.size / 2)
+    }
+
     @Test fun everyFrameMovesOnEvenlyAt60_90And120Hz() {
         for (hz in listOf(60, 90, 120)) {
             val (shown, raw) = play(hz)

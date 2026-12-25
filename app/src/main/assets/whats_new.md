@@ -1,3 +1,11 @@
+## 1.1.85
+- Your round is no longer lost if the phone closes the app while you are away. Spades, Block Escape, Arrow Out, Number Slide, Memory Match, Tic-Tac-Toe and Glow Grid offer to carry on when you come back.
+- Smoother on fast screens: Sky Patrol, Highway Dash and Carrom do less work for every frame, and Arrow Out's level list opens quicker. A paused 3D game now rests, so the phone stays cooler.
+- Highway Dash and Moto Rush: hitting a vehicle no longer pays the close-pass bonus, and holding both steering arrows then letting one go steers as you expect. Leaving a run really ends it, and pausing a City Mission stops the traffic too.
+- Skyline Sprint: carrying on after a long fall no longer skips a roof, and the wind stays quiet when the screen is off.
+- Playing with friends: your friends see your name instead of "You". Ludo waits for a friend who lost the connection and counts your win as soon as you are home, and Spades counts wins after a rematch on every phone.
+- Block Escape's Levels button and Spades' Player selection ask before ending a round, and Cancel stops an update download at once.
+
 ## 1.1.84
 - Skyline Sprint runs smoother: every frame shows the runner exactly where it should be, on 60, 90 and 120 Hz screens. Changing lane sets off and arrives gently, and swipes are felt a little sooner.
 - Skyline Sprint no longer stops for a moment when the sky changes. If a phone can't keep up in 3D, the game quietly turns down the glow, sharpness and shadows to stay smooth.

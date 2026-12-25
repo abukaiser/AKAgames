@@ -1,5 +1,6 @@
 package com.akagames.app.games.racer.city
 
+import com.akagames.app.games.racer.HeldArrows
 import com.akagames.app.games.racer.clearOfHomeSwipe
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.Image
@@ -204,6 +205,8 @@ internal fun RacerHub(
     onHighway: () -> Unit,
     onGarage: () -> Unit,
     hd: Boolean = false,
+    /** The settings have been read, so [hd] is what the player chose. */
+    settled: Boolean = true,
 ) {
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
@@ -211,7 +214,7 @@ internal fun RacerHub(
     val garagePicture = ImageBitmap.imageResource(Pictures3D.of(p.car))
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
-            Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"), hd)
+            if (settled) Showcase(vm, Modifier.fillMaxSize().testTag("racer_hub"), hd) else Box(Modifier.fillMaxSize().testTag("racer_hub"))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99000000), Color(0x22000000), Color(0xAA000000)))))
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassIcon("Back to games", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
@@ -337,8 +340,8 @@ internal fun CityMissionList(vm: CityViewModel, accent: Color, onBack: () -> Uni
     val p = progress ?: CityProgress()
     CappedFont {
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0F17))) {
-            Showcase(vm, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
+            // A still evening sky: the moving town cost a whole drawing every frame, to be all but hidden here.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101A33), Color(0xFF1B1D33), Color(0xFF0B0F17)))))
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlassIcon("Back", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
@@ -858,6 +861,7 @@ private const val LOCK = 220f
 
 @Composable
 private fun SteerButtons(vm: CityViewModel) {
+    val arrows = remember { HeldArrows() }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         for (dir in listOf(-1f, 1f)) {
             var down by remember { mutableStateOf(false) }
@@ -873,7 +877,7 @@ private fun SteerButtons(vm: CityViewModel) {
                     .pointerInput(dir) {
                         holdToPress { held ->
                             down = held
-                            vm.steerButton(if (held) dir else 0f)
+                            vm.steerButton(arrows.press(dir, held))
                         }
                     },
                 contentAlignment = Alignment.Center,

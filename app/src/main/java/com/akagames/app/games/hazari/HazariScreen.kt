@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akagames.app.GameRegistry
 import com.akagames.app.data.AppContainer
@@ -142,6 +144,8 @@ object HazariGame {
 
         val vm = gameViewModel { c -> HazariViewModel(c.records, c.random, HazariPrefsSaver(c)) }
         val ui by vm.ui.collectAsStateWithLifecycle()
+        // The cards arranged so far, in case Android closes the app while it is out of sight.
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushSave() }
         val context = LocalContext.current.applicationContext
         val friends = gameViewModel { c -> HazariFriendsViewModel(c.records, c.random, HazariDiscovery(context)) }
         val friendsUi by friends.friends.collectAsStateWithLifecycle()

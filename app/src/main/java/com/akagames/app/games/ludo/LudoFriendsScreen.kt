@@ -103,7 +103,7 @@ internal fun LudoFriendsScreen(
     when (friends.step) {
         LudoFriendsStep.Menu -> {
             BackHandler(onBack = exit)
-            FriendsMenu(settings, you, onSave, exit, onHost = { vm.host(you.name, you.avatar, settings.players, settings.rules, settings.level) }, onJoin = vm::browse)
+            FriendsMenu(settings, you, onSave, exit, onHost = { vm.host(settings.name, you.avatar, settings.players, settings.rules, settings.level) }, onJoin = vm::browse)
         }
         LudoFriendsStep.Hosting -> {
             BackHandler { leaving = true }
@@ -111,7 +111,7 @@ internal fun LudoFriendsScreen(
         }
         LudoFriendsStep.Joining -> {
             BackHandler(onBack = vm::back)
-            JoinPage(friends, vm::back, { vm.join(it, you.name, you.avatar, settings.clientId) }, { vm.join(it, you.name, you.avatar, settings.clientId) })
+            JoinPage(friends, vm::back, { vm.join(it, settings.name, you.avatar, settings.clientId) }, { vm.join(it, settings.name, you.avatar, settings.clientId) })
         }
         LudoFriendsStep.Connecting -> {
             BackHandler(onBack = vm::back)

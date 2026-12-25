@@ -17,6 +17,7 @@ import com.akagames.app.games.hd.carProp
 import com.akagames.app.games.hd.emissive
 import com.akagames.app.games.hd.roll
 import com.akagames.app.games.hd.srgbToLinear
+import com.akagames.app.games.racer.city.CityStatus
 import com.akagames.app.games.racer.city.BUILDING_PAINT
 import com.akagames.app.games.racer.city.CarMat
 import com.akagames.app.games.racer.city.CarMesh
@@ -540,6 +541,8 @@ internal class CityDriveStage(
     }
 
     // ---------------------------------------------------------------- each frame
+
+    override val still: Any? get() = if (simNow()?.status == CityStatus.Paused) viewNow() else null
 
     override fun update(frameTimeNanos: Long) {
         sim = simNow() ?: return

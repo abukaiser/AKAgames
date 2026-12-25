@@ -79,6 +79,8 @@ class RunViewModel(
     /** A new run, standing ready. */
     fun load() {
         settle()
+        // The last run's frames may still be playing out: a run standing ready needs none.
+        stopLoop()
         before = (progress.value ?: RunProgress()).on(today())
         // Straight after a run, its result may not have been read back yet.
         _hud.value.result?.let { before = it.progress.on(today()) }
@@ -205,7 +207,7 @@ class RunViewModel(
     companion object {
         const val CARRY_ON = 100
         /** Seconds after the end when everything has come to rest. */
-        private const val SETTLED = 2.2f
+        internal const val SETTLED = 2.2f
 
         private fun frameContext() =
             if (android.os.Build.FINGERPRINT == "robolectric") kotlinx.coroutines.Dispatchers.Main + TestClock
