@@ -15,6 +15,7 @@ import com.akagames.app.games.moto.MotoGearbox
 import com.akagames.app.games.racer.city.CityCar
 import com.akagames.app.sound.EngineAudio
 import com.akagames.app.sound.EngineLayout
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.ui.GameSound
 
 /** The engine under each Highway Dash car, for its sound. */
@@ -49,6 +50,7 @@ fun liveCarEngine(layout: EngineLayout, topKmh: Float, running: Boolean, idling:
     val live = remember(layout, sound.on) { if (sound.on) EngineAudio.start(layout) else null }
     DisposableEffect(live) { onDispose { live?.release() } }
     if (live == null) return false
+    SilenceOnPause { live.active = false }
     val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
     val on = running && shown
     val idle = idling && shown
@@ -62,6 +64,7 @@ fun liveCarEngine(layout: EngineLayout, topKmh: Float, running: Boolean, idling:
             val now = withFrameNanos { it }
             val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
             last = now
+            live.active = true
             val p = if (on) read() else Pedals(0f, false, false)
             box.update(dt, p.kmh, p.throttle, p.brake)
             val wind = (p.kmh / 260f).coerceIn(0f, 1f)

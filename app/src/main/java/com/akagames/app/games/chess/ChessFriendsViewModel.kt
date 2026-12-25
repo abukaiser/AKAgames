@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
+import com.akagames.app.games.lan.orNullOnFailure
 import com.akagames.app.games.spades.FoundTable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -131,7 +132,7 @@ class ChessFriendsViewModel(
         _ui.value = ChessFriendsUi(ChessFriendsStep.Hosting, isHost = true, me = r.view.value.host, time = time)
         hosting = viewModelScope.launch {
             launch {
-                val port = runCatching { srv.start() }.getOrElse { end(ChessProblem.CantHost); return@launch }
+                val port = orNullOnFailure { srv.start() } ?: run { end(ChessProblem.CantHost); return@launch }
                 hostPort = port
                 val address = localAddress()
                 _ui.update {
@@ -148,7 +149,7 @@ class ChessFriendsViewModel(
                     it.copy(
                         step = if (v.state != null) ChessFriendsStep.Playing else ChessFriendsStep.Hosting,
                         rival = v.guest, awaySince = v.awaySince, table = v.state?.let { s -> table(s, s.hostSide, s.game) } ?: it.table,
-                        drawBy = v.state?.drawBy, wantsMore = v.state?.guestWantsMore == true, rivalLeft = v.state?.game?.end?.reason == EndReason.Abandoned && v.guest?.connected == false,
+                        drawBy = v.state?.drawBy, wantsMore = v.state?.guestWantsMore == true, rivalLeft = v.guestLeft || v.state?.game?.end?.reason == EndReason.Abandoned && v.guest?.connected == false,
                     )
                 }
             }
@@ -244,9 +245,9 @@ class ChessFriendsViewModel(
         while (true) {
             // A line of its own: a message from a connection given up on must not count.
             var mine: ChessConnection? = null
-            val c = runCatching {
+            val c = orNullOnFailure {
                 ChessNet.connect(address, port, viewModelScope, onMessage = { if (mine == null || link === mine) onHostMessage(it) }, onClosed = { if (mine == null || link === mine) onLost() })
-            }.getOrNull()
+            }
             if (c != null) {
                 mine = c
                 link = c

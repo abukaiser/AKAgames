@@ -1,3 +1,13 @@
+## 1.1.80
+- Playing with friends: cancelling Join and then opening a room of your own no longer closes that room a few seconds later. In Chess, you're now told when your friend leaves.
+- Chess: tapping Undo while dragging a piece no longer closes the app.
+- 3D: leaving a 3D game while it is still loading no longer turns 3D off for good. If that happened on your phone, 3D will be tried again after this update.
+- Sky Patrol now runs at the same speed on every phone, and more smoothly on fast screens.
+- Arrow Out: levels are made in the background, so the screen no longer freezes while a level opens.
+- Highway Dash: the steering arrows stay pressed when your thumb slides off them, and engine sounds stop as soon as you leave the app.
+- Home: the big pictures at the top turn by themselves again, and Back closes the search or returns to Home before leaving the app.
+- If a phone's saved settings or scores file gets damaged, the app starts with a fresh one instead of closing every time it is opened.
+
 ## 1.1.79
 - Your own photo in every game with friends: on Play with friends in Spades, Hazari, Carrom or Chess, tap your picture (the one with the small camera) and tap Choose from gallery. Everyone at the table sees it.
 - Choose it once: the same picture is now used in all four games.

@@ -3,6 +3,7 @@ package com.akagames.app.games.carrom
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
+import com.akagames.app.games.lan.orNullOnFailure
 import com.akagames.app.games.spades.FoundTable
 import com.akagames.app.games.spades.Seat
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +133,7 @@ class CarromFriendsViewModel(
         _friends.value = CarromFriendsUi(CarromFriendsStep.Hosting, isHost = true, hostName = r.hostName, mySeat = 0, rules = rules, seats = r.view.value.seats)
         hosting = viewModelScope.launch {
             launch {
-                val port = runCatching { srv.start() }.getOrElse { end(CarromProblem.CantHost); return@launch }
+                val port = orNullOnFailure { srv.start() } ?: run { end(CarromProblem.CantHost); return@launch }
                 hostPort = port
                 val address = localAddress()
                 _friends.update {
@@ -209,7 +210,7 @@ class CarromFriendsViewModel(
         val (address, port) = destination ?: return
         val deadline = System.currentTimeMillis() + if (first) 0 else RECONNECT_MS
         while (true) {
-            val c = runCatching { CarromNet.connect(address, port, viewModelScope, onMessage = ::onHostMessage, onClosed = ::onLost) }.getOrNull()
+            val c = orNullOnFailure { CarromNet.connect(address, port, viewModelScope, onMessage = ::onHostMessage, onClosed = ::onLost) }
             if (c != null) {
                 link = c
                 c.send(hello)

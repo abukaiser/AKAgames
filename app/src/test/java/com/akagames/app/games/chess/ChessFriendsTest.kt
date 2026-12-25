@@ -113,6 +113,9 @@ class ChessFriendsTest {
         val gone = room(); gone.room.onGone(7); clock += ChessRoom.CLAIM_MS
         assertTrue(gone.room.claim()); assertEquals(ChessEnd(EndReason.Abandoned, ChessSide.White), gone.state.game.end)
         val left = room(); left.room.onMessage(7, ChessMsg.Leave); assertEquals(ChessSide.White, left.state.game.end!!.winner)
+        assertTrue("left for good", left.room.view.value.guestLeft); assertFalse("only the connection lost", gone.room.view.value.guestLeft)
+        val after = room(); after.room.resign(true); assertFalse(after.room.view.value.guestLeft); after.room.onMessage(7, ChessMsg.Leave)
+        assertTrue("left after the game was over", after.room.view.value.guestLeft); assertFalse("no one to play", after.room.start())
         val closed = room(); closed.room.close(); assertEquals(ChessSide.Black, closed.state.game.end!!.winner); assertEquals(ChessMsg.Closed, closed.sent.last().second)
     }
 

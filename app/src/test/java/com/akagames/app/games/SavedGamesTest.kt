@@ -24,6 +24,7 @@ import com.akagames.app.games.tictactoe.TicTacToeMode
 import com.akagames.app.games.tictactoe.TicTacToeViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
 
 /** Leaving a game mid-round can save it; opening the game again carries on exactly where it was. */
@@ -183,11 +185,13 @@ class SavedGamesTest {
     }
 
     @Test fun `arrow out keeps the arrows gone, the hearts and the hints`() = runTest(main.dispatcher) {
-        val vm = ArrowsViewModel(FakeRecordStore())
+        val vm = ArrowsViewModel(FakeRecordStore(), EmptyCoroutineContext)
         assertNull(vm.snapshot())
         vm.open(ArrowsDifficulty.Hard, 4)
+        runCurrent()
         // Opening again keeps the level that is open.
         vm.open(ArrowsDifficulty.Easy, 1)
+        runCurrent()
         assertNull(vm.snapshot())
         var g = vm.state.value.game!!
         assertEquals(ArrowsDifficulty.Hard, g.level.difficulty)
@@ -206,15 +210,22 @@ class SavedGamesTest {
         assertEquals(0, g.hintsLeft)
         val (values, about) = vm.snapshot()!!
         assertEquals("Hard level 4, ${g.left} arrows left", about)
-        val again = ArrowsViewModel(FakeRecordStore())
+        val again = ArrowsViewModel(FakeRecordStore(), EmptyCoroutineContext)
         assertTrue(again.resume(throughText(values)))
+        runCurrent()
         assertEquals(g, again.state.value.game)
-        assertFalse(again.resume(values + ("gone" to "9999")))
         assertFalse(again.resume(values + ("hearts" to "0")))
+        runCurrent()
         assertFalse(again.resume(values + ("difficulty" to "Silly")))
+        runCurrent()
+        // An arrow the level doesn't have: the level, afresh.
+        assertTrue(again.resume(values + ("gone" to "9999")))
+        runCurrent()
+        assertEquals(ArrowsRules.start(ArrowsDifficulty.Hard, 4), again.state.value.game)
         // A save from before the levels were made harder starts that level afresh.
-        val old = ArrowsViewModel(FakeRecordStore())
+        val old = ArrowsViewModel(FakeRecordStore(), EmptyCoroutineContext)
         assertTrue(old.resume(values - "maker"))
+        runCurrent()
         assertEquals(ArrowsRules.start(ArrowsDifficulty.Hard, 4), old.state.value.game)
         advanceUntilIdle()
     }

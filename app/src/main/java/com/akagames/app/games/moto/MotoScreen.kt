@@ -11,8 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,6 +102,7 @@ import com.akagames.app.games.racer.Pedal
 import com.akagames.app.games.skypatrol.TiltSpeed
 import com.akagames.app.games.skypatrol.rememberHasTiltSensor
 import com.akagames.app.sound.Sfx
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.theme.Inter
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.theme.NumberStyle
@@ -130,6 +129,7 @@ import com.akagames.app.ui.SettingSection
 import com.akagames.app.ui.SoundSettingRows
 import com.akagames.app.ui.appContainer
 import com.akagames.app.ui.gameViewModel
+import com.akagames.app.ui.holdToPress
 import com.akagames.app.ui.onAccentColor
 import com.akagames.app.ui.rememberBest
 import com.akagames.app.ui.rememberGameHaptics
@@ -720,21 +720,9 @@ private fun SteerButtons(onSteer: (Float) -> Unit, modifier: Modifier) {
                     .testTag(if (dir < 0) "moto_left" else "moto_right")
                     .semantics { contentDescription = if (dir < 0) "Steer left, hold" else "Steer right, hold"; role = Role.Button }
                     .pointerInput(dir) {
-                        // Held until every finger lifts, even if the thumb rolls off the edge.
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false).consume()
-                            down = true
-                            steer(dir)
-                            try {
-                                while (true) {
-                                    val e = awaitPointerEvent()
-                                    e.changes.forEach { it.consume() }
-                                    if (e.changes.none { it.pressed }) break
-                                }
-                            } finally {
-                                down = false
-                                steer(0f)
-                            }
+                        holdToPress { held ->
+                            down = held
+                            steer(if (held) dir else 0f)
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -852,6 +840,7 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
     val bike = sim?.spec?.bike ?: Bike.Rookie
     val live = remember(bike, sound.on) { if (sound.on) EngineAudio.start(bike.engine()) else null }
     DisposableEffect(live) { onDispose { live?.release() } }
+    SilenceOnPause { live?.active = false }
     // Only while the app is in front: never idling on in the background.
     val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
     val running = hud.status == MotoStatus.Running && shown
@@ -862,6 +851,7 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
             if (!running && !idling) return@LaunchedEffect
             while (true) {
                 withFrameNanos { it }
+                live.active = true
                 val g = sim.gearbox
                 val wind = (sim.kmh / 260f).coerceIn(0f, 1f)
                 live.set(g.rpm, g.load, if (running) wind else 0f, sound.level * (if (running) 0.9f else 0.6f) * HornDuck.engine())
@@ -870,6 +860,10 @@ private fun MotoEngineSound(vm: MotoViewModel, hud: MotoHud, sound: GameSound) {
         return
     }
     val stream = remember { intArrayOf(0) }
+    SilenceOnPause {
+        sound.stopLoop(stream[0])
+        stream[0] = 0
+    }
     SideEffect {
         if (running) {
             val throttle = sim?.throttle == true

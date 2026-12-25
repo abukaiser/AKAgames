@@ -3,6 +3,7 @@ package com.akagames.app.games.spades
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
+import com.akagames.app.games.lan.orNullOnFailure
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,7 +161,7 @@ class SpadesFriendsViewModel(
         _state.value = FriendsUi(step = FriendsStep.Hosting, isHost = true, hostName = hostName, mySeat = 0, target = target)
         hostWatch = viewModelScope.launch {
             launch {
-                val port = runCatching { srv.start() }.getOrElse {
+                val port = orNullOnFailure { srv.start() } ?: run {
                     _state.value = FriendsUi(step = FriendsStep.Ended, message = "Couldn't open a table on this phone. Check that Wi-Fi or the hotspot is on.")
                     return@launch
                 }
@@ -259,9 +260,9 @@ class SpadesFriendsViewModel(
         val (address, port) = target ?: return
         val deadline = System.currentTimeMillis() + if (first) 0 else RECONNECT_MS
         while (true) {
-            val connection = runCatching {
+            val connection = orNullOnFailure {
                 SpadesNet.connect(address, port, viewModelScope, onMessage = ::onHostMessage, onClosed = ::onLost)
-            }.getOrNull()
+            }
             if (connection != null) {
                 link = connection
                 connection.send(SpadesMsg.Hello(SpadesWire.PROTOCOL, myName, clientId, avatar))

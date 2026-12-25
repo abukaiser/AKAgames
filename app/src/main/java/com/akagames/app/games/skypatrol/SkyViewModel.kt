@@ -1,11 +1,18 @@
 package com.akagames.app.games.skypatrol
 
+import android.os.Build
+import android.os.SystemClock
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
 import com.akagames.app.data.ScoreDirection
+import com.akagames.app.games.eggcatcher.DelayFrames
+import kotlin.coroutines.CoroutineContext
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +26,8 @@ data class SkyUiState(val game: SkyState, val newBest: Boolean = false)
 class SkyViewModel(
     private val records: GameRecordStore,
     private val random: Random,
+    /** Where the loop runs and what wakes it for each frame; tests pass their own clock. */
+    private val frames: CoroutineContext = screenFrames(),
 ) : ViewModel() {
     private var difficulty = SkyDifficulty.Normal
     private var height = SkyRules.HEIGHT
@@ -81,10 +90,26 @@ class SkyViewModel(
 
     private fun startLoop() {
         loop?.cancel()
-        loop = viewModelScope.launch {
+        loop = viewModelScope.launch(frames) {
+            var last = withFrameNanos { it }
+            // Time not yet played, in steps of the game.
+            var owed = 0f
             while (isActive) {
-                delay(FRAME_MS)
-                val next = SkyRules.step(_state.value.game, random)
+                val now = withFrameNanos { it }
+                // Follows the clock, not the frames, so the game runs at the same speed on every phone:
+                // a slow frame plays extra steps, and a fast screen waits for the next one. After a real
+                // stall it carries on from where it was instead of jumping.
+                owed = (owed + (now - last) / 1e9f / SkyRules.STEP).coerceAtMost(MAX_STEPS)
+                last = now
+                // To the nearest step, so frames a hair early or late still get exactly one each.
+                val steps = owed.roundToInt()
+                if (steps <= 0) continue
+                owed -= steps
+                var next = _state.value.game
+                for (i in 0 until steps) {
+                    next = SkyRules.step(next, random)
+                    if (next.isOver) break
+                }
                 _state.update { it.copy(game = next) }
                 if (next.isOver) {
                     onRoundEnded(next)
@@ -101,7 +126,12 @@ class SkyViewModel(
     }
 
     companion object {
-        /** One fixed step of [SkyRules.STEP] per frame. */
-        const val FRAME_MS = 16L
+        /** At most this many steps of [SkyRules.STEP] catch up in one frame. */
+        private const val MAX_STEPS = 6f
+
+        /** Once per screen frame on a phone; Robolectric's display sends frames back to back, so a 60 Hz clock there. */
+        private fun screenFrames(): CoroutineContext =
+            if (Build.FINGERPRINT == "robolectric") Dispatchers.Main + DelayFrames { SystemClock.uptimeMillis() }
+            else AndroidUiDispatcher.Main
     }
 }

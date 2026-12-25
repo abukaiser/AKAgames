@@ -26,7 +26,8 @@ import java.security.MessageDigest
  * In-app updates from this project's public GitHub releases, where the release workflow
  * publishes every version with a signed APK and a latest.json description.
  *
- * The app goes online only when the player taps "Check for updates" (there is no automatic check).
+ * The app goes online to look for an update when it opens (unless that is turned off in Settings) and
+ * when the player taps "Check for updates".
  * latest.json is fetched as an ordinary release download, which unlike api.github.com has no
  * 60-requests-per-hour limit; the API is the fallback for releases without it. The APK is saved in
  * the cache and handed to Android's installer, which always asks before updating and accepts only

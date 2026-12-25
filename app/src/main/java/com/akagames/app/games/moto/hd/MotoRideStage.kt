@@ -277,8 +277,9 @@ internal class MotoRideStage(
         // Just after a knock the bike flashes, while nothing can hit it.
         val flash = sim.shielded && ((sim.hitAge * 8f).toInt() % 2 == 1)
         val hideBike = flash && viewMode == MotoView.Chase
+        val unlit = dashHidden()
         for (e in bikeAsset.renderableEntities) {
-            if (hideBike) scene.remove(e) else if (!scene.hasEntity(e) && e !in dashHidden() && !riderHidden(e) && !(e == hands && (viewMode != MotoView.Rider || crashed))) scene.addEntity(e)
+            if (hideBike) scene.remove(e) else if (!scene.hasEntity(e) && e !in unlit && !riderHidden(e) && !(e == hands && (viewMode != MotoView.Rider || crashed))) scene.addEntity(e)
         }
         updateDash(dt)
     }

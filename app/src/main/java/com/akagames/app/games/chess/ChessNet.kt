@@ -1,6 +1,9 @@
 package com.akagames.app.games.chess
 
 import com.akagames.app.games.carrom.CarromNet
+import com.akagames.app.games.lan.openLanSocket
+import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -105,7 +108,7 @@ class ChessConnection(
             val b = input.read()
             if (b < 0) return if (buf.size() > 0) buf.toString("UTF-8") else null
             if (b == '\n'.code) return buf.toString("UTF-8")
-            if (buf.size() >= ChessWire.MAX_LINE) throw java.io.IOException("line too long")
+            if (buf.size() >= ChessWire.MAX_LINE) throw IOException("line too long")
             buf.write(b)
         }
     }
@@ -125,7 +128,8 @@ class ChessServer(
     private val onMessage: (key: Int, ChessMsg) -> Unit,
     private val onGone: (key: Int) -> Unit,
 ) {
-    private var server: ServerSocket? = null
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var stopped = false
     private val connections = mutableMapOf<Int, ChessConnection>()
     private val nextKey = AtomicInteger(1)
     private var acceptJob: Job? = null
@@ -135,6 +139,11 @@ class ChessServer(
         val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(ChessNet.PORT)) } }
             .getOrElse { ServerSocket(0) }
         server = socket
+        // Closed again before it had even opened: don't go on listening.
+        if (stopped) {
+            socket.close()
+            throw IOException("Closed before it opened")
+        }
         acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
@@ -161,6 +170,7 @@ class ChessServer(
     }
 
     fun stop() {
+        stopped = true
         acceptJob?.cancel()
         runCatching { server?.close() }
         connections.values.forEach { it.close() }
@@ -176,7 +186,7 @@ object ChessNet {
     const val CONNECT_MS = 6_000
 
     suspend fun connect(host: String, port: Int, scope: CoroutineScope, onMessage: (ChessMsg) -> Unit, onClosed: () -> Unit): ChessConnection {
-        val socket = withContext(Dispatchers.IO) { Socket().apply { connect(InetSocketAddress(host, port), CONNECT_MS) } }
+        val socket = openLanSocket(host, port, CONNECT_MS)
         return ChessConnection(socket, scope, onMessage, onClosed)
     }
 
@@ -191,7 +201,7 @@ object ChessNet {
     fun roomCode(address: String, port: Int): String? {
         val parts = address.split('.').map { it.toIntOrNull() ?: return null }
         if (parts.size != 4) return null
-        val code = "%05d".format(parts[2] * 256 + parts[3])
+        val code = "%05d".format(Locale.ROOT, parts[2] * 256 + parts[3])
         return if (port == PORT) code else "$code:$port"
     }
 

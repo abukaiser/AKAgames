@@ -1,5 +1,8 @@
 package com.akagames.app.games.carrom
 
+import com.akagames.app.games.lan.openLanSocket
+import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -106,7 +109,7 @@ class CarromConnection(
             val b = input.read()
             if (b < 0) return if (buf.size() > 0) buf.toString("UTF-8") else null
             if (b == '\n'.code) return buf.toString("UTF-8")
-            if (buf.size() >= CarromWire.MAX_LINE) throw java.io.IOException("line too long")
+            if (buf.size() >= CarromWire.MAX_LINE) throw IOException("line too long")
             buf.write(b)
         }
     }
@@ -126,7 +129,8 @@ class CarromServer(
     private val onMessage: (key: Int, CarromMsg) -> Unit,
     private val onGone: (key: Int) -> Unit,
 ) {
-    private var server: ServerSocket? = null
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var stopped = false
     private val connections = mutableMapOf<Int, CarromConnection>()
     private val nextKey = AtomicInteger(1)
     private var acceptJob: Job? = null
@@ -136,6 +140,11 @@ class CarromServer(
         val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(CarromNet.PORT)) } }
             .getOrElse { ServerSocket(0) }
         server = socket
+        // Closed again before it had even opened: don't go on listening.
+        if (stopped) {
+            socket.close()
+            throw IOException("Closed before it opened")
+        }
         acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
@@ -162,6 +171,7 @@ class CarromServer(
     }
 
     fun stop() {
+        stopped = true
         acceptJob?.cancel()
         runCatching { server?.close() }
         connections.values.forEach { it.close() }
@@ -179,7 +189,7 @@ object CarromNet {
     private val MOBILE = listOf("rmnet", "ccmni", "pdp", "v4-", "tun", "ppp", "dummy", "clat")
 
     suspend fun connect(host: String, port: Int, scope: CoroutineScope, onMessage: (CarromMsg) -> Unit, onClosed: () -> Unit): CarromConnection {
-        val socket = withContext(Dispatchers.IO) { Socket().apply { connect(InetSocketAddress(host, port), CONNECT_MS) } }
+        val socket = openLanSocket(host, port, CONNECT_MS)
         return CarromConnection(socket, scope, onMessage, onClosed)
     }
 
@@ -202,7 +212,7 @@ object CarromNet {
     fun roomCode(address: String, port: Int): String? {
         val parts = address.split('.').map { it.toIntOrNull() ?: return null }
         if (parts.size != 4) return null
-        val code = "%05d".format(parts[2] * 256 + parts[3])
+        val code = "%05d".format(Locale.ROOT, parts[2] * 256 + parts[3])
         return if (port == PORT) code else "$code:$port"
     }
 

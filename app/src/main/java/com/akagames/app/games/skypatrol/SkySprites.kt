@@ -1,6 +1,8 @@
 package com.akagames.app.games.skypatrol
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -13,10 +15,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.akagames.app.R
+import java.lang.ref.WeakReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -45,11 +49,18 @@ class SkySprites(
     val turrets: Map<GroundKind, Sprite>,
 )
 
-@Composable
-private fun frames(vararg ids: Int) = ids.map { ImageBitmap.imageResource(it) }
+/** The pictures while a screen is using them, so the plane choice in the settings shares the game's. */
+private var loaded = WeakReference<SkySprites>(null)
 
+/** The game's pictures: loaded once, on opening, and shared by every part of the screen that draws with them. */
 @Composable
 fun rememberSkySprites(): SkySprites {
+    val resources = LocalContext.current.resources
+    return remember(resources) { loaded.get() ?: loadSkySprites(resources).also { loaded = WeakReference(it) } }
+}
+
+private fun loadSkySprites(resources: Resources): SkySprites {
+    fun frames(vararg ids: Int) = ids.map { ImageBitmap.imageResource(resources, it) }
     // The frame round each model is 6% bigger than the model.
     fun sprite(frames: List<ImageBitmap>, length: Float, span: Float, vararg nozzles: Pair<Float, Float>) = Sprite(frames, length * 1.06f, span * 1.06f, nozzles.toList())
     val falcon = frames(R.drawable.sky3d_falcon_0, R.drawable.sky3d_falcon_1, R.drawable.sky3d_falcon_2, R.drawable.sky3d_falcon_3, R.drawable.sky3d_falcon_4)

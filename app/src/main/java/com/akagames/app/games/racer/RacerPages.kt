@@ -27,6 +27,7 @@ import com.akagames.app.games.racer.city.CityViewModel
 import com.akagames.app.games.racer.city.RacerHub
 import com.akagames.app.games.skypatrol.rememberHasTiltSensor
 import com.akagames.app.sound.Sfx
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.theme.LocalDarkTheme
 import com.akagames.app.ui.GameControls
 import com.akagames.app.ui.GameHaptics
@@ -38,6 +39,7 @@ import com.akagames.app.ui.rememberGameHaptics
 import com.akagames.app.ui.rememberGamePrefs
 import com.akagames.app.ui.rememberGameSound
 import com.akagames.app.ui.rememberBest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal enum class RacerPage { Hub, Highway, Missions, Garage, Drive }
@@ -64,7 +66,13 @@ internal fun CityPages(city: CityViewModel, page: RacerPage, onPage: (RacerPage)
     var controlsRef by remember { mutableStateOf<GameControls?>(null) }
 
     // After the app was closed in the middle of a drive, set the mission up again.
-    LaunchedEffect(page) { if (page == RacerPage.Drive && city.sim == null) city.load(mission) }
+    // First its garage has to load, or the drive would start in a new player's car.
+    LaunchedEffect(page) {
+        if (page == RacerPage.Drive && city.sim == null) {
+            city.progress.first { it != null }
+            if (city.sim == null) city.load(mission)
+        }
+    }
 
     val driving = page == RacerPage.Drive && (hud.status == CityStatus.Running || hud.status == CityStatus.Paused)
     if (page == RacerPage.Drive) {
@@ -190,6 +198,10 @@ private fun CityEngineSound(city: CityViewModel, hud: CityHud, sound: GameSound)
         if (live) return
     }
     val stream = remember { intArrayOf(0) }
+    SilenceOnPause {
+        sound.stopLoop(stream[0])
+        stream[0] = 0
+    }
     val running = hud.status == CityStatus.Running
     SideEffect {
         if (running) {

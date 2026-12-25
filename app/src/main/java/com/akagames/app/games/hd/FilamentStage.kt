@@ -25,6 +25,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.akagames.app.BuildConfig
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -50,22 +51,19 @@ internal object Filament3D {
 
     private const val PREFS = "moto3d"
     private const val STARTING = "starting"
-    private const val BROKEN = "broken"
+    /** The version of the app that 3D closed. (Up to 1.1.79 this was a plain yes under "broken", never cleared.) */
+    private const val BROKEN = "broken_version"
     private var checked: Boolean? = null
 
     /**
      * True once Filament's native libraries have loaded: never on a test JVM, nor on a phone that
      * lacks them, nor on one where an earlier start never reached its first frame (the app was
-     * killed by the graphics driver), so that phone stays on the classic drawing. The marks are
-     * written with commit(), so they are on disk before a crash could stop the app.
+     * killed by the graphics driver), so that phone stays on the classic drawing until the app is
+     * updated. The marks are written with commit(), so they are on disk before a crash could stop the app.
      */
     @SuppressLint("ApplySharedPref")
     fun available(context: Context): Boolean = checked ?: run {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(STARTING, false)) {
-            prefs.edit().putBoolean(BROKEN, true).putBoolean(STARTING, false).commit()
-        }
-        val ok = Build.FINGERPRINT != "robolectric" && !prefs.getBoolean(BROKEN, false) && try {
+        val ok = !crashedBefore(context) && Build.FINGERPRINT != "robolectric" && try {
             Filament.init()
             Gltfio.init()
             true
@@ -76,7 +74,24 @@ internal object Filament3D {
         ok
     }
 
-    /** Marks a start in progress; [started] clears it once a frame has been drawn. */
+    /**
+     * True if starting 3D has closed this [version] of the app before. A new version tries once more:
+     * it may bring a fix, and a phone wrongly marked is not left without 3D for good.
+     */
+    @VisibleForTesting
+    @SuppressLint("ApplySharedPref")
+    internal fun crashedBefore(context: Context, version: Int = BuildConfig.VERSION_CODE): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(STARTING, false)) {
+            prefs.edit().putInt(BROKEN, version).putBoolean(STARTING, false).commit()
+        }
+        return prefs.getInt(BROKEN, 0) == version
+    }
+
+    /**
+     * Marks a start in progress; [started] clears it once a frame has been drawn, or the start was
+     * given up without a crash (the screen closed, or the player left the app while it was loading).
+     */
     @SuppressLint("ApplySharedPref")
     fun starting(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(STARTING, true).commit()
@@ -221,11 +236,14 @@ internal abstract class FilamentStage(protected val context: Context) : UiHelper
     fun resume() {
         if (running || destroyed) return
         running = true
+        if (!drawn) Filament3D.starting(context)
         if (frames == 0) waitingSince = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
     }
 
     fun pause() {
+        // Android may close an app that is out of sight at any time: that says nothing about 3D.
+        if (running && !drawn) Filament3D.started(context)
         running = false
         Choreographer.getInstance().removeFrameCallback(this)
     }
@@ -430,9 +448,11 @@ private fun <T : FilamentStage> FilamentSurfaceFor(
     val failedNow by rememberUpdatedState(onFailed)
     var broken by remember(key) { mutableStateOf(false) }
     val stage = remember(key) {
+        var started: Context? = null
         try {
             val app = context.applicationContext ?: context
             Filament3D.starting(app)
+            started = app
             create(app).let { stage ->
                 // Failed here before since the app started: straight to the classic drawing.
                 // (Closing it clears the start mark.)
@@ -444,6 +464,8 @@ private fun <T : FilamentStage> FilamentSurfaceFor(
                 }
             }
         } catch (t: Throwable) {
+            // It said no without closing the app: the next start may try again.
+            started?.let(Filament3D::started)
             null
         }
     }

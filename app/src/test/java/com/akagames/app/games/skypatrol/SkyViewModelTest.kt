@@ -1,5 +1,6 @@
 package com.akagames.app.games.skypatrol
 
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -7,7 +8,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.akagames.app.FakeRecordStore
 import com.akagames.app.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -21,9 +25,15 @@ import kotlin.random.Random
 class SkyViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
-    private inline fun withVm(records: FakeRecordStore, block: (SkyViewModel, ViewModelStore) -> Unit) {
+    private inline fun TestScope.withVm(records: FakeRecordStore, frameMs: Long = 16, block: (SkyViewModel, ViewModelStore) -> Unit) {
         val store = ViewModelStore()
-        val vm = ViewModelProvider.create(store, viewModelFactory { initializer { SkyViewModel(records, Random(1)) } })[SkyViewModel::class]
+        val clock = object : MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                delay(frameMs)
+                return onFrame(currentTime * 1_000_000L)
+            }
+        }
+        val vm = ViewModelProvider.create(store, viewModelFactory { initializer { SkyViewModel(records, Random(1), clock) } })[SkyViewModel::class]
         try {
             block(vm, store)
         } finally {
@@ -106,6 +116,22 @@ class SkyViewModelTest {
             vm.restart()
             assertEquals(SkyDifficulty.Easy, vm.state.value.game.difficulty)
             assertEquals(SkyRules.HEIGHT, vm.state.value.game.height)
+        }
+    }
+
+    @Test fun `the game runs at the same speed on slow, ordinary and fast screens`() = runTest(main.dispatcher) {
+        for (frameMs in listOf(8L, 11L, 16L, 33L, 50L)) withVm(FakeRecordStore(), frameMs) { vm, _ ->
+            vm.start()
+            advanceTimeBy(3_000)
+            assertEquals("a frame every $frameMs ms", 3f, vm.state.value.game.time, 0.03f + 2 * frameMs / 1000f)
+        }
+    }
+
+    @Test fun `after a long stall the game carries on instead of jumping`() = runTest(main.dispatcher) {
+        withVm(FakeRecordStore(), 2_000) { vm, _ ->
+            vm.start()
+            advanceTimeBy(4_001)
+            assertEquals(6 * SkyRules.STEP, vm.state.value.game.time, 0.001f)
         }
     }
 }

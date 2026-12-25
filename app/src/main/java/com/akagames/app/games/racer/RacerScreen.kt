@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.akagames.app.games.hd.Pictures3D
 import com.akagames.app.games.tilt.PhoneTilt
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.theme.hudPanel
 import com.akagames.app.theme.darkLook
 import android.app.Activity
@@ -21,10 +22,7 @@ import com.akagames.app.games.hd.Filament3D
 import com.akagames.app.games.racer.hd.RacerRoad3D
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -124,6 +122,7 @@ import com.akagames.app.ui.SettingSection
 import com.akagames.app.ui.SoundSettingRows
 import com.akagames.app.ui.appContainer
 import com.akagames.app.ui.gameViewModel
+import com.akagames.app.ui.holdToPress
 import com.akagames.app.ui.onAccentColor
 import com.akagames.app.ui.rememberBest
 import com.akagames.app.ui.rememberGameHaptics
@@ -322,6 +321,10 @@ private fun EngineSound(game: RacerState, sound: GameSound, car: RacerCar) {
     ) { Pedals(game.speed, throttle = !game.braking, brake = game.braking) }
     if (live) return
     val stream = remember { intArrayOf(0) }
+    SilenceOnPause {
+        sound.stopLoop(stream[0])
+        stream[0] = 0
+    }
     val running = game.status == RacerStatus.Running
     SideEffect {
         if (running) {
@@ -626,13 +629,9 @@ private fun SteerArrows(onSteering: (Float) -> Unit, modifier: Modifier) {
                     .testTag(if (dir < 0) "racer_left" else "racer_right")
                     .semantics { contentDescription = if (dir < 0) "Steer left, hold" else "Steer right, hold"; role = Role.Button }
                     .pointerInput(dir) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            down = true
-                            steering(dir)
-                            waitForUpOrCancellation()
-                            down = false
-                            steering(0f)
+                        holdToPress { held ->
+                            down = held
+                            steering(if (held) dir else 0f)
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -673,22 +672,7 @@ internal fun Pedal(label: String, tag: String, description: String, w: Int, h: I
             .systemGestureExclusion()
             .testTag(tag)
             .semantics { contentDescription = description; role = Role.Button }
-            .pointerInput(Unit) {
-                // Held until every finger on the pedal lifts, even if the thumb rolls off its edge.
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false).consume()
-                    press(true)
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            event.changes.forEach { it.consume() }
-                            if (event.changes.none { it.pressed }) break
-                        }
-                    } finally {
-                        press(false)
-                    }
-                }
-            },
+            .pointerInput(Unit) { holdToPress { press(it) } },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(w.dp, h.dp), contentAlignment = Alignment.BottomCenter) {

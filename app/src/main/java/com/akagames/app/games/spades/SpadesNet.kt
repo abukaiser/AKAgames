@@ -1,5 +1,7 @@
 package com.akagames.app.games.spades
 
+import com.akagames.app.games.lan.openLanSocket
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,7 +91,7 @@ class SpadesConnection(
                 val line = readLine(input) ?: break
                 val msg = SpadesWire.decode(line) ?: continue
                 if (msg == SpadesMsg.Ping) continue
-                withContext(deliver) { if (!closed.get()) onMessage(msg) }
+                withContext(deliver) { if (!closed.get() && !quiet.get()) onMessage(msg) }
             }
         } catch (_: SocketTimeoutException) {
         } catch (_: Exception) {
@@ -104,7 +106,7 @@ class SpadesConnection(
             val b = input.read()
             if (b < 0) return if (buf.size() > 0) buf.toString("UTF-8") else null
             if (b == '\n'.code) return buf.toString("UTF-8")
-            if (buf.size() >= SpadesWire.MAX_LINE) throw java.io.IOException("line too long")
+            if (buf.size() >= SpadesWire.MAX_LINE) throw IOException("line too long")
             buf.write(b)
         }
     }
@@ -127,7 +129,8 @@ class SpadesServer(
     private val onMessage: (key: Int, SpadesMsg) -> Unit,
     private val onGone: (key: Int) -> Unit,
 ) {
-    private var server: ServerSocket? = null
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var stopped = false
     private val connections = mutableMapOf<Int, SpadesConnection>()
     private val nextKey = AtomicInteger(1)
     private var acceptJob: Job? = null
@@ -137,6 +140,11 @@ class SpadesServer(
         val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(SpadesNet.PORT)) } }
             .getOrElse { ServerSocket(0) }
         server = socket
+        // Closed again before it had even opened: don't go on listening.
+        if (stopped) {
+            socket.close()
+            throw IOException("Closed before it opened")
+        }
         acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
@@ -164,6 +172,7 @@ class SpadesServer(
     }
 
     fun stop() {
+        stopped = true
         acceptJob?.cancel()
         runCatching { server?.close() }
         connections.values.forEach { it.close() }
@@ -190,9 +199,7 @@ object SpadesNet {
         onMessage: (SpadesMsg) -> Unit,
         onClosed: () -> Unit,
     ): SpadesConnection {
-        val socket = withContext(Dispatchers.IO) {
-            Socket().apply { connect(InetSocketAddress(host, port), CONNECT_MS) }
-        }
+        val socket = openLanSocket(host, port, CONNECT_MS)
         return SpadesConnection(socket, scope, onMessage, onClosed)
     }
 

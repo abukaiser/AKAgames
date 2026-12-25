@@ -24,7 +24,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +119,9 @@ import com.akagames.app.ui.SettingChoiceRow
 import com.akagames.app.ui.SettingLinkRow
 import com.akagames.app.ui.SettingSection
 import com.akagames.app.ui.SoundSettingRows
+import com.akagames.app.ui.holdToPress
 import com.akagames.app.ui.onAccentColor
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -405,7 +406,8 @@ private fun MissionTile(m: Mission, stars: Int, open: Boolean, accent: Color, on
 internal fun CityGarageScreen(vm: CityViewModel, accent: Color, hd: Boolean = false, onBack: () -> Unit) {
     val progress by vm.progress.collectAsStateLifecycle()
     val p = progress ?: CityProgress()
-    var shown by remember { mutableStateOf(p.car) }
+    // Opens on the car you drive, once the saved garage has loaded.
+    var shown by remember(p.car) { mutableStateOf(p.car) }
     val skins = rememberCarSkins()
     val renderer = remember { CityRenderer(skins) }
     val start = remember { System.nanoTime() }
@@ -659,7 +661,7 @@ private fun BoxScope.DriveHud(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TIME", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
                 Text(
-                    "%d:%02d".format(t / 60, t % 60),
+                    "%d:%02d".format(Locale.ROOT, t / 60, t % 60),
                     style = NumberStyle.copy(fontFamily = Inter, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = if (t <= 10 && hud.status == CityStatus.Running) Color(0xFFFF6B6B) else Color.White),
                 )
             }
@@ -869,13 +871,9 @@ private fun SteerButtons(vm: CityViewModel) {
                     .testTag(if (dir < 0) "city_left" else "city_right")
                     .semantics { contentDescription = if (dir < 0) "Steer left, hold" else "Steer right, hold"; role = Role.Button }
                     .pointerInput(dir) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            down = true
-                            vm.steerButton(dir)
-                            waitForUpOrCancellation()
-                            down = false
-                            vm.steerButton(0f)
+                        holdToPress { held ->
+                            down = held
+                            vm.steerButton(if (held) dir else 0f)
                         }
                     },
                 contentAlignment = Alignment.Center,

@@ -182,4 +182,16 @@ class RepositoriesTest {
             assertEquals(ThemeMode.System, SettingsRepository(ds).settings.first().themeMode)
         }
     }
+
+    @Test fun `a damaged file starts afresh instead of failing every time the app opens`() {
+        val file = File(tmp.root, "settings.preferences_pb").apply { writeBytes(ByteArray(64) { 0xFF.toByte() }) }
+        runBlocking {
+            val job = Job()
+            val store = PreferenceDataStoreFactory.create(StartAfresh, scope = CoroutineScope(Dispatchers.IO + job)) { file }
+            assertEquals(AppSettings(), SettingsRepository(store).settings.first())
+            SettingsRepository(store).setHaptics(false)
+            job.cancelAndJoin()
+        }
+        withStore(file) { assertFalse(SettingsRepository(it).settings.first().haptics) }
+    }
 }

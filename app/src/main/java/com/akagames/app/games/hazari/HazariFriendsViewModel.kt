@@ -2,6 +2,7 @@ package com.akagames.app.games.hazari
 
 import androidx.lifecycle.viewModelScope
 import com.akagames.app.data.GameRecordStore
+import com.akagames.app.games.lan.orNullOnFailure
 import com.akagames.app.games.spades.FoundTable
 import com.akagames.app.games.spades.Seat
 import kotlinx.coroutines.CoroutineDispatcher
@@ -164,7 +165,7 @@ class HazariFriendsViewModel(
         _friends.value = FriendsUi(step = FriendsStep.Hosting, isHost = true, hostName = room.hostName, mySeat = 0, target = target, rules = rules, seats = room.seats())
         hostWatch = viewModelScope.launch {
             launch {
-                val port = runCatching { srv.start() }.getOrElse {
+                val port = orNullOnFailure { srv.start() } ?: run {
                     end(FriendsProblem.CantHost)
                     return@launch
                 }
@@ -246,9 +247,9 @@ class HazariFriendsViewModel(
         val (address, port) = destination ?: return
         val deadline = System.currentTimeMillis() + if (first) 0 else RECONNECT_MS
         while (true) {
-            val connection = runCatching {
+            val connection = orNullOnFailure {
                 HazariNet.connect(address, port, viewModelScope, onMessage = ::onHostMessage, onClosed = ::onLost)
-            }.getOrNull()
+            }
             if (connection != null) {
                 link = connection
                 connection.send(HazariMsg.Hello(HazariWire.PROTOCOL, myName, clientId, avatar))

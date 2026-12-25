@@ -1,5 +1,6 @@
 package com.akagames.app.games.skypatrol
 
+import com.akagames.app.sound.SilenceOnPause
 import com.akagames.app.theme.stylePanel
 import com.akagames.app.theme.currentLook
 import com.akagames.app.theme.Inter
@@ -303,6 +304,7 @@ private fun JetEngineSound(game: SkyState, sound: GameSound) {
     val voice = remember { JetVoice(EngineAudio.RATE) }
     val live = remember(sound.on) { if (sound.on) EngineAudio.start(voice) else null }
     DisposableEffect(live) { onDispose { live?.release() } }
+    SilenceOnPause { live?.active = false }
     val shown = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
     val running = game.status == SkyStatus.Running && shown
     SideEffect {

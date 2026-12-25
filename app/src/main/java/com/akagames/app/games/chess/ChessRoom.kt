@@ -27,7 +27,14 @@ class ChessRoom(
     private data class Guest(val clientId: String, val person: ChessPerson, val key: Int?)
 
     /** [awaySince] is when the friend's phone was lost, by [now]. */
-    data class View(val host: ChessPerson, val guest: ChessPerson?, val state: ChessState?, val awaySince: Long? = null)
+    data class View(
+        val host: ChessPerson,
+        val guest: ChessPerson?,
+        val state: ChessState?,
+        val awaySince: Long? = null,
+        /** The friend said goodbye (rather than losing the connection) and can't come back to this room. */
+        val guestLeft: Boolean = false,
+    )
 
     private val host = ChessPerson(hostName.trim().ifEmpty { "Host" }, hostAvatar)
     private var guest: Guest? = null
@@ -46,7 +53,7 @@ class ChessRoom(
 
     private fun publish(refused: Boolean = false) {
         val s = state
-        _view.value = View(host, guest?.person, s, awaySince)
+        _view.value = View(host, guest?.person, s, awaySince, guestLeft = guest?.clientId?.isEmpty() == true)
         val key = guest?.key ?: return
         if (s != null) send(key, ChessMsg.State(s.copy(clock = s.clock?.let { c -> c.stop(now()).copy(running = c.running) }), refused))
     }

@@ -246,7 +246,7 @@ internal fun ChessBoard(
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             finger = change.position
-                            if (mine && dragged == null && (change.position - down.position).getDistance() > slop) dragged = square
+                            if (mine && dragged == null && now.side(square) == who && (change.position - down.position).getDistance() > slop) dragged = square
                             change.consume()
                             if (change.changedToUpIgnoreConsumed()) { ended = true; break }
                         }
@@ -383,7 +383,8 @@ internal fun ChessBoard(
                 val from = place(it.from) + Offset(cell / 2, cell / 2)
                 arrow(from, from + (place(it.to) - place(it.from)) * (0.35f + 0.65f * pointing.value), cell)
             }
-            dragged?.let { piece(position.at(it), finger - Offset(cell / 2, cell * 0.60f), high = 0.62f) }
+            // The square can be empty for a moment: a move taken back while its piece is being dragged.
+            dragged?.takeIf { position.at(it) != 0 }?.let { piece(position.at(it), finger - Offset(cell / 2, cell * 0.60f), high = 0.62f) }
         }
 
         // The squares as TalkBack, a keyboard and the tests find them.

@@ -34,6 +34,7 @@ import com.google.android.filament.View
 import com.google.android.filament.gltfio.FilamentAsset
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -105,9 +106,12 @@ internal class RacerRideStage(
         // out of it smoothly; half the true angle, and never more than about 8 degrees, so it never swerves.
         val across = if (crashed || state.status != RacerStatus.Running) 0f else state.sideSpeed * LAT
         val heading = (atan2(across, max(state.speed / 3.6f, 8f)) * 0.5f).coerceIn(-MAX_YAW, MAX_YAW)
-        yaw += (heading - yaw) * 0.25f
+        yaw += (heading - yaw) * ease(17f)
         return true
     }
+
+    /** How far to move towards a target this frame, at [rate] a second: as quick at 120 frames a second as at 60. */
+    private fun ease(rate: Float) = 1f - exp(-frameTime * rate)
 
     override fun setUpPlayer() {
         carAsset = kit.load("player_${car.name.lowercase()}.glb")
@@ -280,7 +284,7 @@ internal class RacerRideStage(
             shown.clear()
             // From behind and above, following your lane a little lazily.
             if (followD.isNaN() || state.status == RacerStatus.Ready) followD = playerD
-            followD += (playerD * 0.85f - followD) * 0.12f
+            followD += (playerD * 0.85f - followD) * ease(7.7f)
             val back = if (crashed) 8.2f + min(state.crashAge, 2f) * 1.5f else 8.2f
             val up = if (crashed) 2.35f + min(state.crashAge, 2f) * 0.5f else 2.35f
             val h = at(sp - back, followD)

@@ -3,6 +3,7 @@ package com.akagames.app.games.chess
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Why a game ended. */
 enum class EndReason(val label: String, val isDraw: Boolean = false) {
@@ -96,7 +97,7 @@ class ChessGame private constructor(
             lines.append(word); width += word.length
         }
         return tag("Event", event) + tag("Site", "AKAgames") +
-            tag("Date", DateTimeFormatter.ofPattern("yyyy.MM.dd").withZone(zone).format(Instant.ofEpochMilli(startedAt))) +
+            tag("Date", DateTimeFormatter.ofPattern("yyyy.MM.dd", Locale.ROOT).withZone(zone).format(Instant.ofEpochMilli(startedAt))) +
             tag("Round", "-") + tag("White", white) + tag("Black", black) + tag("Result", score) +
             tag("TimeControl", if (time.minutes == 0) "-" else "${time.minutes * 60}") +
             (end?.let { tag("Termination", it.reason.label) } ?: "") + "\n$lines\n"
@@ -152,5 +153,5 @@ data class ChessClock(val white: Long, val black: Long, val running: ChessSide? 
 fun clockText(ms: Long): String {
     if (ms in 1 until 10_000) return "0:0${ms / 1000}.${ms % 1000 / 100}"
     val s = (ms + 999) / 1000
-    return "${s / 60}:${"%02d".format(s % 60)}"
+    return "${s / 60}:${"%02d".format(Locale.ROOT, s % 60)}"
 }

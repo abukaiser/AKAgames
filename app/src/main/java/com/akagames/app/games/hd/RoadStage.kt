@@ -437,11 +437,11 @@ internal abstract class RoadStage(context: Context) : FilamentStage(context) {
     // ---------------------------------------------------------------- the frame
 
     override fun update(frameTimeNanos: Long) {
-        if (!readFrame()) return
         val dt = if (lastNanos == 0L) 0f else ((frameTimeNanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
+        frameTime = dt
+        if (!readFrame()) return
         lastNanos = frameTimeNanos
         clock += dt
-        frameTime = dt
         follow(sp)
         layRoad(sp)
 

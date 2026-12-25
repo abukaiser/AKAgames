@@ -1,5 +1,6 @@
 package com.akagames.app.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -9,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,8 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Brush
@@ -155,6 +157,8 @@ fun HomeScreen(onOpenGame: (String) -> Unit, onNavigate: (String) -> Unit) {
     val games = filterGames(pool, category, query)
     val closeSearch = { query = ""; searchOpen = false }
     val showTab: (HomeTab) -> Unit = { closeSearch(); categoryName = null; tabName = it.name }
+    // Back undoes what was opened here, a step at a time, before it leaves the app.
+    BackHandler(enabled = searchOpen || tab != HomeTab.Home) { if (searchOpen) closeSearch() else showTab(HomeTab.Home) }
     val featured = remember(ui.recentGameId) { featuredGames(ui.recentGameId) }
 
     Column(Modifier.fillMaxSize()) {
@@ -366,9 +370,11 @@ private fun HeroCarousel(
     if (games.isEmpty()) return
     val pager = rememberPagerState { games.size }
     val reducedMotion = LocalReducedMotion.current
-    // Moves on by itself every few seconds, unless the reader is swiping or prefers less motion.
-    LaunchedEffect(pager, reducedMotion, pager.isScrollInProgress) {
-        if (reducedMotion || games.size < 2) return@LaunchedEffect
+    val swiping by pager.interactionSource.collectIsDraggedAsState()
+    // Moves on by itself every few seconds, unless the reader is swiping or prefers less motion. (It
+    // waits on the swipe, not on any scrolling: its own would stop it, a frame after it began.)
+    LaunchedEffect(pager, reducedMotion, swiping) {
+        if (reducedMotion || swiping || games.size < 2) return@LaunchedEffect
         while (true) {
             delay(6_000)
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % games.size)
