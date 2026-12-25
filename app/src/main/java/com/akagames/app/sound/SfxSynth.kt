@@ -105,6 +105,12 @@ enum class Sfx(val gain: Float, val onDemand: Boolean = false) {
     GlowPlace(0.5f, onDemand = true),
     GlowBurst(0.6f, onDemand = true),
     GlowBlast(0.75f, onDemand = true),
+
+    // Ludo: a die on a wooden board, and light wooden tokens
+    LudoRoll(0.7f, onDemand = true),
+    LudoHop(0.4f, onDemand = true),
+    LudoCapture(0.7f, onDemand = true),
+    LudoHome(0.65f, onDemand = true),
 }
 
 /**
@@ -747,6 +753,39 @@ object SfxSynth {
                 b.add(0f, tone(150f, 48f, 0.3f, decay = 11f, attack = 0.002f), 0.9f)
                 listOf(784f, 988f, 1175f, 1568f, 1976f).forEachIndexed { i, f -> b.add(i * 0.035f, bell(f, 0.75f, decay = 5.5f), 0.5f) }
                 b.add(0f, band(0.6f, { t -> 2200f + 6000f * t }, 2.5f, random) { t -> (t / 0.02f).coerceAtMost(1f) * exp(-t * 6f) }, 0.4f)
+            }
+            Sfx.LudoRoll -> {
+                // The die knocks on the wood, closer and closer together and softer, until it lies still.
+                b = Buffer(0.75f)
+                var at = 0f
+                var gap = 0.13f
+                var loud = 1f
+                while (at < 0.6f) {
+                    val f = 620f + random.nextFloat() * 420f
+                    b.add(at, tone(f, f * 0.7f, 0.05f, decay = 75f, attack = 0.0007f), 0.8f * loud)
+                    b.add(at, tone(230f, 150f, 0.07f, decay = 48f, attack = 0.001f), 0.6f * loud)
+                    b.add(at, noise(0.02f, 0.25f, 190f, random), 0.45f * loud)
+                    at += gap
+                    gap = (gap * 0.84f).coerceAtLeast(0.035f)
+                    loud *= 0.87f
+                }
+            }
+            Sfx.LudoHop -> {
+                b = Buffer(0.1f)
+                b.add(0f, tone(520f, 400f, 0.08f, decay = 45f, attack = 0.001f))
+                b.add(0f, tone(1240f, 1100f, 0.03f, decay = 95f), 0.25f)
+                b.add(0f, noise(0.01f, 0.35f, 260f, random), 0.25f)
+            }
+            Sfx.LudoCapture -> {
+                // A knock, and the token sent sliding back.
+                b = Buffer(0.55f)
+                b.add(0f, tone(300f, 120f, 0.12f, decay = 24f, attack = 0.001f))
+                b.add(0f, noise(0.03f, 0.4f, 110f, random), 0.6f)
+                b.add(0.07f, tone(980f, 240f, 0.38f, decay = 5f, attack = 0.01f), 0.5f)
+            }
+            Sfx.LudoHome -> {
+                b = Buffer(0.8f)
+                listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.075f, bell(f, 0.55f, decay = 6.5f), 0.6f) }
             }
             Sfx.CarromLose -> {
                 b = Buffer(1.3f)

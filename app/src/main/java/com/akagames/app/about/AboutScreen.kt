@@ -133,6 +133,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Casino, "Spades", "The classic card game: pick your partner and rivals from a cast of characters, bid your tricks and beat the other pair. With undo, stats and house rules."),
     Feature(Icons.Filled.Adjust, "Carrom", "Flick the striker and pocket your coins on a real-feeling board: Classic, Freestyle and Disc Pool, against the computer, on one phone or with 2 to 4 friends on Wi-Fi."),
     Feature(Icons.Filled.Extension, "Chess", "The full game against the computer at seven levels, or with a friend on Wi-Fi, with clocks, hints and your past games to replay."),
+    Feature(Icons.Filled.Casino, "Ludo", "Race your four tokens home with 2 to 4 players: against the computer, on one phone, or with friends on Wi-Fi, with emoji to tease them."),
     Feature(Icons.Filled.EmojiEvents, "Personal bests", "Your best results are saved for every game, with a Play again shortcut on the home screen."),
     Feature(Icons.Filled.DarkMode, "Your way", "Find games by category or search, light, dark or system theme, grid or list library, vibration and calmer animations."),
     Feature(Icons.Filled.SystemUpdate, "Updates", "Check for updates inside the app. New versions install over the old one and keep your scores."),

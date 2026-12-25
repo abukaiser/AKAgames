@@ -10,6 +10,7 @@ import com.akagames.app.games.chess.ChessClub
 import com.akagames.app.games.eggcatcher.EggCatcherGame
 import com.akagames.app.games.glowgrid.GlowGridGame
 import com.akagames.app.games.hazari.HazariGame
+import com.akagames.app.games.ludo.LudoGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
 import com.akagames.app.games.numberslide.NumberSlideGame
@@ -222,6 +223,17 @@ object GameRegistry {
             category = GameCategory.CardsAndBoard,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
             content = { onExit -> ChessClub.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = LudoGame.ID,
+            title = "Ludo",
+            description = "Roll the die, race four tokens home and send your rivals back: 2 to 4 players, against the computer or friends on Wi-Fi.",
+            artwork = R.drawable.art_ludo,
+            banner = R.drawable.banner_ludo,
+            accent = Accents.Pink,
+            category = GameCategory.CardsAndBoard,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 game won" else "$it games won" },
+            content = { onExit -> LudoGame.Screen(onExit) },
         ),
     )
 

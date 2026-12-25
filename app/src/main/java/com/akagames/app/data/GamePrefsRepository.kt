@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 class GamePrefsRepository(private val dataStore: DataStore<Preferences>) {
     private companion object {
         const val PICTURE = "avatar"
-        val PICTURE_GAMES = listOf("spades", "hazari", "carrom", "chess")
+        val PICTURE_GAMES = listOf("spades", "hazari", "carrom", "chess", "ludo")
     }
 
     fun prefs(gameId: String): Flow<Map<String, String>> {

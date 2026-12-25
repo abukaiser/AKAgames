@@ -100,8 +100,8 @@ class GlowRulesTest {
         }
     }
 
-    @Test fun `its sounds, and only they, wait until it is opened`() {
-        assertEquals(GlowGridGame.sounds, com.akagames.app.sound.Sfx.entries.filter { it.onDemand })
+    @Test fun `its sounds wait until it is opened`() {
+        assertEquals(GlowGridGame.sounds, com.akagames.app.sound.Sfx.entries.filter { it.onDemand && it.name.startsWith("Glow") })
     }
 
     @Test fun `the same seed plays the same round`() {

@@ -1,3 +1,8 @@
+## 1.1.82
+- New game: Ludo! Race your four tokens home and send your rivals back. Find it under Cards & Board.
+- Play with 2 to 4 friends, each on their own phone on the same Wi-Fi or hotspot, against the computer, or together on one phone. Send emoji while you play.
+- Classic or Quick games, three computer levels, house rules in its settings, and you can save and carry on later. The dice are the same for everyone.
+
 ## 1.1.81
 - New game: Glow Grid! Drag glowing pieces onto the board, fill a row or column and watch it burst. Find it under Puzzle.
 - Classic goes on for as long as you can: burst several lines at once and keep a streak going for big scores. Quest has endless levels with stars to free.

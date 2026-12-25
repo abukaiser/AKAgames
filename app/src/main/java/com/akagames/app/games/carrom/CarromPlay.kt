@@ -612,7 +612,7 @@ private class Paper(random: Random) {
 }
 
 @Composable
-private fun Confetti() {
+internal fun Confetti() {
     if (LocalReducedMotion.current) return
     val time = remember { Animatable(0f) }
     val papers = remember { Random(System.nanoTime()).let { r -> List(90) { Paper(r) } } }

@@ -58,7 +58,7 @@ class RepositoriesTest {
     @Test fun `one picture for every game with friends`() = withStore(File(tmp.root, "pictures.preferences_pb")) { ds ->
         val repo = GamePrefsRepository(ds)
         suspend fun picture(game: String) = repo.prefs(game).first()["avatar"]
-        val games = listOf("spades", "hazari", "carrom", "chess")
+        val games = listOf("spades", "hazari", "carrom", "chess", "ludo")
         assertTrue(games.all { picture(it) == null })
         // Chosen in one game by an earlier version: the others show it, unless they have their own.
         repo.setAll("hazari", mapOf("avatar" to "f:rosa"))
