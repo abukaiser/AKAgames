@@ -15,6 +15,7 @@ import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
 import com.akagames.app.games.numberslide.NumberSlideGame
 import com.akagames.app.games.racer.HighwayDashGame
+import com.akagames.app.games.skyline.SkylineGame
 import com.akagames.app.games.skypatrol.SkyPatrolGame
 import com.akagames.app.games.spades.SpadesGame
 import com.akagames.app.games.tictactoe.TicTacToeGame
@@ -135,6 +136,17 @@ object GameRegistry {
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.HigherIsBetter, summary = GlowGridGame::bestSummary) { "Best: $it" },
             content = { onExit -> GlowGridGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = SkylineGame.ID,
+            title = "Skyline Sprint",
+            description = "Run over the rooftops in 3D: jump, slide and dodge, collect coins, unlock characters and finish the day's missions.",
+            artwork = R.drawable.art_skyline,
+            banner = R.drawable.banner_skyline,
+            accent = Accents.Violet,
+            category = GameCategory.Arcade,
+            record = RecordSpec(ScoreDirection.HigherIsBetter) { "Best: $it" },
+            content = { onExit -> SkylineGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SkyPatrolGame.ID,

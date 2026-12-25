@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
@@ -126,6 +127,7 @@ private val FEATURES = listOf(
     Feature(Icons.Filled.Apps, "Number Slide", "Slide the tiles back into order in the fewest moves."),
     Feature(Icons.Filled.Grid4x4, "Block Escape", "Slide the wooden blocks aside to free the red block, across 60 levels in five packs."),
     Feature(Icons.Filled.AutoAwesome, "Glow Grid", "Drop glowing pieces on the board and burst whole rows and columns, for the best score or through endless Quest levels."),
+    Feature(Icons.AutoMirrored.Filled.DirectionsRun, "Skyline Sprint", "Run over the rooftops in 3D: jump, slide and dodge, collect coins, unlock six characters and finish three missions a day."),
     Feature(Icons.Filled.Flight, "Sky Patrol", "Fly through eight levels of enemy waves and bosses, each with its own scenery, on Easy, Normal or Hard."),
     Feature(Icons.Filled.DirectionsCar, "Highway Dash", "Drive a busy highway in 3D, from the cockpit or behind the car, and score bonus points for close passes."),
     Feature(Icons.Filled.TwoWheeler, "Moto Rush", "Ride a motorbike through traffic over your own handlebars, in four places and three modes, and collect twelve bikes."),

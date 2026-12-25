@@ -17,7 +17,7 @@ class GameFilterTest {
     }
 
     @Test fun `categories show only their games`() {
-        assertEquals(listOf("skypatrol", "racer", "moto", "eggcatcher"), ids(GameCategory.Arcade, ""))
+        assertEquals(listOf("skyline", "skypatrol", "racer", "moto", "eggcatcher"), ids(GameCategory.Arcade, ""))
         assertEquals(listOf("memory", "numberslide", "blocks", "arrows", "glowgrid"), ids(GameCategory.Puzzle, ""))
         assertEquals(listOf("tictactoe", "spades", "hazari", "carrom", "chess", "ludo"), ids(GameCategory.CardsAndBoard, ""))
     }
@@ -29,8 +29,9 @@ class GameFilterTest {
         assertEquals(listOf("spades"), ids(null, "trump"))
         assertEquals(listOf("hazari"), ids(null, "hazari"))
         assertEquals(listOf("hazari"), ids(null, "হাজারী"))
-        assertEquals(listOf("skypatrol", "racer", "moto", "eggcatcher"), ids(null, "arcade"))
-        assertEquals(listOf("numberslide", "blocks"), ids(null, "slide"))
+        assertEquals(listOf("skyline", "skypatrol", "racer", "moto", "eggcatcher"), ids(null, "arcade"))
+        assertEquals(listOf("numberslide", "blocks", "skyline"), ids(null, "slide"))
+        assertEquals(listOf("skyline"), ids(null, "rooftops"))
         assertEquals(listOf("eggcatcher"), ids(null, "egg"))
         assertEquals(listOf("carrom"), ids(null, "carrom"))
         assertEquals(listOf("carrom"), ids(null, "striker"))

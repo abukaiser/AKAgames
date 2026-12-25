@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#6A4BB0" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#FF9A6B" android:pathData="M0,58 h120 v42 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 Z" />
+    <path android:fillColor="#FFD37A" android:pathData="M66,52 a20,20 0 1 0 40,0 a20,20 0 1 0 -40,0 Z" />
+    <!-- Buildings behind -->
+    <path android:fillColor="#8E5FB8" android:pathData="M0,44 h20 v-12 h18 v34 h14 v-18 h16 v26 h22 v-14 h30 v34 h-120 Z" />
+    <path android:fillColor="#FFE0A0" android:pathData="M6,52 h5 v6 h-5 Z M24,40 h5 v6 h-5 Z M24,52 h5 v6 h-5 Z M57,56 h5 v6 h-5 Z M97,68 h5 v6 h-5 Z M108,68 h5 v6 h-5 Z" />
+    <!-- The roof, a gap, and the next roof -->
+    <path android:fillColor="#3B2C6E" android:pathData="M0,94 h70 v26 h-50 a20,20 0 0 1 -20,-20 Z M92,94 h28 v6 a20,20 0 0 1 -20,20 h-8 Z" />
+    <path android:fillColor="#F4C542" android:pathData="M0,90 h72 v6 h-72 Z M90,90 h30 v6 h-30 Z" />
+    <!-- The runner, in mid-stride -->
+    <path android:strokeColor="#2B3A67" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M53,60 L66,66 L63,80 M51,60 L41,71 L28,69" />
+    <path android:strokeColor="#FF6B35" android:strokeWidth="15" android:strokeLineCap="round" android:pathData="M52,57 L58,39" />
+    <path android:strokeColor="#E8551F" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M59,39 L70,48 L80,42 M55,39 L43,45 L38,55" />
+    <path android:fillColor="#B97A50" android:pathData="M52,22 a12,12 0 1 0 24,0 a12,12 0 1 0 -24,0 Z" />
+    <path android:fillColor="#2B3A67" android:pathData="M51,21 a13,13 0 0 1 26,-1 Z M46,18 h12 v5 h-12 Z" />
+    <path android:strokeColor="#F4F6F8" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M62,83 h7 M26,66 v7" />
+    <!-- Coins -->
+    <path android:fillColor="#C98A12" android:pathData="M84,34 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M98,54 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z" />
+    <path android:fillColor="#FFC845" android:pathData="M85.5,34 a6.5,6.5 0 1 0 13,0 a6.5,6.5 0 1 0 -13,0 Z M99.5,54 a6.5,6.5 0 1 0 13,0 a6.5,6.5 0 1 0 -13,0 Z" />
+</vector>

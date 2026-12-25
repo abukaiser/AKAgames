@@ -1,0 +1,252 @@
+package com.akagames.app.games.skyline
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+/**
+ * A careful player: looks at the next row, goes to the nearest lane that can be passed, jumps gaps
+ * and low things and slides under high ones.
+ */
+internal class AutoRunner(private val sim: RunSim) {
+    private var handled: Obstacle? = null
+
+    fun think() {
+        val v = RunCourse.speedAt(sim.s)
+        val roof = sim.course.roofs.firstOrNull { sim.s <= it.end } ?: return
+        val next = sim.course.obstacles.firstOrNull { it.end > sim.s - 0.3f }
+        if (roof.end < (next?.s ?: Float.MAX_VALUE)) {
+            if (sim.grounded && roof.end - sim.s < v * 0.13f) sim.jump()
+            return
+        }
+        next ?: return
+        val row = sim.course.obstacles.filter { it.s == next.s }
+        fun at(lane: Int) = row.firstOrNull { it.lane == lane }
+        if (sim.s < next.s) {
+            val to = (0 until RunCourse.LANES).filter { at(it)?.kind?.wall != true }
+                .minWith(compareBy({ abs(it - sim.lane) }, { if (at(it) == null) 0 else 1 }))
+            if (to != sim.lane && next.s - sim.s < v * 0.8f) sim.swerve(to - sim.lane)
+        }
+        val o = at(sim.lane) ?: return
+        if (handled === o) return
+        val time = (o.s + o.kind.length / 2 - sim.s) / v
+        if (o.kind.jump && time < RunSim.AIR_TIME / 2) { sim.jump(); handled = o }
+        if (o.kind.slide && time < 0.3f) { sim.slide(); handled = o }
+    }
+
+    /** Runs until [metres] or the end; returns true if it got there. */
+    fun run(metres: Float, dt: Float = 1 / 60f): Boolean {
+        sim.start()
+        while (sim.s < metres && sim.status == RunStatus.Running) {
+            think()
+            sim.advance(dt)
+        }
+        return sim.s >= metres
+    }
+}
+
+class RunRulesTest {
+    private fun RunSim.go(seconds: Float) = repeat((seconds * 120).toInt()) { advance(RunSim.STEP) }
+
+    @Test fun `every course can be run`() {
+        val fell = (1..60).filterNot { seed -> AutoRunner(RunSim(seed)).run(5000f) }
+        assertEquals("seeds nobody could finish", emptyList<Int>(), fell)
+    }
+
+    @Test fun `every row leaves a way through and room to reach it`() {
+        for (seed in 1..80) {
+            val c = RunCourse(seed)
+            c.extend(6000f)
+            val rows = c.obstacles.groupBy { it.s }.toSortedMap()
+            for ((s, row) in rows) {
+                assertTrue("seed $seed at $s", row.count { it.kind.wall } < RunCourse.LANES)
+                val roof = c.roofs.single { s >= it.start && s <= it.end }
+                assertTrue("on the roof", row.all { it.end < roof.end - RunCourse.speedAt(s) * 0.5f })
+                assertTrue("seen after landing", s - roof.start > RunCourse.speedAt(s) * 0.9f)
+            }
+            rows.keys.zipWithNext { a, b ->
+                val clear = b - rows[a]!!.maxOf { it.end }
+                assertTrue("seed $seed: $clear m at $a", clear >= RunCourse.speedAt(a) * 0.8f)
+            }
+            c.roofs.zipWithNext { a, b -> assertTrue("a jump clears it", b.start - a.end < RunCourse.speedAt(a.end) * RunSim.AIR_TIME * 0.7f) }
+            for (list in listOf(c.obstacles.map { it.s }, c.powers.map { it.s })) assertEquals("in order", list.sorted(), list)
+        }
+    }
+
+    @Test fun `the same seed and moves give the same run at any frame rate`() {
+        val runs = listOf(1 / 60f, 1 / 120f).map { dt -> RunSim(7).also { AutoRunner(it).run(300f, dt) } }
+        // The moves themselves come a frame apart, so compare the course and a run without moves.
+        assertEquals(runs[0].course.roofs.last().end, runs[1].course.roofs.last().end, 0f)
+        val a = RunSim(3).apply { start(); repeat(120) { advance(1 / 30f) } }
+        val b = RunSim(3).apply { start(); repeat(480) { advance(1 / 120f) } }
+        assertEquals(a.s, b.s, 0.2f)
+        assertEquals(a.status, b.status)
+    }
+
+    @Test fun `nothing moves before the start or while paused`() {
+        val sim = RunSim(1)
+        sim.go(1f); assertEquals(0f, sim.s, 0f)
+        sim.jump(); sim.swerve(1); assertEquals(1, sim.lane)
+        sim.start(); sim.go(0.5f)
+        val s = sim.s
+        assertTrue(s > 4f)
+        sim.pause(); sim.go(1f); sim.swerve(1)
+        assertEquals(s, sim.s, 0f); assertEquals(1, sim.lane)
+        sim.start(); sim.go(0.1f); assertTrue(sim.s > s)
+    }
+
+    @Test fun `jumping, dropping and sliding`() {
+        val sim = RunSim(1).apply { start() }
+        sim.jump(); sim.go(RunSim.AIR_TIME / 2)
+        assertEquals(RunSim.JUMP_HEIGHT, sim.z, 0.1f)
+        assertFalse(sim.grounded)
+        // Down in the air drops to the roof and rolls straight into a slide.
+        sim.slide(); sim.go(0.15f)
+        assertTrue(sim.grounded); assertTrue(sim.sliding > 0f)
+        // Jumping ends a slide.
+        sim.jump(); sim.go(0.05f)
+        assertEquals(0f, sim.sliding, 0f); assertTrue(sim.z > 0f)
+        // Asked for just before landing, the next jump comes on landing.
+        sim.go(RunSim.AIR_TIME - 0.15f); assertFalse(sim.grounded)
+        sim.jump(); sim.go(0.25f)
+        assertFalse(sim.grounded); assertEquals(3, sim.tally.jumps); assertEquals(1, sim.tally.slides)
+    }
+
+    @Test fun `three lanes and no more`() {
+        val sim = RunSim(1).apply { start() }
+        sim.swerve(-1); sim.swerve(-1); sim.go(0.3f)
+        assertEquals(0, sim.lane); assertEquals(-RunCourse.LANE, sim.x, 0.01f)
+        sim.swerve(1); sim.swerve(1); sim.swerve(1); sim.go(0.5f)
+        assertEquals(2, sim.lane); assertEquals(RunCourse.LANE, sim.x, 0.01f)
+    }
+
+    /** A run that goes straight ahead from the start until something happens. */
+    private fun straight(seed: Int): Pair<RunSim, List<RunEvent>> {
+        val events = ArrayList<RunEvent>()
+        val sim = RunSim(seed).apply { onEvent = { events += it }; start() }
+        while (sim.status == RunStatus.Running) sim.go(0.1f)
+        return sim to events
+    }
+
+    @Test fun `running into things or off the edge ends the run, and it can go on once`() {
+        val ends = (1..40).map { straight(it) }
+        assertTrue(ends.all { (_, e) -> e.last() == RunEvent.Crash || e.last() == RunEvent.Fall })
+        val (sim, _) = ends.first { it.second.last() == RunEvent.Crash }
+        val s = sim.s
+        assertTrue(sim.carryOn()); assertEquals(RunStatus.Running, sim.status); assertTrue(sim.ghost > 0f)
+        sim.go(0.5f); assertTrue("through what it hit", sim.s > s && sim.status == RunStatus.Running)
+        while (sim.status == RunStatus.Running) sim.go(0.1f)
+        assertFalse("only once", sim.carryOn())
+    }
+
+    @Test fun `a fall starts again on the next roof`() {
+        // Jump everything low and never the gap: found by letting the careful player stop thinking near an edge.
+        val sim = RunSim(5).apply { start() }
+        val player = AutoRunner(sim)
+        while (sim.s < sim.course.roofs[0].end - 3f) { player.think(); sim.advance(1 / 60f) }
+        val edge = sim.course.roofs[0].end
+        while (sim.status == RunStatus.Running) sim.go(0.02f)
+        assertTrue(sim.fell); assertTrue(sim.s >= edge)
+        sim.go(0.5f); assertTrue("falling", sim.z < -1f)
+        assertTrue(sim.carryOn())
+        assertTrue(sim.course.roofAt(sim.s)); assertEquals(0f, sim.z, 0f)
+    }
+
+    @Test fun `clipping the side of something is a stumble, twice is a crash`() {
+        var tried = 0
+        for (seed in 1..200) {
+            val sim = RunSim(seed)
+            val stairs = sim.course.obstacles.firstOrNull { it.kind == Hurdle.Stairs } ?: continue
+            if (sim.course.obstacles.first().s != stairs.s) continue
+            val beside = listOf(stairs.lane - 1, stairs.lane + 1).firstOrNull { l -> l in 0..2 && sim.course.obstacles.none { it.s == stairs.s && it.lane == l } } ?: continue
+            val events = ArrayList<RunEvent>()
+            sim.onEvent = { events += it }
+            sim.start()
+            while (sim.lane != beside) { sim.swerve(beside - sim.lane); sim.go(0.2f) }
+            while (sim.s < stairs.s + 1.5f) sim.go(1 / 120f)
+            sim.swerve(stairs.lane - beside); sim.go(0.2f)
+            assertTrue(RunEvent.Stumble in events); assertEquals(RunStatus.Running, sim.status); assertEquals(beside, sim.lane)
+            sim.swerve(stairs.lane - beside); sim.go(0.2f)
+            assertEquals(RunStatus.Over, sim.status)
+            if (++tried == 5) return
+        }
+        throw AssertionError("only $tried courses to try")
+    }
+
+    @Test fun `power-ups work and wear off`() {
+        val seen = HashSet<Power>()
+        for (seed in 1..40) {
+            val sim = RunSim(seed)
+            val player = AutoRunner(sim)
+            sim.start()
+            var saved = false
+            sim.onEvent = {
+                if (it == RunEvent.Power) {
+                    if (sim.magnet > 8.9f) seen += Power.Magnet
+                    if (sim.double > 11.9f) seen += Power.Double
+                    if (sim.shield) seen += Power.Shield
+                }
+                if (it == RunEvent.Saved) saved = true
+            }
+            while (sim.s < 3000f && sim.status == RunStatus.Running && !sim.shield) { player.think(); sim.advance(1 / 60f) }
+            if (!sim.shield) continue
+            // Now run on without looking: the shield takes the first knock and is gone.
+            while (!saved && sim.status == RunStatus.Running) sim.go(0.05f)
+            assertTrue(saved); assertFalse(sim.shield); assertEquals(RunStatus.Running, sim.status)
+        }
+        assertEquals(Power.entries.toSet(), seen)
+    }
+
+    @Test fun `it gets quicker, never too quick`() {
+        assertEquals(RunCourse.START_SPEED, RunCourse.speedAt(0f), 0.01f)
+        assertTrue((0..100).map { RunCourse.speedAt(it * 100f) }.zipWithNext().all { (a, b) -> b > a && b < RunCourse.TOP_SPEED })
+    }
+
+    // ----- Coins, characters and missions -----
+
+    @Test fun `characters cost coins and stay yours`() {
+        val p = RunProgress(coins = 350)
+        assertEquals(p, p.buy(RunnerLook.Bolt)); assertEquals(p, p.choose(RunnerLook.Tara))
+        val q = p.buy(RunnerLook.Tara)
+        assertEquals(50, q.coins); assertEquals(RunnerLook.Tara, q.runner); assertEquals(q, q.buy(RunnerLook.Tara))
+        assertEquals(RunnerLook.Rafi, q.choose(RunnerLook.Rafi).runner)
+        assertEquals(q.on(20_000), RunProgress.from(q.on(20_000).toPrefs()))
+        assertNull(q.spend(51)); assertEquals(0, q.spend(50)!!.coins)
+    }
+
+    @Test fun `three different missions a day, the same for everyone`() {
+        for (day in 20_000L..20_400L) {
+            val m = Mission.of(day)
+            assertEquals(3, m.map { it.kind }.toSet().size); assertEquals(m, Mission.of(day))
+        }
+        assertTrue((20_000L..20_030L).map { d -> Mission.of(d).map { it.kind } }.toSet().size > 15)
+    }
+
+    @Test fun `missions add up over the day and pay once`() {
+        val day = (20_000L..21_000L).first { d -> Mission.of(d).map { it.kind }.toSet() == setOf(MissionKind.Coins, MissionKind.Distance, MissionKind.Jumps) }
+        var p = RunProgress().on(day)
+        val one = RunTally(metres = 100, coins = 10, jumps = 5)
+        var r = p.after(one)
+        assertEquals(10, r.progress.coins); assertEquals(0, r.reward)
+        r = r.progress.after(one)
+        assertEquals(20, r.progress.missions.first { it.kind == MissionKind.Coins }.done)
+        assertEquals("the best run, not the sum", 100, r.progress.missions.first { it.kind == MissionKind.Distance }.done)
+        r = r.progress.after(RunTally(metres = 5000, coins = 500, jumps = 100))
+        assertEquals(3, r.finished.size); assertTrue(r.allThree)
+        assertEquals(40 + 70 + 120 + RunProgress.ALL_THREE, r.reward)
+        p = r.progress
+        assertEquals("paid once", 0, p.after(RunTally(metres = 5000, coins = 500, jumps = 100)).reward)
+        assertEquals("the same day keeps them", p, p.on(day)); assertEquals("a clock set back too", p, p.on(day - 1))
+        assertTrue(p.on(day + 1).missions.none { it.done > 0 }); assertEquals(p.coins, p.on(day + 1).coins)
+    }
+
+    @Test fun `damaged saves are mended`() {
+        val p = RunProgress.from(mapOf("coins" to "-5", "owned" to "Zed,Tara", "runner" to "Bolt", "day" to "x", "done" to "9999999,-3,q"))
+        assertEquals(0, p.coins); assertEquals(setOf(RunnerLook.Rafi, RunnerLook.Tara), p.owned); assertEquals(RunnerLook.Rafi, p.runner)
+        assertTrue(p.missions.all { it.done in 0..it.goal })
+        assertEquals(RunProgress(), RunProgress.from(emptyMap()))
+    }
+}

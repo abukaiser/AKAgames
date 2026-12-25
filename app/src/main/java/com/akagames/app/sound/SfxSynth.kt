@@ -111,6 +111,16 @@ enum class Sfx(val gain: Float, val onDemand: Boolean = false) {
     LudoHop(0.4f, onDemand = true),
     LudoCapture(0.7f, onDemand = true),
     LudoHome(0.65f, onDemand = true),
+
+    // Skyline Sprint: light feet, wind and gold
+    RunCoin(0.4f, onDemand = true),
+    RunJump(0.4f, onDemand = true),
+    RunSlide(0.4f, onDemand = true),
+    RunSwerve(0.25f, onDemand = true),
+    RunPower(0.65f, onDemand = true),
+    RunStumble(0.7f, onDemand = true),
+    RunCrash(0.85f, onDemand = true),
+    RunFall(0.7f, onDemand = true),
 }
 
 /**
@@ -786,6 +796,45 @@ object SfxSynth {
             Sfx.LudoHome -> {
                 b = Buffer(0.8f)
                 listOf(523f, 659f, 784f, 1047f).forEachIndexed { i, f -> b.add(i * 0.075f, bell(f, 0.55f, decay = 6.5f), 0.6f) }
+            }
+            Sfx.RunCoin -> {
+                b = Buffer(0.32f)
+                b.add(0f, bell(1319f, 0.12f, decay = 22f), 0.7f)
+                b.add(0.05f, bell(1976f, 0.26f, decay = 13f), 0.8f)
+            }
+            Sfx.RunJump -> {
+                b = Buffer(0.28f)
+                b.add(0f, tone(260f, 620f, 0.2f, decay = 11f, attack = 0.008f), 0.8f)
+                b.add(0f, band(0.25f, { t -> 900f + 3600f * t }, 2f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 14f) }, 0.4f)
+            }
+            Sfx.RunSlide -> {
+                b = Buffer(0.5f)
+                b.add(0f, band(0.48f, { t -> 2600f - 2600f * t }, 1.6f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 6f) })
+            }
+            Sfx.RunSwerve -> {
+                b = Buffer(0.18f)
+                b.add(0f, band(0.17f, { t -> 1200f + 5000f * t }, 1.8f, random) { t -> (t / 0.04f).coerceAtMost(1f) * exp(-t * 18f) })
+            }
+            Sfx.RunPower -> {
+                b = Buffer(0.8f)
+                listOf(523f, 784f, 1047f, 1319f, 1568f).forEachIndexed { i, f -> b.add(i * 0.055f, bell(f, 0.5f, decay = 8f), 0.55f) }
+            }
+            Sfx.RunStumble -> {
+                b = Buffer(0.35f)
+                b.add(0f, tone(190f, 90f, 0.16f, decay = 18f, attack = 0.001f))
+                b.add(0f, noise(0.06f, 0.35f, 60f, random), 0.7f)
+                b.add(0.12f, tone(160f, 80f, 0.12f, decay = 24f, attack = 0.001f), 0.6f)
+            }
+            Sfx.RunCrash -> {
+                b = Buffer(0.9f)
+                b.add(0f, tone(140f, 42f, 0.35f, decay = 9f, attack = 0.001f))
+                b.add(0f, noise(0.2f, 0.3f, 22f, random), 0.9f)
+                listOf(392f, 330f, 262f).forEachIndexed { i, f -> b.add(0.28f + i * 0.13f, tone(f, f * 0.96f, 0.2f, Wave.Triangle, decay = 9f), 0.45f) }
+            }
+            Sfx.RunFall -> {
+                b = Buffer(0.95f)
+                b.add(0f, tone(980f, 170f, 0.85f, decay = 1.6f, attack = 0.02f), 0.8f)
+                b.add(0f, band(0.9f, { t -> 600f + 900f * t }, 1.4f, random) { t -> (t / 0.2f).coerceAtMost(1f) * exp(-t * 2f) }, 0.35f)
             }
             Sfx.CarromLose -> {
                 b = Buffer(1.3f)

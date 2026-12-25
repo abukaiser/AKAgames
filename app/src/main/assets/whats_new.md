@@ -1,3 +1,8 @@
+## 1.1.83
+- New game: Skyline Sprint! Run over the rooftops in 3D: change lane, jump, slide and dodge, from morning to sunset to night. It gets quicker the further you go. Find it under Arcade.
+- Collect coins and unlock five more characters. Three new missions every day pay coins too, and power-ups help on the way: a magnet, double points and a shield.
+- Swipe to play, or choose buttons in its settings. On phones without full 3D it uses a lighter drawing, which you can also choose yourself.
+
 ## 1.1.82
 - New game: Ludo! Race your four tokens home and send your rivals back. Find it under Cards & Board.
 - Play with 2 to 4 friends, each on their own phone on the same Wi-Fi or hotspot, against the computer, or together on one phone. Send emoji while you play.
