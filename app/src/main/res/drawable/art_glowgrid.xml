@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <!-- Night board with empty places -->
+    <path android:fillColor="#1B1650" android:pathData="M20,0 h80 a20,20 0 0 1 20,20 v80 a20,20 0 0 1 -20,20 h-80 a20,20 0 0 1 -20,-20 v-80 a20,20 0 0 1 20,-20 Z" />
+    <path android:fillColor="#0F0B33" android:pathData="M41,13 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M65,13 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M41,37 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M65,61 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M65,85 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <!-- Blocks: dark edge, bright top, face -->
+    <path android:fillColor="#A81F3C" android:pathData="M17,61 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M41,61 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#FF9DB0" android:pathData="M17,61 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M41,61 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#FF4D6D" android:pathData="M19,64 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M43,64 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z" />
+    <!-- Blocks: dark edge, bright top, face -->
+    <path android:fillColor="#0B7F94" android:pathData="M89,13 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M65,37 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M89,37 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#90ECF8" android:pathData="M89,13 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M65,37 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M89,37 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#22CFEA" android:pathData="M91,16 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M67,40 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M91,40 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z" />
+    <!-- Blocks: dark edge, bright top, face -->
+    <path android:fillColor="#B07F00" android:pathData="M89,61 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M89,85 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#FFE896" android:pathData="M89,61 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M89,85 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#FFCB2E" android:pathData="M91,64 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M91,88 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z" />
+    <!-- Blocks: dark edge, bright top, face -->
+    <path android:fillColor="#148641" android:pathData="M17,85 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M41,85 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#99EFB8" android:pathData="M17,85 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M41,85 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#34D671" android:pathData="M19,88 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M43,88 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z" />
+    <!-- Blocks: dark edge, bright top, face -->
+    <path android:fillColor="#6A25B5" android:pathData="M17,13 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z M17,37 h14 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-14 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#DDBDFF" android:pathData="M17,13 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z M17,37 h11 a4,4 0 0 1 4,4 v11 a4,4 0 0 1 -4,4 h-11 a4,4 0 0 1 -4,-4 v-11 a4,4 0 0 1 4,-4 Z" />
+    <path android:fillColor="#B266FF" android:pathData="M19,16 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z M19,40 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a3,3 0 0 1 3,-3 Z" />
+    <!-- A star waiting in the gap -->
+    <path android:fillColor="#FFF3B0" android:pathData="M72.0,59.0 L75.5,67.1 L84.4,68.0 L77.7,73.9 L79.6,82.5 L72.0,78.0 L64.4,82.5 L66.3,73.9 L59.6,68.0 L68.5,67.1 Z" />
+</vector>

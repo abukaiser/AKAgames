@@ -85,7 +85,8 @@ import com.akagames.app.theme.NumberStyle
 
 enum class ResultKind { Win, Draw, Loss }
 
-data class RoundResult(val kind: ResultKind, val title: String, val detail: String? = null)
+/** How a round ended; [again] is the button that starts the next one. */
+data class RoundResult(val kind: ResultKind, val title: String, val detail: String? = null, val again: String = "Play again")
 
 private enum class PendingAction { Leave, Restart }
 
@@ -428,7 +429,7 @@ private fun ResultPanel(result: RoundResult, accent: Color, onPlayAgain: () -> U
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccentColor()),
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Play again") }
+                ) { Text(result.again) }
                 OutlinedButton(onClick = onBackToGames, shape = RoundedCornerShape(8.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Back to games")
                 }

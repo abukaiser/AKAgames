@@ -88,6 +88,7 @@ class LayoutTest {
         Triple("numberslide", "slide_board", null),
         Triple("blocks", "blocks_levels", null),
         Triple("arrows", "arrows_board", "Hint (3)"),
+        Triple("glowgrid", "glow_board", "Quest"),
         Triple("skypatrol", "sky_board", "Start"),
         Triple("spades", "spades_lobby", null),
         Triple("carrom", "carrom_home", null),

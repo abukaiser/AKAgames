@@ -7,8 +7,11 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Every sound effect in the app. [gain] balances them against each other (the shot is heard often, so it is quiet). */
-enum class Sfx(val gain: Float) {
+/**
+ * Every sound effect in the app. [gain] balances them against each other (the shot is heard often, so it is quiet).
+ * The [onDemand] ones are loaded only when their own game opens, so they cost the other games nothing.
+ */
+enum class Sfx(val gain: Float, val onDemand: Boolean = false) {
     // Sky Patrol
     Shoot(0.22f),
     EnemyHit(0.35f),
@@ -97,6 +100,11 @@ enum class Sfx(val gain: Float) {
     ChessCheck(0.55f),
     ChessMate(0.75f),
     ChessDraw(0.55f),
+
+    // Glow Grid: a soft knock and glass chimes
+    GlowPlace(0.5f, onDemand = true),
+    GlowBurst(0.6f, onDemand = true),
+    GlowBlast(0.75f, onDemand = true),
 }
 
 /**
@@ -719,6 +727,26 @@ object SfxSynth {
             Sfx.ChessDraw -> {
                 b = Buffer(1.1f)
                 listOf(523f, 587f, 523f).forEachIndexed { i, f -> b.add(i * 0.18f, bell(f, 0.6f, decay = 6f), 0.6f) }
+            }
+            Sfx.GlowPlace -> {
+                // A smooth stone set down in its place.
+                b = Buffer(0.14f)
+                b.add(0f, tone(340f, 210f, 0.12f, decay = 34f, attack = 0.001f))
+                b.add(0f, noise(0.02f, 0.45f, 150f, random), 0.35f)
+                b.add(0.004f, tone(1320f, 1320f, 0.07f, decay = 55f), 0.12f)
+            }
+            Sfx.GlowBurst -> {
+                // A run of glass chimes with a breath of sparkle.
+                b = Buffer(0.7f)
+                listOf(784f, 988f, 1175f, 1568f).forEachIndexed { i, f -> b.add(i * 0.045f, bell(f, 0.5f, decay = 8f), 0.55f) }
+                b.add(0.02f, band(0.4f, { t -> 3200f + 5000f * t }, 3f, random) { t -> (t / 0.03f).coerceAtMost(1f) * exp(-t * 9f) }, 0.3f)
+            }
+            Sfx.GlowBlast -> {
+                // The same with a thump under it and a chord on top.
+                b = Buffer(1.0f)
+                b.add(0f, tone(150f, 48f, 0.3f, decay = 11f, attack = 0.002f), 0.9f)
+                listOf(784f, 988f, 1175f, 1568f, 1976f).forEachIndexed { i, f -> b.add(i * 0.035f, bell(f, 0.75f, decay = 5.5f), 0.5f) }
+                b.add(0f, band(0.6f, { t -> 2200f + 6000f * t }, 2.5f, random) { t -> (t / 0.02f).coerceAtMost(1f) * exp(-t * 6f) }, 0.4f)
             }
             Sfx.CarromLose -> {
                 b = Buffer(1.3f)

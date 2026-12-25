@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Plays the [Sfx] effects. On first use it renders them once into the app's cache as WAV files
  * and loads them into a [SoundPool], which can play several at once with low latency.
  */
-class SoundPlayer(private val context: Context, scope: CoroutineScope) {
+class SoundPlayer(private val context: Context, private val scope: CoroutineScope) {
     private val pool: SoundPool? = runCatching {
         SoundPool.Builder()
             .setMaxStreams(8)
@@ -25,32 +25,40 @@ class SoundPlayer(private val context: Context, scope: CoroutineScope) {
             .build()
     }.getOrNull()
     private val ids = ConcurrentHashMap<Sfx, Int>()
+    private val asked = ConcurrentHashMap.newKeySet<Sfx>()
     private val loaded = ConcurrentHashMap.newKeySet<Int>()
 
     init {
         pool?.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded += id }
         scope.launch {
             runCatching {
-                val dir = File(context.cacheDir, "sfx").apply { mkdirs() }
-                for (sfx in Sfx.entries) {
-                    val file = File(dir, "v$VERSION-${sfx.name}.wav")
-                    if (!file.exists()) {
-                        val tmp = File(dir, "${file.name}.tmp")
-                        tmp.writeBytes(SfxSynth.wav(SfxSynth.render(sfx)))
-                        tmp.renameTo(file)
-                    }
-                    pool?.load(file.path, 1)?.let { ids[sfx] = it }
-                }
+                for (sfx in Sfx.entries) if (!sfx.onDemand) load(sfx)
             }
         }
     }
 
-    /** Plays [sfx] at [volume] (0..1), scaled by the effect's own gain. Does nothing until it has loaded. */
-    fun play(sfx: Sfx, volume: Float) {
+    /** Loads a game's [Sfx.onDemand] sounds, when that game is opened. */
+    fun prepare(sounds: List<Sfx>) {
+        scope.launch { runCatching { for (sfx in sounds) if (asked.add(sfx)) load(sfx) } }
+    }
+
+    private fun load(sfx: Sfx) {
+        val dir = File(context.cacheDir, "sfx").apply { mkdirs() }
+        val file = File(dir, "v$VERSION-${sfx.name}.wav")
+        if (!file.exists()) {
+            val tmp = File(dir, "${file.name}.tmp")
+            tmp.writeBytes(SfxSynth.wav(SfxSynth.render(sfx)))
+            tmp.renameTo(file)
+        }
+        pool?.load(file.path, 1)?.let { ids[sfx] = it }
+    }
+
+    /** Plays [sfx] at [volume] (0..1), scaled by the effect's own gain, at playback [rate] (0.5..2). Does nothing until it has loaded. */
+    fun play(sfx: Sfx, volume: Float, rate: Float = 1f) {
         val id = ids[sfx] ?: return
         if (id !in loaded) return
         val v = (volume * sfx.gain).coerceIn(0f, 1f)
-        if (v > 0f) pool?.play(id, v, v, 1, 0, 1f)
+        if (v > 0f) pool?.play(id, v, v, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 
     /** Starts [sfx] looping at [volume] and playback [rate] (0.5..2). Returns the stream to adjust, or 0 if not loaded yet. */

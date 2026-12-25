@@ -18,7 +18,7 @@ class GameFilterTest {
 
     @Test fun `categories show only their games`() {
         assertEquals(listOf("skypatrol", "racer", "moto", "eggcatcher"), ids(GameCategory.Arcade, ""))
-        assertEquals(listOf("memory", "numberslide", "blocks", "arrows"), ids(GameCategory.Puzzle, ""))
+        assertEquals(listOf("memory", "numberslide", "blocks", "arrows", "glowgrid"), ids(GameCategory.Puzzle, ""))
         assertEquals(listOf("tictactoe", "spades", "hazari", "carrom", "chess"), ids(GameCategory.CardsAndBoard, ""))
     }
 

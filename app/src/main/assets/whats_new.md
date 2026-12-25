@@ -1,3 +1,8 @@
+## 1.1.81
+- New game: Glow Grid! Drag glowing pieces onto the board, fill a row or column and watch it burst. Find it under Puzzle.
+- Classic goes on for as long as you can: burst several lines at once and keep a streak going for big scores. Quest has endless levels with stars to free.
+- Every deal can be played, Undo takes back a piece three times a round, and you can save and carry on later. Choose Jewel or Neon blocks in its settings.
+
 ## 1.1.80
 - Playing with friends: cancelling Join and then opening a room of your own no longer closes that room a few seconds later. In Chess, you're now told when your friend leaves.
 - Chess: tapping Undo while dragging a piece no longer closes the app.

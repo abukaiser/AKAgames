@@ -8,6 +8,7 @@ import com.akagames.app.games.blocks.BlockEscapeGame
 import com.akagames.app.games.carrom.CarromGame
 import com.akagames.app.games.chess.ChessClub
 import com.akagames.app.games.eggcatcher.EggCatcherGame
+import com.akagames.app.games.glowgrid.GlowGridGame
 import com.akagames.app.games.hazari.HazariGame
 import com.akagames.app.games.memory.MemoryMatchGame
 import com.akagames.app.games.moto.MotoRushGame
@@ -122,6 +123,17 @@ object GameRegistry {
             category = GameCategory.Puzzle,
             record = RecordSpec(ScoreDirection.HigherIsBetter) { if (it == 1) "1 level cleared" else "$it levels cleared" },
             content = { onExit -> ArrowOutGame.Screen(onExit) },
+        ),
+        GameDefinition(
+            id = GlowGridGame.ID,
+            title = "Glow Grid",
+            description = "Drop the glowing pieces, fill rows and columns, and watch them burst.",
+            artwork = R.drawable.art_glowgrid,
+            banner = R.drawable.banner_glowgrid,
+            accent = Accents.Violet,
+            category = GameCategory.Puzzle,
+            record = RecordSpec(ScoreDirection.HigherIsBetter, summary = GlowGridGame::bestSummary) { "Best: $it" },
+            content = { onExit -> GlowGridGame.Screen(onExit) },
         ),
         GameDefinition(
             id = SkyPatrolGame.ID,

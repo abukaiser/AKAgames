@@ -23,8 +23,9 @@ class GameSound internal constructor(private val player: SoundPlayer?, private v
     /** The volume sounds play at, 0..1. */
     val level: Float get() = volume
 
-    fun play(sfx: Sfx) {
-        if (enabled) player?.play(sfx, volume)
+    /** Plays [sfx], higher or lower by [rate] (0.5..2). */
+    fun play(sfx: Sfx, rate: Float = 1f) {
+        if (enabled) player?.play(sfx, volume, rate)
     }
 
     /** Starts a looping sound at [level] (0..1 of the volume) and playback [rate]; 0 if sound is off or not ready. */
