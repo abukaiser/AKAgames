@@ -300,6 +300,14 @@ class RunRulesTest {
         }
     }
 
+    @Test fun `wings come often, and the other power-ups still do`() {
+        val courses = List(60) { RunCourse(it).apply { extend(5000f) } }
+        for (c in courses) assertTrue(c.powers.windowed(3).all { w -> w.any { it.power == Power.Wings } })
+        fun metres(p: Power) = 60 * 5000 / courses.sumOf { c -> c.powers.count { it.power == p } }
+        assertTrue("${metres(Power.Wings)}", metres(Power.Wings) in 400..700)
+        for (p in Power.entries - Power.Wings) assertTrue("$p ${metres(p)}", metres(p) < 2000)
+    }
+
     @Test fun `every five hundred metres there is a roof of coins`() {
         val c = RunCourse(4)
         c.extend(4000f)

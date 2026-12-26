@@ -1,3 +1,6 @@
+## 1.1.87
+- Skyline Sprint: the wings appear much more often, about every 600 metres on average, so you fly more. The other power-ups still come along too.
+
 ## 1.1.86
 - Skyline Sprint comes alive: flocks of birds fly over the roofs, bats come out at night, pigeons take off as you run past, and balloons and an airship drift by.
 - New challenges: barrels roll across the roof, and eagles (bats at night) dive at you. Jump the barrels and slide under the wings.

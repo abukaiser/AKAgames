@@ -90,6 +90,7 @@ class RunCourse(seed: Int) {
     private var nextPower = 170f
     private var way = 1
     private var bonus = 0
+    private var sinceWings = 0
 
     init {
         // A long first roof, with nothing on it to begin with.
@@ -210,13 +211,20 @@ class RunCourse(seed: Int) {
         when {
             // A power-up now and then, in the way through, in place of coins.
             s > nextPower && lanes[way] == null -> {
-                powers += PowerUp(Power.entries[random.nextInt(Power.entries.size)], way, s)
-                nextPower = s + 240f + random.nextFloat() * 200f
+                powers += PowerUp(nextPower(), way, s)
+                nextPower = s + 170f + random.nextFloat() * 120f
             }
             lanes[way]?.jump == true -> coinArc(s + length / 2, way)
             random.nextFloat() < 0.72f -> coinLine(s - 4f, s + length + 3f, way)
         }
         return length
+    }
+
+    /** Wings are the favourite: two in five, and never more than two others in a row. */
+    private fun nextPower(): Power {
+        val p = if (sinceWings >= 2 || random.nextFloat() < 0.4f) Power.Wings else OTHERS[random.nextInt(OTHERS.size)]
+        sinceWings = if (p == Power.Wings) 0 else sinceWings + 1
+        return p
     }
 
     private fun low() = if (random.nextBoolean()) Hurdle.Vent else Hurdle.Pipes
@@ -245,6 +253,7 @@ class RunCourse(seed: Int) {
     }
 
     companion object {
+        private val OTHERS = Power.entries - Power.Wings
         const val LANES = 3
         const val LANE = 2.2f
         const val STYLES = 4
