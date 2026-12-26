@@ -212,7 +212,7 @@ internal class RunCanvas(look: RunnerLook) : Placer {
         const val FAR = 95f
         private const val NEAR = 0.3f
         private val GROUND = listOf(Thing.Street.shape)
-        private val TOWERS = Thing.towers.map { it.shape }
+        private val TOWERS = (Thing.towers + Thing.BalloonRed + Thing.BalloonTeal + Thing.Airship).map { it.shape }
         private val ROOFS = (Thing.roofs + Thing.Edge + Thing.BackEdge).map { it.shape }
         private val FLAT = listOf(Thing.Shade.shape)
     }

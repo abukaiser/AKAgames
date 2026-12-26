@@ -174,7 +174,7 @@ class RunRulesTest {
         return sim to events
     }
 
-    @Test fun `running into things or off the edge ends the run, and it can go on once`() {
+    @Test fun `running into things or off the edge ends the run, and it can go on three times`() {
         val ends = (1..40).map { straight(it) }
         assertTrue(ends.all { (_, e) -> e.last() == RunEvent.Crash || e.last() == RunEvent.Fall })
         val (sim, _) = ends.first { it.second.last() == RunEvent.Crash }
@@ -182,7 +182,11 @@ class RunRulesTest {
         assertTrue(sim.carryOn()); assertEquals(RunStatus.Running, sim.status); assertTrue(sim.ghost > 0f)
         sim.go(0.5f); assertTrue("through what it hit", sim.s > s && sim.status == RunStatus.Running)
         while (sim.status == RunStatus.Running) sim.go(0.1f)
-        assertFalse("only once", sim.carryOn())
+        repeat(2) {
+            assertTrue(sim.carryOn())
+            while (sim.status == RunStatus.Running) sim.go(0.1f)
+        }
+        assertFalse("no more than three times", sim.carryOn())
     }
 
     @Test fun `a fall starts again on the next roof`() {
@@ -242,6 +246,7 @@ class RunRulesTest {
                     if (sim.magnet > 8.9f) seen += Power.Magnet
                     if (sim.double > 11.9f) seen += Power.Double
                     if (sim.shield) seen += Power.Shield
+                    if (sim.wings > 5.9f) seen += Power.Wings
                 }
                 if (it == RunEvent.Saved) saved = true
             }
@@ -252,6 +257,94 @@ class RunRulesTest {
             assertTrue(saved); assertFalse(sim.shield); assertEquals(RunStatus.Running, sim.status)
         }
         assertEquals(Power.entries.toSet(), seen)
+    }
+
+    @Test fun `wings carry the runner over everything, along coins, and down safely`() {
+        var flights = 0
+        for (seed in 1..60) {
+            val sim = RunSim(seed)
+            val player = AutoRunner(sim)
+            sim.start()
+            while (sim.s < 4000f && sim.status == RunStatus.Running && sim.wings <= 0f) { player.think(); sim.advance(1 / 60f) }
+            if (sim.wings <= 0f) continue
+            flights++
+            val coins = sim.course.coins.map { it.s }
+            assertEquals("in order", coins.sorted(), coins)
+            sim.go(1f)
+            assertEquals(RunSim.FLY_HEIGHT, sim.z, 0.3f)
+            assertTrue(sim.course.coins.count { it.z > 4f } > 20)
+            // Hands off for the rest of the flight: nothing can happen, and it is over before the coins are forgotten.
+            sim.go(4.9f)
+            assertEquals("seed $seed", RunStatus.Running, sim.status); assertTrue(sim.wings > 0f)
+            sim.go(1.2f)
+            assertEquals(0f, sim.wings, 0f); assertTrue("down again", sim.z < 1.7f); assertTrue("safe for a moment", sim.ghost > 0f)
+            assertEquals(RunStatus.Running, sim.status)
+            if (flights == 12) return
+        }
+        throw AssertionError("only $flights flights")
+    }
+
+    @Test fun `barrels and divers are in their lane in good time`() {
+        for (kind in listOf(Hurdle.Barrel, Hurdle.Diver)) for (side in listOf(-1, 1)) {
+            val o = Obstacle(kind, 1, 1000f, side)
+            assertTrue("seen to come", abs(o.xAt(960f)) > 1f)
+            val settled = 1000f - RunCourse.TOP_SPEED * 0.65f
+            assertEquals(0f, o.xAt(settled), 1e-3f); assertEquals(0f, o.liftAt(settled), 1e-3f)
+        }
+        for (seed in 1..60) {
+            val c = RunCourse(seed)
+            c.extend(5000f)
+            val barrels = c.obstacles.filter { it.kind == Hurdle.Barrel }
+            assertTrue(barrels.isNotEmpty() && barrels.all { it.s > RunCourse.BARRELS_FROM && it.lane + it.side in 0 until RunCourse.LANES })
+            assertTrue(c.obstacles.any { it.kind == Hurdle.Diver })
+        }
+    }
+
+    @Test fun `every five hundred metres there is a roof of coins`() {
+        val c = RunCourse(4)
+        c.extend(4000f)
+        for (k in 1..7) {
+            val roof = c.roofs.first { it.start >= k * RunCourse.BONUS_EVERY }
+            assertTrue(c.obstacles.none { it.s in roof.start..roof.end })
+            assertTrue(c.coins.count { it.s in roof.start..roof.end } > 20)
+        }
+    }
+
+    @Test fun `what lives round the roofs stays little and moves smoothly`() {
+        // Where each piece is, frame by frame: nothing in sight may jump.
+        val sim = RunSim(9)
+        val player = AutoRunner(sim)
+        sim.start()
+        val life = RunLife()
+        val seen = HashSet<Shape>()
+        var most = 0
+        while (sim.s < 2_200f && sim.status == RunStatus.Running) {
+            player.think(); sim.advance(1 / 60f)
+            var n = 0
+            life.lay(sim, RunStage.FAR, false) { s, p ->
+                n++; seen += s
+                assertTrue("clear of the runner", abs(p.m[3]) > 3.3f || p.m[11] > 6.5f)
+            }
+            most = maxOf(most, n)
+        }
+        println("Skyline life: at most $most pieces")
+        assertTrue("$most pieces", most <= 55)
+        for (t in listOf(Thing.Gull, Thing.Bat, Thing.Pigeon, Thing.Dove, Thing.Airship)) assertTrue(t.name, t.shape in seen)
+    }
+
+    @Test fun `the journey goes on and on, and keeps what is done`() {
+        val stages = List(200) { Mission.stage(it) }
+        assertTrue(stages.zipWithNext().all { (a, b) -> a.kind != b.kind && b.reward >= a.reward })
+        assertTrue(stages.filter { it.kind.single }.all { it.goal <= 6000 })
+        var p = RunProgress().on(20_000)
+        p = p.after(RunTally(metres = 399)).progress
+        assertEquals(0, p.stages); assertEquals(399, p.stage.done); assertEquals(p, RunProgress.from(p.toPrefs()))
+        val r = p.after(RunTally(metres = 400))
+        assertEquals(MissionKind.Distance, r.stage!!.kind); assertEquals(1, r.progress.stages); assertEquals(0, r.progress.stage.done)
+        assertTrue(r.progress.coins >= r.stage!!.reward)
+        val half = r.progress.after(RunTally(coins = 50)).progress
+        assertEquals(50, half.stage.done); assertEquals("another day", 50, half.on(20_001).stage.done)
+        assertEquals(2, half.after(RunTally(coins = 30)).progress.stages)
     }
 
     @Test fun `it gets quicker, never too quick`() {

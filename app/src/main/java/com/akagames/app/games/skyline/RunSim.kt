@@ -10,7 +10,7 @@ import kotlin.math.sign
 enum class RunStatus { Ready, Running, Paused, Over }
 
 /** What just happened, for the sounds, the sparks and the buzz. */
-enum class RunEvent { Step, Jump, Land, Slide, Swerve, Coin, Power, Stumble, Saved, Crash, Fall, Milestone }
+enum class RunEvent { Step, Jump, Land, Slide, Swerve, Coin, Power, Stumble, Saved, Crash, Fall, Milestone, Flap }
 
 /** What a run came to, for the missions. */
 data class RunTally(
@@ -62,9 +62,10 @@ class RunSim(seed: Int) {
     var overAge = 0f
         private set
     var fell = false
-    private var fellAt = 0f
         private set
-    var continued = false
+    private var fellAt = 0f
+    /** How many times this run has been carried on. */
+    var carried = 0
         private set
 
     var magnet = 0f
@@ -73,6 +74,11 @@ class RunSim(seed: Int) {
         private set
     var shield = false
         private set
+    /** Seconds of flight left. */
+    var wings = 0f
+        private set
+    /** Coming down after a flight: slower than from a jump. */
+    private var gliding = false
 
     /** Seconds since the app started this run, standing still or not: for things that sway and spin. */
     var clock = 0f
@@ -152,16 +158,17 @@ class RunSim(seed: Int) {
         if (!grounded) vz = min(vz, -DROP)
     }
 
-    /** Carries on after a crash, once a run. */
+    /** Carries on after a crash, up to [CARRIES] times a run. */
     fun carryOn(): Boolean {
-        if (status != RunStatus.Over || continued) return false
-        continued = true
+        if (status != RunStatus.Over || carried >= CARRIES) return false
+        carried++
         // The next roof after the edge: the runner drifts on while falling, maybe past where it begins.
         if (fell) course.roofs.firstOrNull { it.start > fellAt - 1f }?.let { s = it.start + 1.5f }
         fell = false
         z = 0f; vz = 0f; grounded = true; sliding = 0f
         lane = nearestLane(); from = lane; x = RunCourse.laneX(lane)
         ghost = 2.5f
+        gliding = false
         stumbleAge = 99f
         overAge = 0f
         vx = 0f; slip = 0f
@@ -211,6 +218,11 @@ class RunSim(seed: Int) {
         magnet = max(0f, magnet - STEP)
         double = max(0f, double - STEP)
         ghost = max(0f, ghost - STEP)
+        if (wings > 0f) {
+            wings = max(0f, wings - STEP)
+            // Down again, with a moment to find a way through.
+            if (wings == 0f) { ghost = max(ghost, 2.4f); gliding = true }
+        }
         stumbleAge += STEP
 
         val target = RunCourse.laneX(lane)
@@ -218,11 +230,28 @@ class RunSim(seed: Int) {
         vx += ((target - x) * PULL * PULL - 2f * PULL * vx) * STEP
         x += vx * STEP
         upAndDown()
-        if (status == RunStatus.Running) hits()
+        if (status == RunStatus.Running && wings <= 0f) hits()
+        if (status == RunStatus.Running) divers(ds)
         if (status == RunStatus.Running) pickUp()
     }
 
+    /** A beat of wings as something dives in. */
+    private fun divers(ds: Float) {
+        for (i in course.obstacles.indices) {
+            val away = course.obstacles[i].s - s
+            if (away > NEAR) return
+            if (course.obstacles[i].kind == Hurdle.Diver && away > NEAR - ds) return onEvent(RunEvent.Flap)
+        }
+    }
+
     private fun upAndDown() {
+        if (wings > 0f) {
+            // Up gently, and then level.
+            wantJump = 0f; wantSlide = false; sliding = 0f; grounded = false
+            vz += ((FLY_HEIGHT - z) * 30f - 11f * vz) * STEP
+            z += vz * STEP
+            return
+        }
         wantJump -= STEP
         if (grounded) {
             if (!course.roofAt(s, EDGE)) {
@@ -242,8 +271,10 @@ class RunSim(seed: Int) {
             sliding = max(0f, sliding - STEP)
         } else {
             vz -= GRAVITY * STEP
+            if (gliding) vz = max(vz, -GLIDE)
             z += vz * STEP
             if (z <= 0f) {
+                gliding = false
                 if (course.roofAt(s, EDGE)) {
                     z = 0f; vz = 0f; grounded = true
                     onEvent(RunEvent.Land)
@@ -271,7 +302,7 @@ class RunSim(seed: Int) {
             val o = course.obstacles[i]
             if (o.s - DEPTH > s) break
             if (o.end + DEPTH < s) continue
-            if (!RunCourse.overlaps(x, o.lane, HALF)) continue
+            if (!RunCourse.overlaps(x, o.lane, HALF, o.kind.half)) continue
             if (z >= o.kind.top - 0.12f || head <= o.kind.bottom) continue
             if (ghost > 0f) {
                 // Never let go of in the middle of something solid.
@@ -356,6 +387,12 @@ class RunSim(seed: Int) {
                 Power.Magnet -> magnet = p.power.seconds
                 Power.Double -> double = p.power.seconds
                 Power.Shield -> shield = true
+                Power.Wings -> {
+                    wings = p.power.seconds
+                    vz = 0f
+                    val v = RunCourse.speedAt(s)
+                    course.skyTrail(s + v * 0.9f, s + v * (p.power.seconds + 0.2f))
+                }
             }
             onEvent(RunEvent.Power)
         }
@@ -376,6 +413,12 @@ class RunSim(seed: Int) {
 
         /** How far through its strides the runner is at [s] metres, in radians: a foot comes down at each half turn. Longer strides the faster it goes. */
         fun strideAt(s: Float) = s / (1.05f + RunCourse.speedAt(s) * 0.085f) * PI.toFloat()
+        /** How high the wings carry you, and how fast you come down after. */
+        const val FLY_HEIGHT = 4.6f
+        private const val GLIDE = 7f
+        private const val NEAR = 22f
+        /** How often a run can be carried on. */
+        const val CARRIES = 3
         const val STUMBLE_SPAN = 6f
         const val MILESTONE = 500
         const val COIN_POINTS = 5

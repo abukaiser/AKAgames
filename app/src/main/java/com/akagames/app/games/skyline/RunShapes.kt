@@ -58,12 +58,25 @@ internal class Sculptor {
     /** A flat face, its corners anticlockwise from outside: twelve numbers. */
     fun face(vararg p: Float) {
         val ax = p[3] - p[0]; val ay = p[4] - p[1]; val az = p[5] - p[2]
-        val bx = p[9] - p[0]; val by = p[10] - p[1]; val bz = p[11] - p[2]
+        // A triangle comes with its first corner again.
+        val far = if (p[9] == p[0] && p[10] == p[1] && p[11] == p[2]) 6 else 9
+        val bx = p[far] - p[0]; val by = p[far + 1] - p[1]; val bz = p[far + 2] - p[2]
         var nx = ay * bz - az * by; var ny = az * bx - ax * bz; var nz = ax * by - ay * bx
         val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
         nx /= l; ny /= l; nz /= l
-        val c = IntArray(4) { corner(p[it * 3], p[it * 3 + 1], p[it * 3 + 2], nx, ny, nz) }
-        tri(c[0], c[1], c[2]); tri(c[0], c[2], c[3])
+        val c = IntArray(if (far == 6) 3 else 4) { corner(p[it * 3], p[it * 3 + 1], p[it * 3 + 2], nx, ny, nz) }
+        tri(c[0], c[1], c[2]); if (far == 9) tri(c[0], c[2], c[3])
+    }
+
+    /** A thin sheet, seen from both sides: corners of x, y, z in order round it. Its two sides are a hair apart, so that the near one always wins. */
+    fun sheet(vararg p: Float) {
+        val n = p.size / 3
+        fun one(a: Int, b: Int, c: Int, up: Float) = face(p[a * 3], p[a * 3 + 1], p[a * 3 + 2] + up, p[b * 3], p[b * 3 + 1], p[b * 3 + 2] + up, p[c * 3], p[c * 3 + 1], p[c * 3 + 2] + up, p[a * 3], p[a * 3 + 1], p[a * 3 + 2] + up)
+        // Which way round is up?
+        var area = 0f
+        for (k in 0 until n) { val m = (k + 1) % n; area += p[k * 3] * p[m * 3 + 1] - p[m * 3] * p[k * 3 + 1] }
+        val hair = if (area > 0f) 0.006f else -0.006f
+        for (k in 1 until n - 1) { one(0, k, k + 1, hair); one(0, k + 1, k, -hair) }
     }
 
     /** A box between two corners; [bottom] only when it can be seen. */
@@ -192,6 +205,11 @@ internal enum class Thing(val casts: Boolean = true, make: Sculptor.() -> Unit) 
         loft(listOf(floatArrayOf(-0.05f, 0.02f, 0.02f), floatArrayOf(-0.05f, 0.24f, 0.24f), floatArrayOf(-0.03f, 0.3f, 0.3f), floatArrayOf(0.03f, 0.3f, 0.3f), floatArrayOf(0.05f, 0.24f, 0.24f), floatArrayOf(0.05f, 0.02f, 0.02f)), 14, axis = 1)
         paint(0xFFF0B0, Stuff.Gold); box(-0.05f, -0.062f, -0.14f, 0.05f, 0.062f, 0.14f, bottom = true)
     }),
+    /** A coin far off, where its finer edge can't be seen: most of those in sight are. */
+    CoinFar(casts = false, make = {
+        paint(0xFFC21A, Stuff.Gold)
+        loft(listOf(floatArrayOf(-0.04f, 0.02f, 0.02f), floatArrayOf(-0.04f, 0.29f, 0.29f), floatArrayOf(0.04f, 0.29f, 0.29f), floatArrayOf(0.04f, 0.02f, 0.02f)), 9, axis = 1)
+    }),
     Magnet(casts = false, make = {
         paint(0xF0364B, Stuff.Gloss)
         // A horseshoe from short pieces.
@@ -220,6 +238,60 @@ internal enum class Thing(val casts: Boolean = true, make: Sculptor.() -> Unit) 
     Halo(casts = false, make = {
         paint(0xFFE39A, Stuff.Gold)
         for (k in 0 until 14) { val a = 2 * PI.toFloat() * k / 14; ball(cos(a) * 0.62f, 0f, sin(a) * 0.62f, 0.05f, segs = 5, rings = 4) }
+    }),
+    /** Two small white wings: the power-up that lets you fly. */
+    Wings(casts = false, make = {
+        paint(0xFFD23F, Stuff.Gloss); ball(0f, 0f, 0f, 0.15f, segs = 9, rings = 6)
+        for (d in listOf(-1f, 1f)) {
+            paint(0xFFFFFF); sheet(d * 0.12f, -0.03f, -0.12f, d * 0.3f, -0.03f, -0.22f, d * 0.56f, -0.03f, 0.1f, d * 0.6f, -0.03f, 0.38f, d * 0.3f, -0.03f, 0.24f, d * 0.12f, -0.03f, 0.1f)
+        }
+    }),
+    WingLeft(casts = false, make = { angelWing(-1f) }),
+    WingRight(casts = false, make = { angelWing(1f) }),
+    /** It lies along the run and rolls across it, turning round its own middle. */
+    Barrel(make = {
+        paint(0xE23B3B, Stuff.Gloss)
+        loft(listOf(floatArrayOf(0f, 0.02f, 0.02f), floatArrayOf(0f, 0.34f, 0.34f), floatArrayOf(0.45f, 0.4f, 0.4f), floatArrayOf(0.9f, 0.34f, 0.34f), floatArrayOf(0.9f, 0.02f, 0.02f)), 14, axis = 1)
+        paint(0xFFF4E0); for (y in listOf(0.14f, 0.64f)) loft(listOf(floatArrayOf(y, 0.4f, 0.4f), floatArrayOf(y + 0.12f, 0.4f, 0.4f)), 14, axis = 1)
+        box(-0.27f, -0.02f, -0.06f, 0.27f, 0f, 0.06f, bottom = true); box(-0.06f, -0.02f, -0.27f, 0.06f, 0f, 0.27f, bottom = true)
+    }),
+
+    // Birds: each a body, and wings that are turned at the shoulder. They face ahead.
+    Gull(casts = false, make = { bird(0xFFFFFF, 0xFFFFFF, 0xF5A623, 0xD5DEE6) }),
+    GullLeft(casts = false, make = { wing(-1f, 0xF4F8FB, 0x59636F) }),
+    GullRight(casts = false, make = { wing(1f, 0xF4F8FB, 0x59636F) }),
+    Dove(casts = false, make = { bird(0x8C99AB, 0x5F6E8C, 0xE8B0A0, 0x5A6678) }),
+    DoveLeft(casts = false, make = { wing(-1f, 0xAEBAC9, 0x5A6678) }),
+    DoveRight(casts = false, make = { wing(1f, 0xAEBAC9, 0x5A6678) }),
+    /** A pigeon sitting. */
+    Pigeon(casts = false, make = {
+        paint(0x8C99AB); ball(0f, 0f, 0.13f, 0.09f, 0.16f, 0.1f, 8, 6)
+        paint(0x5A6678); box(-0.045f, -0.3f, 0.09f, 0.045f, -0.1f, 0.13f, bottom = true)
+        paint(0x5F6E8C); ball(0f, 0.12f, 0.27f, 0.06f, segs = 7, rings = 5)
+        paint(0xE8B0A0); box(-0.015f, 0.17f, 0.25f, 0.015f, 0.22f, 0.275f, bottom = true)
+        paint(0xD9604F); for (x in listOf(-0.05f, 0.03f)) box(x, 0f, 0f, x + 0.02f, 0.03f, 0.05f)
+    }),
+    Eagle(casts = false, make = { bird(0x7B4522, 0xFFF6E3, 0xFFB01F, 0xFFF6E3) }),
+    EagleLeft(casts = false, make = { wing(-1f, 0xE08A35, 0x5A2F14, 2.1f) }),
+    EagleRight(casts = false, make = { wing(1f, 0xE08A35, 0x5A2F14, 2.1f) }),
+    Bat(casts = false, make = {
+        paint(0x9A78DC); ball(0f, 0f, 0f, 0.1f, 0.17f, 0.1f, 8, 6); ball(0f, 0.17f, 0.05f, 0.095f, segs = 8, rings = 6)
+        for (d in listOf(-1f, 1f)) { paint(0xA383DA); sheet(d * 0.02f, 0.17f, 0.12f, d * 0.09f, 0.17f, 0.11f, d * 0.08f, 0.17f, 0.25f) }
+        paint(0xFFE45C, Stuff.Glow); for (x in listOf(-0.04f, 0.04f)) ball(x, 0.255f, 0.07f, 0.03f, segs = 6, rings = 4)
+    }),
+    BatLeft(casts = false, make = { batWing(-1f) }),
+    BatRight(casts = false, make = { batWing(1f) }),
+
+    BalloonRed(casts = false, make = { balloon(0xE8453C, 0xFFF1D6, 0xF7B733) }),
+    BalloonTeal(casts = false, make = { balloon(0x17A398, 0xFFE08A, 0x6B4FBB) }),
+    Airship(casts = false, make = {
+        paint(0xF2F4F8, Stuff.Gloss)
+        loft(listOf(floatArrayOf(-7f, 0.1f, 0.1f), floatArrayOf(-6f, 0.95f, 0.95f), floatArrayOf(-3f, 1.9f, 1.9f), floatArrayOf(0.5f, 2.15f, 2.15f), floatArrayOf(4f, 1.75f, 1.75f), floatArrayOf(6.2f, 0.85f, 0.85f), floatArrayOf(6.9f, 0.08f, 0.08f)), 16, axis = 1)
+        paint(0xE8453C, Stuff.Gloss); loft(listOf(floatArrayOf(-1.2f, 2.1f, 2.1f), floatArrayOf(-0.4f, 2.17f, 2.17f), floatArrayOf(1.4f, 2.16f, 2.16f), floatArrayOf(2.2f, 2.05f, 2.05f)), 16, axis = 1)
+        paint(0xE8453C); box(-0.08f, -7.4f, 0f, 0.08f, -5.2f, 2f); box(-0.08f, -7.4f, -2f, 0.08f, -5.2f, 0f, bottom = true)
+        box(-2f, -7.4f, -0.08f, 2f, -5.2f, 0.08f, bottom = true)
+        paint(0x34405A); box(-0.55f, -1.4f, -2.9f, 0.55f, 1.8f, -2f, bottom = true)
+        paint(0xFFE0A0, Stuff.Lamp); for (k in 0..3) box(-0.58f, -1.1f + k * 0.7f, -2.6f, 0.58f, -0.65f + k * 0.7f, -2.25f)
     }),
     Spark(casts = false, make = { paint(0xFFD24A, Stuff.Gold); ball(0f, 0f, 0f, 0.045f, segs = 5, rings = 4) }),
     ShieldOrb(casts = false, make = { paint(0x5CB0FF, Stuff.Gloss); ball(0f, 0f, 0f, 0.09f, segs = 6, rings = 5) }),
@@ -279,6 +351,48 @@ internal enum class Thing(val casts: Boolean = true, make: Sculptor.() -> Unit) 
         val roofs = listOf(RoofA, RoofB, RoofC, RoofD)
         val towers = listOf(TowerA, TowerB, TowerC, TowerD, TowerE)
         val decor = listOf(Chimney, Plant, Dish)
+
+        private fun Sculptor.bird(body: Int, head: Int, beak: Int, tail: Int) {
+            paint(body); loft(listOf(floatArrayOf(-0.27f, 0.02f, 0.02f), floatArrayOf(-0.16f, 0.07f, 0.06f), floatArrayOf(0.02f, 0.1f, 0.09f), floatArrayOf(0.16f, 0.07f, 0.075f), floatArrayOf(0.22f, 0.03f, 0.03f)), 8, axis = 1)
+            paint(head); ball(0f, 0.23f, 0.04f, 0.066f, 0.08f, 0.064f, 8, 6)
+            paint(beak); loft(listOf(floatArrayOf(0.29f, 0.024f, 0.022f, 0f, 0.035f), floatArrayOf(0.38f, 0.004f, 0.004f, 0f, 0.015f)), 5, axis = 1)
+            paint(tail); sheet(-0.04f, -0.2f, 0f, 0.04f, -0.2f, 0f, 0.12f, -0.45f, 0.01f, -0.12f, -0.45f, 0.01f)
+        }
+
+        /** A wing to the side [d], bent at the wrist, in [colour] with darker [tips]; [deep] makes it broader from front to back. */
+        private fun Sculptor.wing(d: Float, colour: Int, tips: Int, deep: Float = 1f) {
+            val y = { k: Float -> k * deep }
+            paint(colour); sheet(0f, y(-0.1f), 0f, d * 0.36f, y(-0.13f), 0.05f, d * 0.36f, y(0.12f), 0.05f, 0f, y(0.1f), 0f)
+            sheet(d * 0.36f, y(-0.13f), 0.05f, d * 0.6f, y(-0.14f), 0.03f, d * 0.6f, y(0.07f), 0.03f, d * 0.36f, y(0.12f), 0.05f)
+            paint(tips); sheet(d * 0.6f, y(-0.14f), 0.03f, d * 0.88f, y(-0.17f), -0.02f, d * 0.6f, y(0.07f), 0.03f)
+        }
+
+        private fun Sculptor.batWing(d: Float) {
+            paint(0xCDB4F6); sheet(0f, 0.16f, 0f, 0f, -0.2f, 0f, d * 0.22f, -0.1f, 0.03f, d * 0.4f, 0.3f, 0.06f)
+            paint(0xB294EA); sheet(d * 0.4f, 0.3f, 0.06f, d * 0.22f, -0.1f, 0.03f, d * 0.34f, -0.34f, 0.02f, d * 0.5f, -0.1f, 0.03f)
+            paint(0x9A7BDA); sheet(d * 0.4f, 0.3f, 0.06f, d * 0.5f, -0.1f, 0.03f, d * 0.74f, -0.26f, -0.03f)
+        }
+
+        /** The wings you fly with: three rows of feathers. */
+        private fun Sculptor.angelWing(d: Float) {
+            for ((k, c) in listOf(0xFFFFFF, 0xEAF4FF, 0xFFE39A).withIndex()) {
+                paint(c, if (k == 2) Stuff.Gold else Stuff.Matte)
+                val o = -0.02f * k
+                val q = 1f - k * 0.2f
+                sheet(d * 0.06f, o, 0f, d * 0.5f, o, -0.34f * q, d * 0.95f * q, o, -0.28f * q, d * 1.3f * q, o, 0.12f * q, d * 0.8f * q, o, 0.3f * q, d * 0.3f, o, 0.2f * q)
+            }
+        }
+
+        private fun Sculptor.balloon(colour: Int, band: Int, trim: Int) {
+            paint(colour)
+            loft(listOf(floatArrayOf(0.2f, 0.45f, 0.45f), floatArrayOf(1.4f, 1.4f, 1.4f), floatArrayOf(2.7f, 2.2f, 2.2f)), 14)
+            loft(listOf(floatArrayOf(4f, 2.35f, 2.35f), floatArrayOf(5.1f, 1.75f, 1.75f), floatArrayOf(5.8f, 0.8f, 0.8f), floatArrayOf(5.98f, 0.05f, 0.05f)), 14)
+            paint(band); loft(listOf(floatArrayOf(2.7f, 2.2f, 2.2f), floatArrayOf(3.35f, 2.42f, 2.42f), floatArrayOf(4f, 2.35f, 2.35f)), 14)
+            paint(trim); loft(listOf(floatArrayOf(0f, 0.5f, 0.5f), floatArrayOf(0.22f, 0.47f, 0.47f)), 14)
+            paint(0x8A5A33); box(-0.4f, -0.4f, -1.7f, 0.4f, 0.4f, -1.05f, bottom = true)
+            paint(0x5B4636); for (x in listOf(-0.38f, 0.34f)) for (y in listOf(-0.38f, 0.34f)) box(x, y, -1.05f, x + 0.04f, y + 0.04f, 0.02f)
+            paint(0xFFC04A, Stuff.Lamp); ball(0f, 0f, -0.3f, 0.14f, 0.14f, 0.24f, 6, 5)
+        }
 
         private fun Sculptor.roof(floor: Int, slab: Int, rim: Int, wall: Int) {
             val w = WIDTH

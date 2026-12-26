@@ -30,6 +30,13 @@ class RunRenderCheck {
         return sim
     }
 
+    private fun diving(metres: Float, near: Float = 9f) = sim(12, metres) { r -> r.course.obstacles.any { it.kind == Hurdle.Diver && it.s - r.s in near..near + 2f } }
+
+    private fun pigeons(): RunSim {
+        val life = RunLife()
+        return sim(5, 60f) { r -> var up = 0; life.lay(r, 155f, false) { s, p -> if (s === Thing.Dove.shape && p.m[7] - r.s > 6f && p.m[11] > 1f) up++ }; up > 1 }
+    }
+
     @Test fun run() {
         assumeTrue(RenderCheckKit.jni != null)
         RenderCheckKit.load()
@@ -40,6 +47,17 @@ class RunRenderCheck {
             Triple("run_sunset", RunnerLook.Nova) { _: Int -> sim(3, 900f) { true } },
             Triple("run_night", RunnerLook.Bolt) { _: Int -> sim(8, 1500f) { true } },
             Triple("run_gap", RunnerLook.Bao) { _: Int -> sim(6, 420f) { r -> r.z > 1f && !r.course.roofAt(r.s) } },
+            Triple("run_fly", RunnerLook.Tara) { _: Int -> (1..60).firstNotNullOf { k -> sim(k, 40f) { it.wings in 1f..4.5f || it.s > 900f }.takeIf { it.wings > 0f } } },
+            Triple("run_eagle", RunnerLook.Rafi) { _: Int -> diving(500f) },
+            Triple("run_bat", RunnerLook.Shade) { _: Int -> diving(1400f) },
+            Triple("run_eagle_far", RunnerLook.Rafi) { _: Int -> diving(350f, 24f) },
+            Triple("run_wings", RunnerLook.Rafi) { _: Int -> (1..60).firstNotNullOf { k -> sim(k, 40f) { r -> r.s > 900f || r.course.powers.any { it.power == Power.Wings && it.s - r.s in 4f..7f } }.takeIf { r -> r.s < 900f } } },
+            Triple("run_barrel", RunnerLook.Bao) { _: Int -> sim(3, 620f) { r -> r.course.obstacles.any { it.kind == Hurdle.Barrel && it.s - r.s in 8f..22f } } },
+            Triple("run_flock", RunnerLook.Rafi) { _: Int -> sim(4, 2 * 105f - 38f) { true } },
+            Triple("run_flock2", RunnerLook.Rafi) { _: Int -> sim(4, 4 * 105f - 30f) { true } },
+            Triple("run_bats", RunnerLook.Rafi) { _: Int -> sim(4, 15 * 105f - 35f) { true } },
+            Triple("run_pigeons", RunnerLook.Nova) { _: Int -> pigeons() },
+            Triple("run_airship", RunnerLook.Nova) { _: Int -> sim(3, 628f) { true } },
             Triple("run_crash", RunnerLook.Rafi) { _: Int -> RunSim(2).apply { start(); while (status == RunStatus.Running) advance(1 / 60f); repeat(40) { advance(1 / 60f) } } },
         )
         for ((name, look, make) in shots) {

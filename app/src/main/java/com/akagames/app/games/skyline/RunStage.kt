@@ -299,6 +299,7 @@ internal class RunStage(context: Context, private val simNow: () -> RunSim?, loo
             sky.paintDome(dome, 900f)
         }
         eye.follow(sim, dt)
+        layout.calm = eased >= 2
         layout.lay(sim, dt, FAR, light = false, out)
         Mat4.place(m, eye.x, eye.y, -40f, 0f)
         dome.transform(m)
@@ -312,11 +313,15 @@ internal class RunStage(context: Context, private val simNow: () -> RunSim?, loo
         const val FAR = 155f
         /** The most of each thing at once on many runs. [RunRulesTest] counts them. */
         val STOCK: Map<Thing, Int> = mapOf(
-            Thing.Vent to 12, Thing.Pipes to 9, Thing.Washing to 12, Thing.Drone to 3, Thing.Tank to 11, Thing.Stairs to 7,
-            Thing.Coin to 45, Thing.Magnet to 1, Thing.Star to 1, Thing.Shield to 1, Thing.Halo to 1, Thing.Spark to 28,
+            Thing.Vent to 12, Thing.Pipes to 12, Thing.Washing to 18, Thing.Drone to 3, Thing.Tank to 11, Thing.Stairs to 7,
+            Thing.Coin to 28, Thing.CoinFar to 41, Thing.Magnet to 1, Thing.Star to 1, Thing.Shield to 1, Thing.Halo to 1, Thing.Spark to 28,
             Thing.ShieldOrb to 6, Thing.RoofA to 17, Thing.RoofB to 18, Thing.RoofC to 18, Thing.RoofD to 17, Thing.Edge to 3,
             Thing.BackEdge to 3, Thing.Chimney to 11, Thing.Plant to 11, Thing.Dish to 9, Thing.TowerA to 12, Thing.TowerB to 14,
             Thing.TowerC to 12, Thing.TowerD to 13, Thing.TowerE to 13, Thing.Street to 1,
+            Thing.Wings to 1, Thing.WingLeft to 1, Thing.WingRight to 1, Thing.Barrel to 7,
+            Thing.Gull to 12, Thing.GullLeft to 12, Thing.GullRight to 12, Thing.Dove to 3, Thing.DoveLeft to 3, Thing.DoveRight to 3,
+            Thing.Pigeon to 6, Thing.Eagle to 3, Thing.EagleLeft to 3, Thing.EagleRight to 3, Thing.Bat to 12, Thing.BatLeft to 12,
+            Thing.BatRight to 12, Thing.BalloonRed to 2, Thing.BalloonTeal to 2, Thing.Airship to 1,
         )
     }
 }

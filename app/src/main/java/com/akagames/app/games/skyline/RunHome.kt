@@ -124,6 +124,7 @@ internal fun RunHome(
                     note = if (short > 0) "${shown.price} coins: $short more to go" else "${shown.price} coins", enabled = short <= 0,
                 )
             }
+            Journey(progress)
             Missions(progress.missions)
             PlainButton("Settings", onSettings, Modifier.fillMaxWidth().testTag("run_settings"), Icons.Filled.Settings)
         }
@@ -149,23 +150,34 @@ private fun Turntable(look: RunnerLook, hd: Boolean, onFailed: () -> Unit, modif
 @Composable
 internal fun Missions(missions: List<Mission>, modifier: Modifier = Modifier) = CarromPanel(modifier.fillMaxWidth().testTag("run_missions")) {
     PanelTitle("Today's missions")
-    for (m in missions) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(m.words, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp))
-                Canvas(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)) {
-                    drawRect(Color.White.copy(alpha = 0.16f))
-                    drawRect(if (m.complete) Color(0xFF4CD787) else RunGold, size = Size(size.width * m.done / m.goal, size.height))
-                }
-            }
-            if (m.complete) Icon(Icons.Filled.CheckCircle, "Done", Modifier.size(28.dp), tint = Color(0xFF4CD787))
-            else Column(horizontalAlignment = Alignment.End) {
-                CoinCount(m.reward, size = 14.dp)
-                Note("${m.done}/${m.goal}")
+    for (m in missions) MissionRow(m)
+    Note("All three: ${RunProgress.ALL_THREE} coins more. New ones every day.")
+}
+
+/** The stage of the journey you are on: goals that go on for as long as you play. */
+@Composable
+internal fun Journey(progress: RunProgress, modifier: Modifier = Modifier) = CarromPanel(modifier.fillMaxWidth().testTag("run_journey")) {
+    PanelTitle("Your journey: stage ${progress.stages + 1}")
+    MissionRow(progress.stage)
+    Note("One goal after another, for as long as you like.")
+}
+
+@Composable
+private fun MissionRow(m: Mission) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(m.words, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp))
+            Canvas(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)) {
+                drawRect(Color.White.copy(alpha = 0.16f))
+                drawRect(if (m.complete) Color(0xFF4CD787) else RunGold, size = Size(size.width * m.done / m.goal, size.height))
             }
         }
+        if (m.complete) Icon(Icons.Filled.CheckCircle, "Done", Modifier.size(28.dp), tint = Color(0xFF4CD787))
+        else Column(horizontalAlignment = Alignment.End) {
+            CoinCount(m.reward, size = 14.dp)
+            Note("${m.done}/${m.goal}")
+        }
     }
-    Note("All three: ${RunProgress.ALL_THREE} coins more. New ones every day.")
 }
 
 /** A gold coin and a number. */

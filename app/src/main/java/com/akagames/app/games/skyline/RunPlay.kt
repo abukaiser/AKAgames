@@ -202,6 +202,7 @@ private fun PowerRing(vm: RunViewModel, power: Power) {
             Power.Magnet -> s.magnet / power.seconds
             Power.Double -> s.double / power.seconds
             Power.Shield -> if (s.shield) 1f else 0f
+            Power.Wings -> s.wings / power.seconds
         }
     }
     val on by remember(vm, power) { derivedStateOf { vm.frame.longValue; left() > 0f } }
@@ -210,7 +211,7 @@ private fun PowerRing(vm: RunViewModel, power: Power) {
         vm.frame.longValue
         drawCircle(Glass)
         val w = 4.dp.toPx()
-        val c = when (power) { Power.Magnet -> Color(0xFFFF5468); Power.Double -> Color(0xFF36DCCB); Power.Shield -> Color(0xFF62A6FF) }
+        val c = when (power) { Power.Magnet -> Color(0xFFFF5468); Power.Double -> Color(0xFF36DCCB); Power.Shield -> Color(0xFF62A6FF); Power.Wings -> Color(0xFFFFE39A) }
         drawArc(c, -90f, 360f * left(), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
         mark(power, c)
     }
@@ -230,6 +231,9 @@ private fun DrawScope.mark(power: Power, c: Color) {
         }, c)
         Power.Shield -> drawPath(Path().apply {
             moveTo(m.x, m.y - 10 * u); lineTo(m.x + 9 * u, m.y - 6 * u); quadraticTo(m.x + 9 * u, m.y + 5 * u, m.x, m.y + 11 * u); quadraticTo(m.x - 9 * u, m.y + 5 * u, m.x - 9 * u, m.y - 6 * u); close()
+        }, c)
+        Power.Wings -> for (d in listOf(-1, 1)) drawPath(Path().apply {
+            moveTo(m.x + d * u, m.y + 6 * u); quadraticTo(m.x + d * 11 * u, m.y + 5 * u, m.x + d * 13 * u, m.y - 9 * u); quadraticTo(m.x + d * 4 * u, m.y - 7 * u, m.x + d * u, m.y); close()
         }, c)
     }
 }
@@ -309,7 +313,8 @@ private fun BoxScope.Ended(vm: RunViewModel, hud: RunHud, best: Int, onAgain: ()
         }
         for (m in r.finished) Text("✓ ${m.words}  +${m.reward}", color = Color(0xFF6BE39B), fontWeight = FontWeight.SemiBold, fontSize = tableSp(14.dp), textAlign = TextAlign.Center)
         if (r.allThree) Text("All three missions!  +${RunProgress.ALL_THREE}", color = RunGold, fontWeight = FontWeight.Bold, fontSize = tableSp(15.dp), textAlign = TextAlign.Center)
-        if (hud.canCarryOn) PlainButton("Carry on for ${RunViewModel.CARRY_ON} coins", vm::carryOn, Modifier.fillMaxWidth().testTag("run_carry_on"))
+        r.stage?.let { Text("✓ Stage ${r.progress.stages}: ${it.words}  +${it.reward}", color = RunGold, fontWeight = FontWeight.Bold, fontSize = tableSp(14.dp), textAlign = TextAlign.Center) }
+        if (hud.carryOn > 0) PlainButton("Carry on for ${hud.carryOn} coins", vm::carryOn, Modifier.fillMaxWidth().testTag("run_carry_on"))
         GoldButton("RUN AGAIN", onAgain, Modifier.fillMaxWidth().testTag("run_again"))
         PlainButton("Menu", onMenu, Modifier.fillMaxWidth().testTag("run_menu"))
         Note("You have ${r.progress.coins} coins")

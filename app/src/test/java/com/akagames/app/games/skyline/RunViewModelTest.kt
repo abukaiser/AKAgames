@@ -90,18 +90,18 @@ class RunViewModelTest {
         assertEquals("not counted again", coins.toString(), stored()["coins"])
     }
 
-    @Test fun `carrying on costs a hundred and the run is counted once`() {
+    @Test fun `carrying on costs more each time and the run is counted once`() {
         val vm = model(500)
         vm.load(); vm.start(); vm.playOut(400f)
         val first = vm.hud.value
-        assertTrue(first.canCarryOn)
+        assertEquals(100, first.carryOn)
         vm.carryOn()
         assertEquals(RunStatus.Running, vm.hud.value.status)
         assertNull(vm.hud.value.result)
         vm.playOut(900f)
         val second = vm.hud.value
-        assertFalse("only once", second.canCarryOn)
-        val won = second.result!!.finished.sumOf { it.reward } + if (second.result!!.allThree) RunProgress.ALL_THREE else 0
+        assertEquals("dearer now", 200, second.carryOn)
+        val won = second.result!!.finished.sumOf { it.reward } + (if (second.result!!.allThree) RunProgress.ALL_THREE else 0) + (second.result!!.stage?.reward ?: 0)
         assertEquals(500 - 100 + second.tally.coins + won, second.result!!.progress.coins)
         assertEquals(second.result!!.progress.coins.toString(), stored()["coins"])
     }
@@ -125,7 +125,7 @@ class RunViewModelTest {
     @Test fun `without enough coins there is no carrying on, and no buying`() {
         val vm = model(0)
         vm.load(); vm.start(); vm.playOut()
-        assertFalse(vm.hud.value.canCarryOn)
+        assertEquals(0, vm.hud.value.carryOn)
         vm.carryOn()
         assertEquals(RunStatus.Over, vm.hud.value.status)
         vm.buy(RunnerLook.Tara)

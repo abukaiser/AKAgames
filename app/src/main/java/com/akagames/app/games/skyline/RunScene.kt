@@ -5,6 +5,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /** The time of day over the roofs. Colours are sRGB. */
@@ -40,7 +42,7 @@ internal class RunCamera {
     fun follow(sim: RunSim, dt: Float) {
         val k = 1f - exp(-dt * 9f)
         x += (sim.atX * 0.72f - x) * k
-        lift += ((if (sim.fell) -1.2f else sim.atZ * 0.35f) - lift) * k
+        lift += ((if (sim.fell) -1.2f else min(sim.atZ, RunSim.JUMP_HEIGHT) * 0.35f + max(0f, sim.atZ - RunSim.JUMP_HEIGHT) * 1.2f) - lift) * k
         val shake = if (sim.stumbleAge < 0.35f || (sim.status == RunStatus.Over && sim.overAge < 0.35f)) sin(sim.atClock * 46f) * 0.045f * (1f - (if (sim.status == RunStatus.Over) sim.overAge else sim.stumbleAge) / 0.35f) else 0f
         y = sim.atS - BACK
         z = 3.35f + lift + shake
@@ -70,6 +72,9 @@ internal class RunCamera {
  */
 internal class RunScene(look: RunnerLook) {
     val body = RunBody(look)
+    /** True on a phone that struggles: nothing flies by but what you must dodge. */
+    var calm = false
+    private val life = RunLife()
     private val pose = Pose()
 
     private class Spark { var age = 9f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f }
@@ -83,13 +88,16 @@ internal class RunScene(look: RunnerLook) {
         val end = sim.atS + to
         roofs(sim, from, end, out)
         towers(sim.atS, to, light, out)
+        if (!calm) life.lay(sim, to, light, out)
         for (i in sim.course.obstacles.indices) {
             val o = sim.course.obstacles[i]
             if (o.s > end) break
             if (o.end < from) continue
             val hover = if (o.kind == Hurdle.Drone) sin(sim.atClock * 5f + o.s) * 0.06f else 0f
             val at = o.at(sim.atS)
-            if (at < end) out.put(THINGS[o.kind.ordinal].shape, pose.clear().move(RunCourse.laneX(o.lane), at, hover))
+            if (at < end && o.kind == Hurdle.Diver) life.diver(o, at, sim, out)
+            else if (at < end && o.kind == Hurdle.Barrel) o.xAt(sim.atS).let { x -> out.put(Thing.Barrel.shape, pose.clear().move(x, at, 0.4f).tip(x / 0.4f)) }
+            else if (at < end) out.put(THINGS[o.kind.ordinal].shape, pose.clear().move(RunCourse.laneX(o.lane), at, hover))
         }
         coins(sim, end, out)
         powers(sim, end, out)
@@ -145,12 +153,13 @@ internal class RunScene(look: RunnerLook) {
 
     private fun coins(sim: RunSim, end: Float, out: Placer) {
         val coin = Thing.Coin.shape
+        val far = Thing.CoinFar.shape
         val turn = sim.atClock * 3.4f
         for (i in sim.course.coins.indices) {
             val c = sim.course.coins[i]
             if (c.s > end - 30f) break
             if (c.taken) { if (abs(c.s - sim.atS) < 3f && taken.add(c)) burst(c.x, c.s, c.z, 3); continue }
-            out.put(coin, pose.clear().move(c.x, c.s, c.z).spin(turn + c.s * 0.35f))
+            out.put(if (c.s - sim.atS < 38f) coin else far, pose.clear().move(c.x, c.s, c.z).spin(turn + c.s * 0.35f))
         }
         if (taken.size > 60) taken.clear()
     }
@@ -191,6 +200,15 @@ internal class RunScene(look: RunnerLook) {
         // Blinks while nothing can hurt it.
         val hidden = sim.ghost > 0f && sim.status == RunStatus.Running && (sim.atClock * 12f).toInt() % 2 == 1
         if (!hidden) body.run(sim, dt, out)
+        if (sim.wings > 0f) {
+            // Folded away in the last moment.
+            val open = (sim.wings / 0.5f).coerceAtMost(1f)
+            val flap = sin(sim.atClock * 9f) * 0.42f + 0.12f
+            for (side in 0..1) out.put(
+                (if (side == 0) Thing.WingLeft else Thing.WingRight).shape,
+                pose.clear().move(sim.atX, sim.atS - 0.2f, sim.atZ + 1.18f).tip(if (side == 0) flap else -flap).grow(open.coerceAtLeast(0.05f)),
+            )
+        }
         if (sim.shield) for (k in 0 until 6) {
             val a = sim.atClock * 3f + k * 1.0472f
             out.put(Thing.ShieldOrb.shape, pose.clear().move(sim.atX + cos(a) * 0.72f, sim.atS + sin(a) * 0.72f, sim.atZ + 0.9f + sin(a * 2f) * 0.25f))
@@ -198,10 +216,10 @@ internal class RunScene(look: RunnerLook) {
     }
 
     companion object {
-        private val THINGS = listOf(Thing.Vent, Thing.Pipes, Thing.Washing, Thing.Drone, Thing.Tank, Thing.Stairs)
-        private val POWERS = listOf(Thing.Magnet, Thing.Star, Thing.Shield)
+        private val THINGS = listOf(Thing.Vent, Thing.Pipes, Thing.Washing, Thing.Drone, Thing.Tank, Thing.Stairs, Thing.Barrel, Thing.Eagle)
+        private val POWERS = listOf(Thing.Magnet, Thing.Star, Thing.Shield, Thing.Wings)
 
-        private fun hash(a: Int, b: Int): Int {
+        internal fun hash(a: Int, b: Int): Int {
             var h = a * 374761393 + b * 668265263
             h = (h xor (h ushr 13)) * 1274126177
             return (h xor (h ushr 16)) and 0x7fffffff

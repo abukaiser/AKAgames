@@ -63,16 +63,19 @@ object SkylineGame {
     const val ID = "skyline"
 
     /** This game's own sounds, loaded when it is opened so that no other game waits for them. */
-    val sounds = listOf(Sfx.RunCoin, Sfx.RunJump, Sfx.RunSlide, Sfx.RunSwerve, Sfx.RunPower, Sfx.RunStumble, Sfx.RunCrash, Sfx.RunFall, Sfx.RunStep, Sfx.RunLand, Sfx.RunWind)
+    val sounds = listOf(Sfx.RunCoin, Sfx.RunJump, Sfx.RunSlide, Sfx.RunSwerve, Sfx.RunPower, Sfx.RunStumble, Sfx.RunCrash, Sfx.RunFall, Sfx.RunStep, Sfx.RunLand, Sfx.RunWind, Sfx.RunFlap)
 
     val rules = listOf(
         "Run over the rooftops for as long as you can. It gets quicker and quicker.",
         "Swipe left or right to change lane. Swipe up to jump, and down to slide. Swipe down in the air to drop at once.",
         "Jump vents, pipes and the gaps between roofs. Slide under washing lines and drones. Go round water tanks and stair houses.",
+        "Further on, barrels roll across the roof: jump them. Eagles, and bats at night, dive at you: slide under them.",
+        "Every 500 metres there is a roof with nothing on it but coins.",
         "Bumping the side of something makes you stumble. Do it again within six seconds and the run is over.",
         "You score a point for every metre and 5 for every coin.",
-        "Power-ups: the magnet draws coins to you, the star doubles your points, and the shield saves you once, even from a fall.",
-        "After a crash you can carry on once in each run for ${RunViewModel.CARRY_ON} coins.",
+        "Power-ups: the magnet draws coins to you, the star doubles your points, the shield saves you once, even from a fall, and the wings carry you over everything along a trail of coins.",
+        "After a crash you can carry on, up to three times in a run, for ${RunViewModel.priceOf(0)}, then ${RunViewModel.priceOf(1)}, then ${RunViewModel.priceOf(2)} coins.",
+        "Your journey is a row of goals that never ends. Each stage pays coins, and what you have done is kept.",
         "There are three new missions every day. Each pays coins, and finishing all three pays ${RunProgress.ALL_THREE} more.",
         "Spend coins on new characters. They differ only in looks.",
         "If swiping is hard, choose Buttons under Controls in the settings.",
@@ -200,6 +203,7 @@ object SkylineGame {
                     RunEvent.Crash -> { sound.play(Sfx.RunCrash); haptics.result() }
                     RunEvent.Fall -> { sound.play(Sfx.RunFall); haptics.result() }
                     RunEvent.Milestone -> Unit
+                    RunEvent.Flap -> sound.play(Sfx.RunFlap, near())
                 }
             }
             onDispose { vm.onEvent = {} }

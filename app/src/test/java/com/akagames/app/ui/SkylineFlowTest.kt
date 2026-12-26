@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -119,8 +118,8 @@ class SkylineFlowTest {
         compose.onNodeWithTag("run_score").assertIsDisplayed()
         n = 0
         while (n++ < 200 && !compose.hasText("RUN AGAIN")) passTime(500)
-        // Only once in a run.
-        assertFalse(compose.hasText("Carry on", substring = true))
+        // Dearer the second time.
+        assertTrue(compose.hasText("Carry on for 200 coins"))
         compose.onNodeWithTag("run_menu").performClick()
         compose.waitForTag("skyline_home")
         compose.waitUntil(WAIT_MS) { compose.waitForIdle(); (stored("coins")?.toInt() ?: 0) >= 400 }

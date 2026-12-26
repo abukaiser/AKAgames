@@ -1,3 +1,10 @@
+## 1.1.86
+- Skyline Sprint comes alive: flocks of birds fly over the roofs, bats come out at night, pigeons take off as you run past, and balloons and an airship drift by.
+- New challenges: barrels roll across the roof, and eagles (bats at night) dive at you. Jump the barrels and slide under the wings.
+- New power-up: wings! Fly over everything for six seconds along a trail of coins.
+- Longer runs: every 500 metres there is a roof with nothing on it but coins, and you can now carry on up to three times in a run, for 100, 200 and 400 coins.
+- Your journey: a row of goals that never ends. Each stage pays coins, and your progress is kept.
+
 ## 1.1.85
 - Your round is no longer lost if the phone closes the app while you are away. Spades, Block Escape, Arrow Out, Number Slide, Memory Match, Tic-Tac-Toe and Glow Grid offer to carry on when you come back.
 - Smoother on fast screens: Sky Patrol, Highway Dash and Carrom do less work for every frame, and Arrow Out's level list opens quicker. A paused 3D game now rests, so the phone stays cooler.

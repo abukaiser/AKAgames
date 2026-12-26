@@ -32,7 +32,8 @@ data class RunHud(
     val result: RunResult? = null,
     val tally: RunTally = RunTally(),
     val newBest: Boolean = false,
-    val canCarryOn: Boolean = false,
+    /** What carrying on would cost now; 0 when it can't be done. */
+    val carryOn: Int = 0,
 )
 
 /**
@@ -118,16 +119,17 @@ class RunViewModel(
     fun jump() { sim?.jump() }
     fun slide() { sim?.slide() }
 
-    /** Goes on from where the run ended, for [CARRY_ON] coins. */
+    /** Goes on from where the run ended, for coins: dearer each time. */
     fun carryOn() {
         val s = sim ?: return
-        if (!_hud.value.canCarryOn || !s.carryOn()) return
+        val price = _hud.value.carryOn
+        if (price == 0 || !s.carryOn()) return
         // Paid for now; the whole run, both halves of it, is counted again when it ends.
-        val paid = _hud.value.result!!.progress.let { it.copy(coins = it.coins - CARRY_ON) }
+        val paid = _hud.value.result!!.progress.let { it.copy(coins = it.coins - price) }
         write(paid)
-        before = before.copy(coins = before.coins - CARRY_ON)
+        before = before.copy(coins = before.coins - price)
         settled = false
-        _hud.update { it.copy(result = null, newBest = false, canCarryOn = false) }
+        _hud.update { it.copy(result = null, newBest = false, carryOn = 0) }
         status()
         startLoop()
     }
@@ -177,7 +179,7 @@ class RunViewModel(
         val t = s.tally
         val r = before.after(t)
         write(r.progress)
-        _hud.update { it.copy(result = r, tally = t, canCarryOn = !s.continued && r.progress.coins >= CARRY_ON) }
+        _hud.update { it.copy(result = r, tally = t, carryOn = priceOf(s.carried).takeIf { p -> s.carried < RunSim.CARRIES && r.progress.coins >= p } ?: 0) }
         val run = _hud.value.run
         saving.launch {
             if (t.score > 0 && records.submitResult(SkylineGame.ID, t.score, ScoreDirection.HigherIsBetter)) {
@@ -206,6 +208,8 @@ class RunViewModel(
 
     companion object {
         const val CARRY_ON = 100
+        /** Coins to carry on after having done so [times] times already: 100, 200, 400. */
+        fun priceOf(times: Int) = CARRY_ON shl times
         /** Seconds after the end when everything has come to rest. */
         internal const val SETTLED = 2.2f
 

@@ -124,6 +124,7 @@ enum class Sfx(val gain: Float, val onDemand: Boolean = false, val take: Int = 1
     RunStep(0.2f, onDemand = true),
     RunLand(0.45f, onDemand = true),
     RunWind(0.3f, onDemand = true),
+    RunFlap(0.5f, onDemand = true),
 }
 
 /**
@@ -872,6 +873,14 @@ object SfxSynth {
                     val k = (i.toFloat() / more).coerceAtMost(1f)
                     // As loud in the middle of the change as on either side.
                     b.data[i] = raw[i] * kotlin.math.sqrt(k) + (if (i < more) raw.getOrElse(i + 3 * RATE) { 0f } * kotlin.math.sqrt(1f - k) else 0f)
+                }
+            }
+            Sfx.RunFlap -> {
+                // Big wings: four soft beats of air, each a push and a lighter lift.
+                b = Buffer(0.62f)
+                for (k in 0..3) {
+                    b.add(k * 0.13f, rumble(0.12f, { t -> 300f + 900f * exp(-(t - 0.04f) * (t - 0.04f) * 900f) }, random) { t -> (t / 0.025f).coerceAtMost(1f) * exp(-t * 26f) }, 0.6f + 0.13f * k)
+                    b.add(k * 0.13f + 0.065f, rumble(0.06f, { 1900f }, random) { t -> (t / 0.02f).coerceAtMost(1f) * exp(-t * 45f) }, 0.16f)
                 }
             }
             Sfx.CarromLose -> {

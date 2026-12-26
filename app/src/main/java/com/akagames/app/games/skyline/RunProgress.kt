@@ -1,5 +1,6 @@
 package com.akagames.app.games.skyline
 
+import kotlin.math.min
 import kotlin.random.Random
 
 /** Who runs. They differ only in looks. */
@@ -51,6 +52,25 @@ data class Mission(val kind: MissionKind, val goal: Int, val reward: Int, val do
             return kinds.mapIndexed { i, k -> Mission(k, k.goals[i], REWARDS[i]) }
         }
 
+        /** Stage [n] (from 0) of the journey: each kind of goal in turn, asking a little more every round. */
+        fun stage(n: Int): Mission {
+            val round = n / STAGE_KINDS.size
+            val kind = STAGE_KINDS[n % STAGE_KINDS.size]
+            val goal = when (kind) {
+                MissionKind.Distance -> min(400 + 250 * round, 3000)
+                MissionKind.Coins -> 80 + 60 * round
+                MissionKind.Jumps -> 20 + 15 * round
+                // In one run, so never more than a good run can reach.
+                MissionKind.Score -> min(700 + 450 * round, 6000)
+                MissionKind.Slides -> 10 + 8 * round
+                MissionKind.Total -> 1500 + 1000 * round
+                MissionKind.Powers -> 3 + 2 * round
+            }
+            return Mission(kind, goal, min(50 + 10 * n, 300))
+        }
+
+        private val STAGE_KINDS = listOf(MissionKind.Distance, MissionKind.Coins, MissionKind.Jumps, MissionKind.Score, MissionKind.Slides, MissionKind.Total, MissionKind.Powers)
+
         private val REWARDS = listOf(40, 70, 120)
     }
 }
@@ -62,7 +82,13 @@ data class RunProgress(
     val runner: RunnerLook = RunnerLook.Rafi,
     val day: Long = 0,
     val missions: List<Mission> = Mission.of(0),
+    /** How many stages of the journey are behind you, and how far along the next one is. */
+    val stages: Int = 0,
+    val stageDone: Int = 0,
 ) {
+    /** The next stage of the journey: it never ends, and never resets. */
+    val stage get() = Mission.stage(stages).copy(done = stageDone)
+
     /** The same, with [today]'s missions if the day has changed. A clock set back brings no new ones. */
     fun on(today: Long) = if (today > day) copy(day = today, missions = Mission.of(today)) else this
 
@@ -77,7 +103,9 @@ data class RunProgress(
         val finished = now.filterIndexed { i, m -> m.complete && !missions[i].complete }
         val all = finished.isNotEmpty() && now.all { it.complete }
         val reward = finished.sumOf { it.reward } + if (all) ALL_THREE else 0
-        return RunResult(copy(coins = coins + t.coins + reward, missions = now), finished, reward, all)
+        val s = stage.after(t)
+        val next = if (s.complete) copy(stages = stages + 1, stageDone = 0) else copy(stageDone = s.done)
+        return RunResult(next.copy(coins = coins + t.coins + reward + (if (s.complete) s.reward else 0), missions = now), finished, reward, all, s.takeIf { it.complete })
     }
 
     fun toPrefs() = mapOf(
@@ -86,6 +114,8 @@ data class RunProgress(
         RUNNER to runner.name,
         DAY to day.toString(),
         DONE to missions.joinToString(",") { it.done.toString() },
+        STAGES to stages.toString(),
+        STAGE_DONE to stageDone.toString(),
     )
 
     companion object {
@@ -95,6 +125,8 @@ data class RunProgress(
         const val RUNNER = "runner"
         const val DAY = "day"
         const val DONE = "done"
+        const val STAGES = "stages"
+        const val STAGE_DONE = "stageDone"
 
         private fun look(name: String?) = RunnerLook.entries.firstOrNull { it.name == name }
 
@@ -102,15 +134,18 @@ data class RunProgress(
             val owned = map[OWNED]?.split(",")?.mapNotNull(::look)?.toSet().orEmpty() + RunnerLook.Rafi
             val day = (map[DAY]?.toLongOrNull() ?: 0L).coerceAtLeast(0)
             val done = map[DONE]?.split(",")?.map { it.toIntOrNull() ?: 0 }.orEmpty()
+            val stages = (map[STAGES]?.toIntOrNull() ?: 0).coerceIn(0, 9_999)
             return RunProgress(
                 coins = (map[COINS]?.toIntOrNull() ?: 0).coerceAtLeast(0),
                 owned = owned,
                 runner = look(map[RUNNER])?.takeIf { it in owned } ?: RunnerLook.Rafi,
                 day = day,
                 missions = Mission.of(day).mapIndexed { i, m -> m.copy(done = (done.getOrNull(i) ?: 0).coerceIn(0, m.goal)) },
+                stages = stages,
+                stageDone = (map[STAGE_DONE]?.toIntOrNull() ?: 0).coerceIn(0, Mission.stage(stages).goal - 1),
             )
         }
     }
 }
 
-data class RunResult(val progress: RunProgress, val finished: List<Mission>, val reward: Int, val allThree: Boolean)
+data class RunResult(val progress: RunProgress, val finished: List<Mission>, val reward: Int, val allThree: Boolean, /** The stage of the journey it finished, if it did. */ val stage: Mission? = null)
